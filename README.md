@@ -219,7 +219,9 @@ templates/ static/   # interface (HTML, CSS, JS)
 
 <div align="center">
 
-[![Star history](https://api.star-history.com/svg?repos=fxra2heyj/MuHae&type=Date&theme=dark)](https://star-history.com/#fxra2heyj/MuHae&Date)
+## Star History
+
+[![Star History Chart](https://api.star-history.com/chart?repos=fxra2heyj/MuHae&type=date&legend=top-left)](https://www.star-history.com/?repos=fxra2heyj%2FMuHae&type=date&legend=top-left)
 
 Made with ♥ by [JoeeJu](https://github.com/fxra2heyj) · [MIT](LICENSE)
 
