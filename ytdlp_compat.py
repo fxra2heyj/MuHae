@@ -1,10 +1,3 @@
-"""ytdlp_compat - mencegah yt-dlp memanggil runtime JavaScript (deno/node/bun) secara otomatis.
-
-yt-dlp >= 2025 memanggil `deno` setiap kali memuat YouTube. Di mesin yang deno-nya rusak (crash),
-ini memunculkan jendela/dialog deno.exe dan membuat pemutaran gagal. Audio-only tetap bisa diambil
-tanpa runtime JS, jadi default-nya dimatikan. Aktifkan lagi dengan variabel lingkungan
-YTDLP_ENABLE_JS_RUNTIME=1 jika deno Anda sehat.
-"""
 import os
 
 try:

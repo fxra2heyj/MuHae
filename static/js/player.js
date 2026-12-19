@@ -1,4 +1,3 @@
-/* player.js - playback engine: queue, shuffle/repeat, autoplay, media session, session restore, RPC sync, window.MuHae. */
 (function () {
   'use strict';
   const MH = window.MH, S = MH.settings, a = document.getElementById('audio');

@@ -1,15 +1,3 @@
-"""
-muhae_engine.py - Full-Featured YouTube Music Player Engine
-Inspired by Namida (https://github.com/namidaco/namida)
-Provides:
-1. YouTube Music / YouTube streaming extraction with caching & proxy.
-2. Synchronized & plain lyrics fetching (LRCLIB & YouTube).
-3. Automatic Romanization of Japanese (Romaji via pykakasi) and Korean (Revised Romanization via kroman).
-4. Beranda (Home Feeds, Quick Picks, Indonesian Hits, Charts, Moods).
-5. Algoritma Radio / Next Up Discovery based on current song watch playlist.
-6. Playlist Management (YouTube Music Playlists + Custom Local Playlists).
-7. Google Account Integration (via browser request headers/cookies setup).
-"""
 
 import os
 import re
@@ -61,10 +49,6 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 }
 
-
-# =========================================================================
-# 0. YTMUSIC CLIENT INSTANTIATION & GOOGLE ACCOUNT AUTH
-# =========================================================================
 
 def _open_authed(path: str) -> Any:
     """YTMusic dari file auth: format OAuth (authorize Google) atau header browser (cookie)."""
@@ -133,10 +117,6 @@ def get_google_account_status() -> Dict[str, Any]:
 
 
 def parse_raw_auth_input(raw: str) -> Dict[str, str]:
-    """
-    Universally parses JSON dumps, raw headers, curl formats, or cookie strings
-    into normalized dictionary suitable for ytmusicapi.
-    """
     raw_str = raw.strip()
     headers_dict: Dict[str, str] = {}
 
@@ -249,10 +229,6 @@ def parse_raw_auth_input(raw: str) -> Dict[str, str]:
 
 
 def save_google_auth_headers(headers_raw: str) -> Dict[str, Any]:
-    """
-    Parses browser request headers copied from Chrome / Edge (such as music.youtube.com /browse request)
-    or JSON cookie dump and verifies them directly with YouTube Music before saving.
-    """
     temp_file = GOOGLE_AUTH_FILE + ".tmp"
     try:
         headers_dict = parse_raw_auth_input(headers_raw)
@@ -305,10 +281,6 @@ def logout_google_account() -> bool:
     return True
 
 
-# =========================================================================
-# 1. ROMANIZATION HELPERS (JAPANESE & KOREAN)
-# =========================================================================
-
 def is_korean(text: str) -> bool:
     """Checks if text contains Korean Hangul characters."""
     return bool(re.search(r"[\uAC00-\uD7AF\u1100-\u11FF]", text))
@@ -350,10 +322,6 @@ def romanize_japanese(text: str) -> str:
 
 
 def romanize_text(text: str) -> Dict[str, Any]:
-    """
-    Detects language and returns romanized string + language tag.
-    Returns: {"text": original, "romaji": romanized, "lang": "ja" | "ko" | "other"}
-    """
     text_clean = text.strip()
     if not text_clean:
         return {"text": "", "romaji": "", "lang": "empty"}
@@ -377,10 +345,6 @@ def romanize_text(text: str) -> Dict[str, Any]:
             "lang": "other"
         }
 
-
-# =========================================================================
-# 2. YOUTUBE MUSIC SEARCH & STREAMING
-# =========================================================================
 
 def _clean_track_title(raw_title: str) -> str:
     """Removes video clutter like [Official Music Video], (Audio), etc."""
@@ -548,14 +512,11 @@ def invalidate_stream(video_id: str) -> None:
         STREAM_CACHE.pop(k, None)
 
 
-
 def _norm_text(t: str) -> str:
     return re.sub(r"[^\w]+", " ", (t or "").lower()).strip()
 
 
 def _strict_search_fallback(video_id: str, query: str, extract) -> Optional[Dict[str, Any]]:
-    """Last resort when the videoId cannot be extracted: accept a search hit only if its title
-    equals the requested title (after cleanup) and it is not a different version. Otherwise None."""
     try:
         ytm = get_ytmusic_client()
         hits = ytm.search(query, filter="songs", limit=5) if ytm else []
@@ -581,8 +542,6 @@ _STREAM_LOCKS_GUARD = threading.Lock()
 
 
 def get_stream_info(video_id: str, fallback_query: str = "", quality: str = "high") -> Optional[Dict[str, Any]]:
-    """Resolusi stream dengan kunci per-lagu: permintaan bersamaan untuk lagu yang sama
-    (pemutaran, lencana kualitas, prefetch) menunggu satu ekstraksi yang sama, bukan memulai banyak."""
     q = normalize_quality(quality)
     key = video_id + ("" if q == "high" else f"|{q}")
     with _STREAM_LOCKS_GUARD:
@@ -688,15 +647,7 @@ def _short_codec(raw: Optional[str]) -> str:
     return (raw or "AUDIO").split(".")[0].upper()[:6] or "AUDIO"
 
 
-# =========================================================================
-# 3. BERANDA (HOME FEEDS & CURATED)
-# =========================================================================
-
 def get_home_feed(force: bool = False) -> Dict[str, Any]:
-    """
-    Fetches personalized Home feed sections based on user's actual taste,
-    followed by real-time YouTube Music sections.
-    """
     now = time.time()
     if not force and HOME_CACHE.get("data") and HOME_CACHE.get("expires", 0) > now:
         return HOME_CACHE["data"]
@@ -799,10 +750,6 @@ def get_home_feed(force: bool = False) -> Dict[str, Any]:
     return result
 
 
-# =========================================================================
-# 4. ALGORITMA (SMART AUTO-PLAY, RADIO & USER TASTE ENGINE)
-# =========================================================================
-
 def _load_user_taste() -> Dict[str, Any]:
     """Loads history and liked song patterns."""
     if not os.path.isfile(USER_TASTE_FILE):
@@ -877,10 +824,6 @@ def toggle_liked_track(track: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_radio_recommendations(video_id: str, limit: int = 15) -> List[Dict[str, Any]]:
-    """
-    Fetches auto-generated radio / next-up algorithm tracks based on current song videoId.
-    Uses YouTube Music watch playlist endpoint.
-    """
     if not video_id:
         return []
 
@@ -918,10 +861,6 @@ def get_radio_recommendations(video_id: str, limit: int = 15) -> List[Dict[str, 
 
 
 def get_smart_autoplay_next(current_track: Dict[str, Any], excluded_ids: List[str] = None) -> Optional[Dict[str, Any]]:
-    """
-    Smart algorithm: selects the best next song tailored to user's liking.
-    Combines YouTube Music radio algorithm + user taste frequency.
-    """
     excluded = set(excluded_ids or [])
     if current_track and current_track.get("id"):
         excluded.add(current_track["id"])
@@ -958,10 +897,6 @@ def get_smart_autoplay_next(current_track: Dict[str, Any], excluded_ids: List[st
 
     return curated[0] if curated else None
 
-
-# =========================================================================
-# 5. PLAYLIST MANAGEMENT (LOCAL & YOUTUBE MUSIC)
-# =========================================================================
 
 def _load_local_playlists() -> List[Dict[str, Any]]:
     if not os.path.isfile(LOCAL_PLAYLISTS_FILE):
@@ -1157,10 +1092,6 @@ def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
 
     return {"success": False, "error": "Gagal memuat playlist."}
 
-
-# =========================================================================
-# 6. LYRICS & ROMANIZATION RESOLVER
-# =========================================================================
 
 def _parse_lrc(lrc_text: str) -> List[Dict[str, Any]]:
     """Parses LRC text timestamps [mm:ss.xx] and produces romanized dual lines."""

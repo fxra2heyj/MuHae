@@ -1,4 +1,3 @@
-/* library.js - likes, playlists cache, offline downloads (Cache API). */
 (function () {
   'use strict';
   const MH = window.MH;

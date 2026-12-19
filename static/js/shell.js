@@ -1,4 +1,3 @@
-/* shell.js - window chrome inside the pywebview frameless window: controls, drag, edge resize. */
 (function () {
   'use strict';
   let ready = false;

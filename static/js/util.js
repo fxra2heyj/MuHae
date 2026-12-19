@@ -1,4 +1,3 @@
-/* util.js - namespace, helpers, settings, toast, event bus. */
 (function () {
   'use strict';
   const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.0-alpha' };

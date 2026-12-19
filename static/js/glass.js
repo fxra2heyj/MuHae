@@ -1,5 +1,3 @@
-/* glass.js - liquid glass on the mini bar. Engine "live" (default): LGLive, GPU backdrop-filter refraction, always in sync.
-   Engine "webgl": ybouane/liquidglass over a painted snapshot (optional). Plain CSS blur is the fallback. */
 (function () {
   'use strict';
   const MH = window.MH, S = MH.settings, $ = MH.$, mini = $('#mini'), root = $('#glassRoot');

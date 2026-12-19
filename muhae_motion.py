@@ -1,10 +1,3 @@
-"""Motion artwork (sampul album bergerak) Apple Music + proxy HLS aman.
-
-Diadaptasi dari BitChord-PC (TeamBitChord, GPL-3.0): https://github.com/TeamBitChord/BitChord-PC ,
-app/src/data/apple/*  (webToken.ts, motion.ts, motionArt.ts).
-
-Publik: get_apple_web_token, find_motion_artwork, proxy_fetch, rewrite_m3u8, register_routes.
-"""
 from __future__ import annotations
 
 import re

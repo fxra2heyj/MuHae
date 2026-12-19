@@ -1,7 +1,3 @@
-"""Lirik berpewaktuan kata (word-synced) -> TTML untuk komponen web `am-lyrics`.
-
-Diadaptasi dari BitChord-PC (TeamBitChord, GPL-3.0): https://github.com/TeamBitChord/BitChord-PC , app/src/lyrics/*
-"""
 from __future__ import annotations
 
 import html

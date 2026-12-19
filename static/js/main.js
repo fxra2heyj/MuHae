@@ -1,4 +1,3 @@
-/* main.js - boot. */
 (function () {
   'use strict';
   const MH = window.MH;

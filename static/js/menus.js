@@ -1,4 +1,3 @@
-/* menus.js - context menu, add-to-playlist picker, prompt/confirm modals. */
 (function () {
   'use strict';
   const MH = window.MH, P = MH.player;

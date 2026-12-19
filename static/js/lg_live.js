@@ -1,9 +1,3 @@
-/* lg_live.js - liquid glass LIVE: refraksi + chromatic aberration lewat filter SVG pada backdrop-filter.
-   Dikomposit GPU oleh browser sehingga selalu hidup (ikut scroll, video, animasi) tanpa rekam ulang halaman.
-   Peta lensa dibuat dari signed-distance rounded rectangle sesuai ukuran elemen. Hanya Chromium (WebView2/Chrome/Edge).
-
-   const h = LGLive.attach(el, { blur, refraction, bevel, chroma, saturation, brightness, radius });
-   h.update({ ... }); h.destroy();  LGLive.supported  */
 (function () {
     'use strict';
     const NS = 'http://www.w3.org/2000/svg';
@@ -22,8 +16,7 @@
         return svg;
     }
 
-    /* peta perpindahan: R,G = 128 + arah normal (ke dalam) x kekuatan lensa pada pita tepi selebar `bevel` */
-    function lensMap(w, h, radius, bevel) {
+        function lensMap(w, h, radius, bevel) {
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data;
         const r = Math.max(1, Math.min(radius, w / 2, h / 2)), hw = w / 2, hh = h / 2;

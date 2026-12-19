@@ -1,4 +1,3 @@
-/* playerui.js - floating mini bar, full-screen player (morph from the pill), palette background, queue panel. */
 (function () {
   'use strict';
   const MH = window.MH, P = MH.player, a = MH.audio, $ = MH.$;

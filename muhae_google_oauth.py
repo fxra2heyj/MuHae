@@ -1,10 +1,3 @@
-"""Login Google / YouTube Music lewat OAuth device flow (authorize di tab Google, tanpa tempel cookie).
-
-Alur: POST /start -> kode + URL Google -> pengguna menyetujui di tab baru -> /poll menukar kode jadi token
-yang disimpan di muhae_google_auth.json (format OAuth ytmusicapi, di-refresh otomatis).
-Client ID/secret (YouTube Data API v3 aktif) dibuat sekali di Google Cloud dan diisi di .env
-(GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET).
-"""
 from __future__ import annotations
 
 import json

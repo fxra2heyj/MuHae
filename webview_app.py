@@ -1,9 +1,3 @@
-"""MuHae sebagai aplikasi desktop: jendela WebView2 tanpa bingkai dengan bar minimize/maximize/close sendiri.
-
-- Menyalakan backend (server.py) di latar bila belum berjalan, menunggu siap, lalu membuka MuHae.
-- Tombol close menyembunyikan ke tray (bot, quest, dan musik tetap jalan). Keluar penuh lewat menu tray.
-- Variabel lingkungan: MUHAE_BACKEND_SCRIPT (skrip backend lain, untuk uji), MUHAE_PORT (default 5001).
-"""
 from __future__ import annotations
 
 import ctypes
@@ -229,7 +223,6 @@ def _watch_restore() -> None:
             pass
 
 
-
 def _scale() -> float:
     try:
         return ctypes.windll.user32.GetDpiForWindow(_hwnd()) / 96.0
@@ -445,7 +438,6 @@ def _watch_popup_focus() -> None:
             _hide_popup()
             return
         time.sleep(0.15)
-
 
 
 def _start_tray() -> None:

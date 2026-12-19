@@ -1,4 +1,3 @@
-/* lyrics.js - synced lyrics panel: highlight, eased auto-scroll, blur by distance, click to seek, romanization. */
 (function () {
   'use strict';
   const MH = window.MH, a = document.getElementById('audio');

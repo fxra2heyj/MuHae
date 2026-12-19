@@ -1,4 +1,3 @@
-/* pages.js - sidebar, hash router, list components and all pages. */
 (function () {
   'use strict';
   const MH = window.MH, P = MH.player, esc = MH.esc, ic = MH.ic, $ = MH.$;

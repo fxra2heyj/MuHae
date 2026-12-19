@@ -1,4 +1,3 @@
-/* settings.js - Settings page (#/settings, sub-pages, search), Google sign-in, Discord RPC, sidebar account popover. */
 (function () {
   'use strict';
   const MH = window.MH, esc = MH.esc, ic = MH.ic, S = MH.settings, $ = MH.$;

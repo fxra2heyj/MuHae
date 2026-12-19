@@ -1,5 +1,3 @@
-"""Satu sumber jalur berkas. Dev: semuanya di folder repo (perilaku lama). Terpasang (frozen): data pengguna di %LOCALAPPDATA%\\MuHae.
-MUHAE_DATA menimpa lokasi data."""
 import os
 import sys
 

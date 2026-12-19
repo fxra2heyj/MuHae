@@ -1,9 +1,3 @@
-"""
-MuHae Discord Rich Presence (Desktop IPC)
-Connects directly to Discord Desktop client on Windows named pipe,
-specifically targeting the user profile (e.g. fxra_heyj).
-Displays Listening to {artist} / {title} with album art & live countdown.
-"""
 
 from __future__ import annotations
 
@@ -584,9 +578,6 @@ class DiscordIPCClient:
             return True
         return False
 
-    # ------------------------------------------------------------------
-    # Presence lewat gateway akun (seperti Spotify): tidak disaring setelan "Display current activity"
-    # ------------------------------------------------------------------
     def _gateway_bot(self):
         try:
             from web_dashboard import dashboard_state

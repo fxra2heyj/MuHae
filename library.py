@@ -1,8 +1,3 @@
-"""Rute perpustakaan untuk sidebar MuHae: Recently Played, Songs, Artists, Albums, New, Liked.
-
-Sumber data: riwayat dengar lokal (muhae_user_taste.json), playlist Liked (fav-01), dan, bila login Google,
-perpustakaan akun YouTube Music. Tanpa login, Albums kosong dan New memakai halaman Explore publik.
-"""
 from __future__ import annotations
 
 import logging
