@@ -70,7 +70,7 @@
     if (!L.synced || active < 0 || now < userUntil) { curScroll = wrap.scrollTop; return; }
     const el = els[active];
     const target = Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38);
-    curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 7));
+    curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5));
     snap = false;
     wrap.scrollTop = curScroll;
   }

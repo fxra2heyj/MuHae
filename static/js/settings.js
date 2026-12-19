@@ -26,7 +26,8 @@
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' }] },
     appearance: { title: 'Appearance', items: [
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
-      { kind: 'toggle', key: 'glassOn', icon: 'disc', title: 'Liquid glass', sum: 'Refractive glass on the mini player. Needs WebGL and Full visuals.' },
+      { kind: 'toggle', key: 'glassOn', icon: 'disc', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
+      { kind: 'select', key: 'glassEngine', icon: 'gear', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'gear', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'disc', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Romanized lyrics by default', sum: 'Show romanization under the original lyrics when available.' },
@@ -50,7 +51,7 @@
     if (it.kind === 'sliders') {
       const st = MH.glassState ? MH.glassState() : 'off';
       return `<div class="srow gl-note"><div class="srow-t"><b>Live preview</b><span id="glState">${esc(MH.glassStateText ? MH.glassStateText() : '')} The mini player bar below updates as you drag.</span></div><button class="btn ghost" id="glReset">Reset to defaults</button></div>` +
-        MH.GLASS.map((d) => `<label class="srow slider"><div class="srow-t"><b>${esc(d.label)}</b></div><input type="range" data-g="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${gval(d)}" aria-label="${esc(d.label)}"><output>${gval(d)}</output></label>`).join('');
+        MH.glassList().map((d) => `<label class="srow slider"><div class="srow-t"><b>${esc(d.label)}</b></div><input type="range" data-g="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${gval(d)}" aria-label="${esc(d.label)}"><output>${gval(d)}</output></label>`).join('');
     }
     let ctl = '';
     if (it.kind === 'toggle') ctl = sw(it.key, S[it.key], it.title);
@@ -66,7 +67,7 @@
     const out = [];
     GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
     Object.entries(PAGES).forEach(([id, p]) => p.items.forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
-    MH.GLASS.forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
+    [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
     return out;
   };
   const link = (r) => `<a class="srow" href="#/settings/${r.page}">${ic(r.icon)}<div class="srow-t"><b>${esc(r.title)}</b>${r.where ? `<span>${esc(r.where)}</span>` : ''}</div>${r.sum && !r.where ? `<span class="srow-sum">${esc(r.sum)}</span>` : ''}${ic('right', 'chev')}</a>`;

@@ -4,7 +4,7 @@
   const MH = window.MH, P = MH.player;
   let menuEl = null, restore = null;
 
-  const closeMenu = () => { if (menuEl) { menuEl.remove(); menuEl = null; } };
+  const closeMenu = () => { if (menuEl) { const m = menuEl; menuEl = null; m.classList.add('out'); m.style.pointerEvents = 'none'; setTimeout(() => m.remove(), 140); } };
   MH.closeMenu = closeMenu;
 
   // items: [{label, icon, fn, danger}] or 'sep'
@@ -43,7 +43,7 @@
     const o = document.createElement('div'); o.className = 'modal';
     o.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true">${html}</div>`;
     document.body.appendChild(o);
-    const done = (v) => { o.remove(); restore && restore.focus && restore.focus(); resolve(v); };
+    const done = (v) => { o.classList.add('out'); o.style.pointerEvents = 'none'; setTimeout(() => o.remove(), 160); restore && restore.focus && restore.focus(); resolve(v); };
     o.addEventListener('click', (e) => { if (e.target === o) done(null); });
     o.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
     o.done = done; o.card = o.firstChild;

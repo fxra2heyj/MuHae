@@ -19,6 +19,7 @@
       `<div class="nav-group"><div class="nav-label sb-text">Playlists<button class="ib sm" data-act="newpl" aria-label="Create playlist">${ic('plus')}</button></div>
         ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'])}
         ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'])).join('')}</div>`;
+    ind.classList.remove('show', 'anim'); $('#sbNav').appendChild(ind);
     markActive();
     const u = MH.accountUser(), av = $('#sbAvatar');
     $('#sbName').textContent = u.name;
@@ -36,9 +37,19 @@
     if (name === 'pl') return 'pl/' + rest.join('/');
     return { artist: 'artists', album: 'albums' }[name] || name;
   }
+  const ind = Object.assign(document.createElement('i'), { className: 'sb-ind' });
+  function placeInd() {
+    const n = $('.nav.active');
+    if (!n || !n.offsetWidth) { ind.classList.remove('show', 'anim'); return; }
+    ind.style.width = n.offsetWidth + 'px'; ind.style.height = n.offsetHeight + 'px';
+    ind.style.transform = `translate(${n.offsetLeft}px,${n.offsetTop}px)`;
+    if (!ind.classList.contains('show')) { ind.classList.add('show'); requestAnimationFrame(() => requestAnimationFrame(() => ind.classList.add('anim'))); }
+  }
+  addEventListener('resize', () => { ind.classList.remove('anim'); placeInd(); requestAnimationFrame(() => ind.classList.add('anim')); });
   function markActive() {
     const k = routeKey();
     MH.$$('.nav').forEach((n) => { const on = n.dataset.r === k; n.classList.toggle('active', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
+    placeInd();
   }
 
   // ---------- components ----------
@@ -66,11 +77,15 @@
     const more = list.length > max ? `<button class="btn more" data-act="showmore" data-list="${lid}" data-from="${max}">Show ${list.length - max} more</button>` : '';
     return `<div class="tlist" ${opts.pl ? `data-pl="${esc(opts.pl)}"` : ''}>${html}</div>${more}`;
   }
-  function section(title, inner, extra = '') { return `<section class="sec"><div class="sec-h"><h2>${title}</h2>${extra}</div>${inner}</section>`; }
+  const more = (href) => `<a class="sec-more" href="${href}">Show all${ic('right')}</a>`;
+  function section(title, inner, extra = '', href = '') { return `<section class="sec"><div class="sec-h">${href ? `<a class="sec-t" href="${href}"><h2>${title}</h2>${ic('right')}</a>` : `<h2>${title}</h2>`}${extra}</div>${inner}</section>`; }
   function carousel(inner) {
     return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="car">${inner}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`;
   }
   const trackCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return carousel(l.map((t, i) => card(t, lid, i)).join('')); };
+  // Reference-style "Song mixes": compact rows laid out in 4-row columns that scroll sideways.
+  const miniCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l);
+    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="cmp-grid g4 car" style="grid-template-rows:repeat(${Math.min(4, l.length)}, 56px)">${l.map((t, i) => compact(t, lid, i)).join('')}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`; };
   const compactGrid = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<div class="cmp-grid g2">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`; };
   const playAll = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<span class="hero-act"><button class="btn primary" data-act="playall" data-list="${lid}">${ic('play', 'f')}Play</button><button class="btn" data-act="shuffleall" data-list="${lid}">${ic('shuffle')}Shuffle</button></span>`; };
   const title = (t, sub = '') => `<div class="page-h"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
@@ -92,10 +107,14 @@
     const rt = (recent.tracks || []).slice(0, 16);
     if (rt.length) {
       const l = rt.map(MH.norm), lid = MH.regList(l);
-      html += section('Recently Played', `<div class="cmp-grid g4" style="grid-template-rows:repeat(${Math.min(4, l.length)}, 56px)">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`);
-    }
+      html += section('Recently Played', miniCarousel(rt.map((t) => t)), '', '#/recent');
+    } else html += `<div class="start"><div><h3>Start your listening</h3><p>Play a few songs and your history, mixes and recommendations will build up here.</p></div><a class="btn primary" href="#/search">${ic('search')}Search music</a></div>`;
     if (!sections) html += errorState('Could not load recommendations.');
-    else sections.forEach((s, i) => { html += section(esc(s.title), i % 2 === 1 ? compactGrid(s.items) : trackCarousel(s.items)); });
+    else {
+      // Skip the history rows the backend already lists above; keep up to 8 rich sections.
+      const rest = sections.filter((s) => !/riwayat|history|recently/i.test(s.title) || !rt.length).slice(0, 8);
+      rest.forEach((s, i) => { html += section(esc(s.title), s.items.length < 4 ? compactGrid(s.items) : i % 3 === 0 ? trackCarousel(s.items) : miniCarousel(s.items), '', s.items.length > 6 ? '#/mixes' : ''); });
+    }
     if (!rt.length && sections && !sections.length) html += empty('home', 'Nothing here yet', 'Search for a song to get started.');
     return html;
   };
@@ -142,7 +161,7 @@
   pages.artists = async () => {
     const j = await MH.api('/api/library/artists');
     const list = j.artists || [];
-    return title('Artists') + (list.length ? `<div class="grid-art">${list.map((a) => `<div class="card art" role="button" tabindex="0" data-act="artist" data-name="${esc(a.name)}"><div class="card-img round">${MH.img(a.thumbnail, 300)}</div><b>${esc(a.name)}</b><span>${a.count ? a.count + ' plays' : 'Artist'}</span></div>`).join('')}</div>` : empty('mic', 'No artists yet', 'Play some music and your artists will appear here.'));
+    return title('Artists') + (list.length ? `<div class="grid-art">${list.map((a) => `<div class="card art" role="button" tabindex="0" data-act="artist" data-name="${esc(a.name)}"><div class="card-img round">${MH.img(a.thumbnail, 300)}</div><b>${esc(a.name)}</b><span>${a.count ? a.count + (a.count === 1 ? ' play' : ' plays') : 'Artist'}</span></div>`).join('')}</div>` : empty('mic', 'No artists yet', 'Play some music and your artists will appear here.'));
   };
   pages.albums = async () => {
     const j = await MH.api('/api/library/albums');
@@ -159,7 +178,7 @@
   };
   pages.playlists = () => {
     const all = [...MH.pls.local, ...MH.pls.google];
-    const cards = all.map((p) => `<div class="card" role="button" tabindex="0" data-act="openpl" data-pid="${esc(p.id)}"><div class="card-img">${p.thumbnail ? MH.img(p.thumbnail, 400) : `<div class="cv ph">${ic('playlist')}</div>`}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(p.id === 'fav-01' ? 'Liked Music' : p.title)}</b><span>${p.id === 'fav-01' ? 'Auto playlist' : 'Playlist'}</span></div>`).join('');
+    const cards = all.map((p) => `<div class="card" role="button" tabindex="0" data-act="openpl" data-pid="${esc(p.id)}"><div class="card-img">${p.thumbnail && p.id !== 'fav-01' ? MH.img(p.thumbnail, 400) : `<div class="cv ph">${ic(p.id === 'fav-01' ? 'star' : 'playlist')}</div>`}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(p.id === 'fav-01' ? 'Liked Music' : p.title)}</b><span>${p.id === 'fav-01' ? 'Auto playlist' : 'Playlist'}</span></div>`).join('');
     return title('All Playlists') + `<div class="grid-art">${cards}<div class="card" role="button" tabindex="0" data-act="newpl"><div class="card-img"><div class="cv ph add">${ic('plus')}</div></div><b>New playlist</b><span>Create</span></div></div>`;
   };
 
@@ -186,10 +205,19 @@
     return `<div class="hero">${cover && id !== 'fav-01' ? MH.img(cover, 400, 'hero-cv') : `<div class="cv hero-cv ph">${ic(id === 'fav-01' ? 'star' : 'playlist')}</div>`}
       <div class="hero-in"><p class="kicker">Playlist</p><h1>${esc(name)}</h1><p class="sub">${tracks.length} songs</p>
       ${tracks.length ? playAll(tracks) : ''}${local ? `<button class="btn ghost" data-act="delpl" data-pid="${esc(id)}">${ic('trash')}Delete playlist</button>` : ''}</div></div>
-      ${tracks.length ? trackList(tracks, { pl: id, max: 100 }) : empty('playlist', 'This playlist is empty', 'Add songs from any song menu.')}`;
+      ${tracks.length ? trackList(tracks, { pl: id, max: 100 }) : id === 'fav-01' ? empty('star', 'No liked songs yet', 'Tap the star on any song to save it here.') : empty('playlist', 'This playlist is empty', 'Add songs from any song menu.')}`;
   };
 
   // ---------- router ----------
+  let lastDepth = 0;
+  // Cards/rows rise in one after another (first screenful only); CSS reads --i.
+  function stagger(pg) {
+    let i = 0;
+    MH.$$(':scope > *', pg).forEach((el) => { el.classList.add('stg'); el.style.setProperty('--i', Math.min(i++, 6)); });
+    [['.tlist > .trow', 16], ['.grid-art > .card', 18], ['.car > .card', 8], ['.cmp-grid > .cmp', 16], ['.slist > .srow', 10]].forEach(([sel, max]) => {
+      MH.$$(sel, pg).slice(0, max).forEach((el, k) => { el.classList.add('stg'); el.style.setProperty('--i', k + 2); });
+    });
+  }
   async function render() {
     const my = ++navToken, raw = location.hash.slice(2) || 'home', [path, q] = raw.split('?');
     const [name, ...rest] = path.split('/'), arg = decodeURIComponent(rest.join('/')), qs = new URLSearchParams(q || '');
@@ -201,7 +229,12 @@
     if (my !== navToken) return;
     const html = typeof out === 'string' ? out : out.html;
     view.innerHTML = `<div class="page">${html}</div>`;
-    view.firstChild.classList.add('enter');
+    const pg = view.firstChild, depth = name === 'settings' ? (rest.length ? (rest[0] === 'glass' ? 3 : 2) : 1) : 0;
+    pg.classList.add('enter');
+    if (depth && lastDepth && depth !== lastDepth) pg.classList.add(depth > lastDepth ? 'push' : 'pop');
+    lastDepth = depth;
+    stagger(pg);
+    MH.$$('.car', pg).forEach(carState);
     if (out.after) out.after();
   }
   window.addEventListener('hashchange', render);
@@ -237,7 +270,12 @@
   };
   A.retry = () => { homeCache = null; render(); };
   A.settings = () => { location.hash = '#/settings/account'; };
-  const scrollCar = (el, d) => { const c = el.parentElement.querySelector('.car'); c.scrollBy({ left: d * c.clientWidth * 0.85, behavior: 'smooth' }); };
+  const scrollCar = (el, d) => { const c = el.parentElement.querySelector('.car'); c.scrollBy({ left: d * c.clientWidth * 0.85, behavior: MH.lite() ? 'auto' : 'smooth' }); };
+  function carState(c) {
+    const w = c.parentElement, max = c.scrollWidth - c.clientWidth - 2;
+    w.classList.toggle('at-start', c.scrollLeft < 2); w.classList.toggle('at-end', c.scrollLeft > max); w.classList.toggle('no-scroll', max < 0);
+  }
+  document.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('car')) carState(e.target); }, true);
   A.carprev = (el) => scrollCar(el, -1);
   A.carnext = (el) => scrollCar(el, 1);
 

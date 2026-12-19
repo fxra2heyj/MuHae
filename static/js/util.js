@@ -7,7 +7,19 @@
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
   MH.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   MH.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-  MH.setIcon = (btn, name) => { const u = btn && btn.querySelector('use'); if (u) u.setAttribute('href', '#i-' + name); };
+  // Motion helpers (WAAPI; durations/eases mirror the CSS tokens). All are plain fades under data-fx=lite / reduced motion.
+  const EMPH = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.34,1.4,.64,1)';
+  const lite = () => !MH.settings.fx || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  MH.pop = (el) => { if (el && !lite()) el.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.18)', offset: .5 }, { transform: 'none' }], { duration: 420, easing: SPRING }); };
+  MH.fadeIn = (el) => { if (el) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: lite() ? 150 : 320, easing: 'ease-out' }); };
+  MH.slideIn = (el, delay = 0) => { if (el) el.animate(lite() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: lite() ? 150 : 360, delay: lite() ? 0 : delay, easing: EMPH, fill: 'backwards' }); };
+  MH.setIcon = (btn, name) => {
+    const u = btn && btn.querySelector('use'); if (!u) return;
+    const h = '#i-' + name; if (u.getAttribute('href') === h) return;
+    u.setAttribute('href', h);
+    const svg = btn.querySelector('svg');
+    if (svg && !lite()) svg.animate([{ transform: 'scale(.55) rotate(-18deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: SPRING });
+  };
 
   MH.fmt = (s) => {
     s = Math.max(0, Math.floor(isFinite(s) ? s : 0));
