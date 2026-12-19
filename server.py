@@ -7,9 +7,11 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, send_from_directory
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE, ".env"))
-logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s")
+import muhae_paths
+
+BASE = muhae_paths.RES_DIR
+load_dotenv(os.path.join(muhae_paths.DATA_DIR, ".env"))
+logging.basicConfig(level=logging.INFO, handlers=[logging.FileHandler(os.path.join(muhae_paths.LOG_DIR, "muhae.log"), encoding="utf-8")] if muhae_paths.FROZEN else None, format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("MuHae")
 PORT = int(os.environ.get("MUHAE_PORT", "5001"))
 

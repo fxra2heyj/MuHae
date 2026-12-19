@@ -10,3 +10,8 @@ muhae_google_auth.json
 muhae_user_taste.json
 muhae_local_playlists.json
 muhae_services.json
+
+# build
+dist/
+build/
+*.spec.bak

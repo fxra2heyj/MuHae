@@ -46,7 +46,7 @@ logger = logging.getLogger("muhae_engine")
 logger.setLevel(logging.INFO)
 
 # File paths
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+from muhae_paths import DATA_DIR as BASE_DIR
 GOOGLE_AUTH_FILE = os.path.join(BASE_DIR, "muhae_google_auth.json")
 LOCAL_PLAYLISTS_FILE = os.path.join(BASE_DIR, "muhae_local_playlists.json")
 USER_TASTE_FILE = os.path.join(BASE_DIR, "muhae_user_taste.json")

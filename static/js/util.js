@@ -1,7 +1,7 @@
 /* util.js - namespace, helpers, settings, toast, event bus. */
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {} };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.0-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -70,11 +70,13 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 3200);
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', autoplay: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, appName: 'MuHae', appLogo: '', glassOn: true, glass: {} };
+  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', autoplay: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, glass: {} };
   MH.settings = Object.assign({}, DEFAULTS, MH.store.get('settings', {}));
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
   MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx ? 'full' : 'lite'; };
   MH.applyFx();
+  MH.applyTheme = () => { const t = MH.settings.theme === 'black' ? 'black' : 'gray'; document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'black' ? '#000000' : '#1c1c1e'; };
+  MH.applyTheme();
   // Custom app name/logo: sidebar, full-screen header, favicon, idle title.
   MH.DEFAULT_ICON = '/static/icons/icon-192.png';
   MH.brandName = () => (MH.settings.appName || '').trim() || 'MuHae';

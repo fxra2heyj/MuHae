@@ -10,8 +10,9 @@
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Autoplay, audio quality' },
-      { id: 'appearance', icon: 'spark', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
-      { id: 'desktop', icon: 'max', title: 'Desktop', sum: 'System tray' }] },
+      { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
+      { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'System tray' }] },
+    { label: '', rows: [{ id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION.replace('0.1.0-', '0.1-') }] },
   ];
   const PAGES = {
     account: { title: 'Account & Integrations', items: [
@@ -20,31 +21,36 @@
     downloads: { title: 'Downloads', items: [
       { kind: 'select', key: 'quality', icon: 'download', title: 'Download quality', sum: 'Same setting as audio quality. Applies to new downloads.', opts: QUALITIES },
       { kind: 'toggle', key: 'dlLyrics', icon: 'lyrics', title: 'Download lyrics with songs', sum: 'Keep the lyrics next to each offline song and use them without a connection.' },
-      { kind: 'toggle', key: 'dlArt', icon: 'spark', title: 'Download animated song art', sum: 'Preference only for now: animated art is not downloaded yet.' }] },
+      { kind: 'toggle', key: 'dlArt', icon: 'image', title: 'Download animated song art', sum: 'Preference only for now: animated art is not downloaded yet.' }] },
     playback: { title: 'Playback', items: [
       { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' }] },
     appearance: { title: 'Appearance', items: [
+      { kind: 'select', key: 'theme', icon: 'moon', title: 'Theme', sum: 'Gray matches Apple Music. Black saves power on OLED screens.', opts: [['gray', 'Gray (default)'], ['black', 'Black (OLED)']] },
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
-      { kind: 'toggle', key: 'glassOn', icon: 'disc', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
-      { kind: 'select', key: 'glassEngine', icon: 'gear', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
-      { kind: 'link', to: 'glass', icon: 'gear', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
-      { kind: 'toggle', key: 'coloredBg', icon: 'disc', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
+      { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
+      { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
+      { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
+      { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Romanized lyrics by default', sum: 'Show romanization under the original lyrics when available.' },
-      { kind: 'text', key: 'appName', icon: 'user', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
-      { kind: 'logo', icon: 'layers', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
+      { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
+      { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
     desktop: { title: 'Desktop', items: [
-      { kind: 'info', icon: 'min', title: 'Closing the window hides to tray', sum: 'MuHae keeps playing from the system tray. Use the tray menu to quit.', val: 'Always on' }] },
+      { kind: 'info', icon: 'monitor', title: 'Closing the window hides to tray', sum: 'MuHae keeps playing from the system tray. Use the tray menu to quit.', val: 'Always on' }] },
+    about: { title: 'About', items: [{ kind: 'about' }] },
   };
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
   const glassItems = () => [{ kind: 'sliders', title: 'Liquid glass', sum: '' }];
   const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
-  const left = (it) => `${it.icon ? ic(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
+  const TINT = { user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink' };
+  const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
+  const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
 
   function itemHtml(it) {
+    if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
     if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
@@ -62,15 +68,22 @@
     return `<div class="srow">${left(it)}<div class="srow-c">${ctl}</div></div>`;
   }
 
+  const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
+  const CREDITS = [['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
+  const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION.replace('0.1.0-', '0.1-'))}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
+    <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates</b><span>Opens the releases page on GitHub</span></div><a class="srow-sum" href="https://github.com/fxra2heyj/MuHae/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>SF Pro Display is used when it is installed on your computer. Otherwise MuHae uses the bundled Inter font.</span></div></div>
+    ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
+
   // ---- page ----
   const index = () => {
     const out = [];
     GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
-    Object.entries(PAGES).forEach(([id, p]) => p.items.forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title).forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
     [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
     return out;
   };
-  const link = (r) => `<a class="srow" href="#/settings/${r.page}">${ic(r.icon)}<div class="srow-t"><b>${esc(r.title)}</b>${r.where ? `<span>${esc(r.where)}</span>` : ''}</div>${r.sum && !r.where ? `<span class="srow-sum">${esc(r.sum)}</span>` : ''}${ic('right', 'chev')}</a>`;
+  const link = (r) => `<a class="srow" href="#/settings/${r.page}">${tile(r.icon)}<div class="srow-t"><b>${esc(r.title)}</b>${r.where ? `<span>${esc(r.where)}</span>` : ''}</div>${r.sum && !r.where ? `<span class="srow-sum">${esc(r.sum)}</span>` : ''}${ic('right', 'chev')}</a>`;
 
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
@@ -121,6 +134,7 @@
     if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
     MH.saveSettings();
     if (key === 'fx') MH.applyFx();
+    if (key === 'theme') MH.applyTheme();
     if (key === 'appName' || key === 'appLogo') MH.applyBrand();
     MH.emit('settings');
   }

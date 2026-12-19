@@ -15,14 +15,22 @@ import threading
 import time
 import urllib.request
 
+import muhae_paths
+
+FROZEN = muhae_paths.FROZEN
+if FROZEN:   # exe tanpa konsol: stdout/stderr kosong; arahkan ke log agar print/yt-dlp tidak crash
+    _lf = open(os.path.join(muhae_paths.LOG_DIR, "muhae.log"), "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or _lf
+    sys.stderr = sys.stderr or _lf
+
 import webview
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+BASE = muhae_paths.RES_DIR
 PORT = int(os.environ.get("MUHAE_PORT", "5001"))
 URL = f"http://127.0.0.1:{PORT}/"
 BACKEND = os.environ.get("MUHAE_BACKEND_SCRIPT") or os.path.join(BASE, "server.py")
-LOG = os.path.join(BASE, "muhae_backend.log")
-DATA = os.path.join(BASE, "webview_data")      # profil WebView2 permanen: tema, sesi musik, dan setelan localStorage tersimpan
+LOG = os.path.join(muhae_paths.LOG_DIR, "muhae_backend.log" if not FROZEN else "muhae.log")
+DATA = os.path.join(muhae_paths.DATA_DIR, "webview_data")      # profil WebView2 permanen: tema, sesi musik, dan setelan localStorage tersimpan
 MIN_W, MIN_H = 560, 640
 
 _backend: subprocess.Popen | None = None
@@ -54,8 +62,29 @@ def _python_exe() -> str:
     return exe[:-len("pythonw.exe")] + "python.exe" if exe.lower().endswith("pythonw.exe") else exe
 
 
+def _free_port() -> int:
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
 def _start_backend() -> None:
-    global _backend
+    global _backend, PORT, URL
+    if FROZEN:   # server Flask di thread dalam proses ini (tanpa subprocess python); port bebas bila 5001 dipakai
+        from werkzeug.serving import make_server
+        import socket
+        with socket.socket() as s:
+            busy = s.connect_ex(("127.0.0.1", PORT)) == 0
+        if busy:
+            PORT = _free_port()
+            URL = f"http://127.0.0.1:{PORT}/"
+        import server
+        srv = make_server("127.0.0.1", PORT, server.create_app(), threaded=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return
     if _up():
         return                       # sudah berjalan (mis. dari terminal): pakai itu dan jangan dimatikan saat keluar
     log = open(LOG, "ab")
@@ -446,7 +475,12 @@ def _start_tray() -> None:
 
 def _boot() -> None:
     """Thread: nyalakan backend, tunggu siap, lalu muat dashboard."""
-    _start_backend()
+    try:
+        _start_backend()
+    except Exception:
+        import traceback
+        _window.load_html(_splash("MuHae gagal menyalakan server", "", "<pre>" + traceback.format_exc()[-1500:].replace("<", "&lt;") + "</pre>", spin=False))
+        return
     deadline = time.time() + 120
     while time.time() < deadline:
         if _up():
@@ -483,8 +517,47 @@ def _set_icon() -> None:
         print("Ikon jendela tidak diatur:", e)
 
 
+_MUTEX = None
+
+
+def _single_instance() -> bool:
+    """False bila MuHae lain sudah jalan; jendelanya ditampilkan ke depan."""
+    global _MUTEX
+    k32 = ctypes.windll.kernel32
+    _MUTEX = k32.CreateMutexW(None, False, "Local\\MuHae.SingleInstance")
+    if k32.GetLastError() != 183:    # ERROR_ALREADY_EXISTS
+        return True
+    u = ctypes.windll.user32
+    hwnd = u.FindWindowW(None, "MuHae")
+    if hwnd:
+        u.ShowWindow(hwnd, 9)        # SW_RESTORE
+        u.SetForegroundWindow(hwnd)
+    return False
+
+
+def _webview2_ok() -> bool:
+    import winreg
+    guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    for root, sub in ((winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients" + "\\" + guid),
+                      (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\EdgeUpdate\Clients" + "\\" + guid),
+                      (winreg.HKEY_CURRENT_USER, r"Software\Microsoft\EdgeUpdate\Clients" + "\\" + guid)):
+        try:
+            with winreg.OpenKey(root, sub) as k:
+                if winreg.QueryValueEx(k, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
 def main() -> None:
     global _window
+    if FROZEN:
+        if not _single_instance():
+            return
+        if not _webview2_ok():
+            ctypes.windll.user32.MessageBoxW(0, "MuHae membutuhkan Microsoft Edge WebView2 Runtime.\n\nUnduh gratis di:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nLalu buka MuHae lagi.", "MuHae", 0x10)
+            return
     try:   # kelompokkan di taskbar sebagai aplikasi sendiri, bukan "Python"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MuHae.App")
     except Exception:
@@ -507,7 +580,7 @@ def main() -> None:
 def _report(err: str) -> None:
     """pythonw tidak punya konsol: tulis ke berkas dan tampilkan kotak pesan agar galat tidak senyap."""
     try:
-        with open(os.path.join(BASE, "webview_app_error.log"), "w", encoding="utf-8") as f:
+        with open(os.path.join(muhae_paths.LOG_DIR, "webview_app_error.log"), "w", encoding="utf-8") as f:
             f.write(err)
         ctypes.windll.user32.MessageBoxW(0, err[-900:], "MuHae gagal dibuka", 0x10)
     except Exception:
