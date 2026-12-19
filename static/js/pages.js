@@ -1,0 +1,261 @@
+/* pages.js - sidebar, hash router, list components and all pages. */
+(function () {
+  'use strict';
+  const MH = window.MH, P = MH.player, esc = MH.esc, ic = MH.ic, $ = MH.$;
+  const view = $('#view'), main = $('#main');
+  let navToken = 0, homeCache = null;
+
+  // ---------- sidebar ----------
+  const NAV = [
+    [['search', 'Search', 'search'], ['home', 'Home', 'home'], ['new', 'New', 'new']],
+    [['Library'], ['recent', 'Recently Played', 'clock'], ['artists', 'Artists', 'mic'], ['albums', 'Albums', 'disc'],
+      ['songs', 'Songs', 'note'], ['mixes', 'Made for You', 'user'], ['downloads', 'Downloads', 'download']],
+  ];
+  const navItem = ([r, label, icon]) => `<a class="nav" href="#/${r}" data-r="${esc(r)}" title="${esc(label)}">${ic(icon)}<span class="sb-text">${esc(label)}</span></a>`;
+
+  function renderSidebar() {
+    const userPls = [...MH.pls.local.filter((p) => p.id !== 'fav-01'), ...MH.pls.google];
+    $('#sbNav').innerHTML = NAV.map((g) => `<div class="nav-group">${g.map((it) => (it.length === 1 ? `<div class="nav-label sb-text">${it[0]}</div>` : navItem(it))).join('')}</div>`).join('') +
+      `<div class="nav-group"><div class="nav-label sb-text">Playlists<button class="ib sm" data-act="newpl" aria-label="Create playlist">${ic('plus')}</button></div>
+        ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'])}
+        ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'])).join('')}</div>`;
+    markActive();
+    const u = MH.pls.status && MH.pls.status.user;
+    const name = !u ? 'Guest' : (typeof u === 'string' ? u : u.name || u.email || u.username || 'Google');
+    $('#sbName').textContent = name; $('#sbAvatar').textContent = name[0].toUpperCase();
+  }
+  function routeKey() {
+    const [name, ...rest] = (location.hash.slice(2) || 'home').split('?')[0].split('/');
+    if (name === 'pl') return 'pl/' + rest.join('/');
+    return { artist: 'artists', album: 'albums' }[name] || name;
+  }
+  function markActive() {
+    const k = routeKey();
+    MH.$$('.nav').forEach((n) => { const on = n.dataset.r === k; n.classList.toggle('active', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
+  }
+
+  // ---------- components ----------
+  const skel = () => `<div class="sk sk-title"></div><div class="sk-row">${'<div class="sk sk-card"></div>'.repeat(6)}</div><div class="sk sk-title s2"></div><div class="sk-grid">${'<div class="sk sk-line"></div>'.repeat(8)}</div>`;
+  const empty = (icon, title, sub, btn = '') => `<div class="empty">${ic(icon)}<h3>${esc(title)}</h3><p>${esc(sub)}</p>${btn}</div>`;
+  const errorState = (msg) => empty('close', 'Something went wrong', msg || 'Please try again.', '<button class="btn" data-act="retry">Retry</button>');
+  const attrs = (lid, i, t) => `data-list="${lid}" data-i="${i}" data-id="${esc(t.id)}"`;
+  const nowCls = (t) => (P.cur && P.cur.id === t.id ? ' now' : '');
+
+  const compact = (t, lid, i) => `<div class="cmp${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>${MH.img(t.thumbnail, 96)}<div class="cmp-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></div>`;
+  const card = (t, lid, i, act = 'playrow') => `<div class="card${nowCls(t)}" role="button" tabindex="0" data-act="${act}" ${attrs(lid, i, t)}>
+    <div class="card-img">${MH.img(t.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(t.title)}</b><span>${esc(t.artist || t.subtitle || '')}</span></div>`;
+  const albumCard = (al) => `<div class="card" role="button" tabindex="0" data-act="album" data-aid="${esc(al.id)}"><div class="card-img">${MH.img(al.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(al.title)}</b><span>${esc(al.artist || '')}</span></div>`;
+
+  const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>
+    <span class="tr-n">${n}</span>${MH.img(t.thumbnail, 96)}
+    <div class="tr-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div><span class="tr-al">${esc(t.album)}</span>
+    <span class="tr-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
+    <button class="ib like ${MH.liked.has(t.id) ? 'on' : ''}" data-act="like" data-like-id="${esc(t.id)}" aria-label="Like">${ic('star')}</button>
+    <button class="ib" data-act="more" aria-label="More options">${ic('more')}</button></div>`;
+
+  function trackList(tracks, opts = {}) {
+    const list = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(list), max = opts.max || 60;
+    const html = list.slice(0, max).map((t, i) => row(t, lid, i, i + 1)).join('');
+    const more = list.length > max ? `<button class="btn more" data-act="showmore" data-list="${lid}" data-from="${max}">Show ${list.length - max} more</button>` : '';
+    return `<div class="tlist" ${opts.pl ? `data-pl="${esc(opts.pl)}"` : ''}>${html}</div>${more}`;
+  }
+  function section(title, inner, extra = '') { return `<section class="sec"><div class="sec-h"><h2>${title}</h2>${extra}</div>${inner}</section>`; }
+  function carousel(inner) {
+    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="car">${inner}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`;
+  }
+  const trackCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return carousel(l.map((t, i) => card(t, lid, i)).join('')); };
+  const compactGrid = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<div class="cmp-grid g2">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`; };
+  const playAll = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<span class="hero-act"><button class="btn primary" data-act="playall" data-list="${lid}">${ic('play', 'f')}Play</button><button class="btn" data-act="shuffleall" data-list="${lid}">${ic('shuffle')}Shuffle</button></span>`; };
+  const title = (t, sub = '') => `<div class="page-h"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+
+  async function getHome() {
+    if (homeCache && Date.now() - homeCache.at < 300000) return homeCache.data;
+    const j = await MH.api('/api/muhae/home');
+    if (!j.sections) throw new Error(j.error || 'Could not load Home');
+    homeCache = { at: Date.now(), data: j.sections.filter((s) => s.items && s.items.length) };
+    return homeCache.data;
+  }
+
+  // ---------- pages ----------
+  const pages = {};
+
+  pages.home = async () => {
+    const [recent, sections] = await Promise.all([MH.api('/api/library/recent').catch(() => ({})), getHome().catch(() => null)]);
+    let html = title('Home');
+    const rt = (recent.tracks || []).slice(0, 16);
+    if (rt.length) {
+      const l = rt.map(MH.norm), lid = MH.regList(l);
+      html += section('Recently Played', `<div class="cmp-grid g4">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`);
+    }
+    if (!sections) html += errorState('Could not load recommendations.');
+    else sections.forEach((s, i) => { html += section(esc(s.title), i % 2 === 1 ? compactGrid(s.items) : trackCarousel(s.items)); });
+    if (!rt.length && sections && !sections.length) html += empty('home', 'Nothing here yet', 'Search for a song to get started.');
+    return html;
+  };
+
+  pages.search = (arg, qs) => ({
+    html: `${title('Search')}<label class="searchbox">${ic('search')}<input id="q" type="search" placeholder="Songs, artists, albums" autocomplete="off" aria-label="Search" value="${esc(qs.get('q') || '')}"></label><div id="results"></div>`,
+    after() {
+      const q = $('#q'), out = $('#results');
+      const run = async (text) => {
+        text = text.trim();
+        if (!text) { out.innerHTML = empty('search', 'Search MuHae', 'Find songs from YouTube Music.'); return; }
+        out.innerHTML = `<div class="sk-grid one">${'<div class="sk sk-line"></div>'.repeat(8)}</div>`;
+        const j = await MH.api('/api/muhae/search?q=' + encodeURIComponent(text)).catch(() => null);
+        if (q.value.trim() !== text) return;
+        if (!j || j.success === false) out.innerHTML = errorState('Search failed.');
+        else out.innerHTML = j.results.length ? section('Songs', trackList(j.results), playAll(j.results)) : empty('search', 'No results', `Nothing found for "${text}".`);
+      };
+      const deb = MH.debounce((v) => { history.replaceState(null, '', '#/search' + (v.trim() ? '?q=' + encodeURIComponent(v.trim()) : '')); run(v); }, 350);
+      q.addEventListener('input', () => deb(q.value));
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { run(q.value); } });
+      run(q.value);
+      if (!q.value) q.focus();
+    },
+  });
+
+  pages.new = async () => {
+    const j = await MH.api('/api/library/new');
+    if (!j.success) return errorState(j.error);
+    let html = title('New');
+    if (j.albums.length) html += section('New releases', carousel(j.albums.map(albumCard).join('')));
+    if (j.top_songs.length) html += section('Top songs', compactGrid(j.top_songs.slice(0, 16)));
+    if (j.trending.length) html += section('Trending', trackCarousel(j.trending));
+    return html.length < 60 ? html + empty('new', 'Nothing new right now', 'Check back later.') : html;
+  };
+
+  pages.recent = async () => {
+    const j = await MH.api('/api/library/recent');
+    return title('Recently Played') + (j.tracks && j.tracks.length ? section('Tracks', trackList(j.tracks, { max: 50 }), playAll(j.tracks)) : empty('clock', 'No history yet', 'Songs you play will show up here.'));
+  };
+  pages.songs = async () => {
+    const j = await MH.api('/api/library/songs');
+    return title('Songs') + (j.tracks && j.tracks.length ? section(`${j.tracks.length} songs`, trackList(j.tracks, { max: 60 }), playAll(j.tracks)) : empty('note', 'No songs yet', 'Like or play songs to build your library.'));
+  };
+  pages.artists = async () => {
+    const j = await MH.api('/api/library/artists');
+    const list = j.artists || [];
+    return title('Artists') + (list.length ? `<div class="grid-art">${list.map((a) => `<div class="card art" role="button" tabindex="0" data-act="artist" data-name="${esc(a.name)}"><div class="card-img round">${MH.img(a.thumbnail, 300)}</div><b>${esc(a.name)}</b><span>${a.count ? a.count + ' plays' : 'Artist'}</span></div>`).join('')}</div>` : empty('mic', 'No artists yet', 'Play some music and your artists will appear here.'));
+  };
+  pages.albums = async () => {
+    const j = await MH.api('/api/library/albums');
+    if (j.needs_login) return title('Albums') + empty('disc', 'Connect Google to see your albums', 'Albums come from your YouTube Music library.', '<button class="btn primary" data-act="settings">Connect Google</button>');
+    return title('Albums') + ((j.albums || []).length ? `<div class="grid-art">${j.albums.map(albumCard).join('')}</div>` : empty('disc', 'No saved albums', 'Albums you save in YouTube Music show up here.'));
+  };
+  pages.mixes = async () => {
+    const s = await getHome();
+    return title('Made for You', 'Mixes picked from what you listen to') + s.map((x) => section(esc(x.title), trackCarousel(x.items), playAll(x.items))).join('');
+  };
+  pages.downloads = () => {
+    const l = MH.offline.list();
+    return { html: title('Downloads', l.length ? `${l.length} songs available offline` : '') + (l.length ? section('Offline', trackList(l, { max: 100 }), playAll(l)) : empty('download', 'Nothing downloaded', 'Use "Download" in a song menu to keep it offline.')) };
+  };
+  pages.playlists = () => {
+    const all = [...MH.pls.local, ...MH.pls.google];
+    const cards = all.map((p) => `<div class="card" role="button" tabindex="0" data-act="openpl" data-pid="${esc(p.id)}"><div class="card-img">${p.thumbnail ? MH.img(p.thumbnail, 400) : `<div class="cv ph">${ic('playlist')}</div>`}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(p.id === 'fav-01' ? 'Liked Music' : p.title)}</b><span>${p.id === 'fav-01' ? 'Auto playlist' : 'Playlist'}</span></div>`).join('');
+    return title('All Playlists') + `<div class="grid-art">${cards}<div class="card" role="button" tabindex="0" data-act="newpl"><div class="card-img"><div class="cv ph add">${ic('plus')}</div></div><b>New playlist</b><span>Create</span></div></div>`;
+  };
+
+  pages.artist = async (name) => {
+    const j = await MH.api('/api/muhae/search?q=' + encodeURIComponent(name + ' songs') + '&limit=30');
+    let r = j.results || [];
+    const m = r.filter((t) => t.artist.toLowerCase().includes(name.toLowerCase()));
+    if (m.length >= 5) r = m;
+    return `<div class="hero art-hero"><div class="hero-in"><p class="kicker">Artist</p><h1>${esc(name)}</h1>${r.length ? playAll(r) : ''}</div></div>` +
+      (r.length ? section('Songs', trackList(r)) : empty('mic', 'No songs found', `Nothing found for ${name}.`));
+  };
+  pages.album = async (id) => {
+    const j = await MH.api('/api/library/album/' + encodeURIComponent(id));
+    if (!j.success) return errorState(j.error);
+    return `<div class="hero">${MH.img(j.thumbnail, 400, 'hero-cv')}<div class="hero-in"><p class="kicker">Album</p><h1>${esc(j.title)}</h1><p class="sub">${j.tracks.length} songs</p>${playAll(j.tracks)}</div></div>${trackList(j.tracks)}`;
+  };
+  pages.pl = async (id) => {
+    const j = await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(id));
+    if (j.success === false) return errorState(j.error);
+    const meta = MH.plById(id) || {}, tracks = j.tracks || [];
+    const name = id === 'fav-01' ? 'Liked Music' : j.title || meta.title || 'Playlist';
+    const cover = meta.thumbnail || (tracks[0] && tracks[0].thumbnail);
+    const local = MH.pls.local.some((p) => p.id === id) && id !== 'fav-01';
+    return `<div class="hero">${cover && id !== 'fav-01' ? MH.img(cover, 400, 'hero-cv') : `<div class="cv hero-cv ph">${ic(id === 'fav-01' ? 'star' : 'playlist')}</div>`}
+      <div class="hero-in"><p class="kicker">Playlist</p><h1>${esc(name)}</h1><p class="sub">${tracks.length} songs</p>
+      ${tracks.length ? playAll(tracks) : ''}${local ? `<button class="btn ghost" data-act="delpl" data-pid="${esc(id)}">${ic('trash')}Delete playlist</button>` : ''}</div></div>
+      ${tracks.length ? trackList(tracks, { pl: id, max: 100 }) : empty('playlist', 'This playlist is empty', 'Add songs from any song menu.')}`;
+  };
+
+  // ---------- router ----------
+  async function render() {
+    const my = ++navToken, raw = location.hash.slice(2) || 'home', [path, q] = raw.split('?');
+    const [name, ...rest] = path.split('/'), arg = decodeURIComponent(rest.join('/')), qs = new URLSearchParams(q || '');
+    const fn = pages[name] || pages.home;
+    MH.lists.clear(); markActive(); closeSidebar();
+    view.innerHTML = skel(); main.scrollTop = 0;
+    let out;
+    try { out = await fn(arg, qs); } catch (e) { out = errorState(e.message); }
+    if (my !== navToken) return;
+    const html = typeof out === 'string' ? out : out.html;
+    view.innerHTML = `<div class="page">${html}</div>`;
+    view.firstChild.classList.add('enter');
+    if (out.after) out.after();
+  }
+  window.addEventListener('hashchange', render);
+  MH.refreshRoute = render;
+  MH.on('route-refresh', render);
+  MH.focusSearch = () => {
+    if (routeKey() !== 'search') { location.hash = '#/search'; setTimeout(() => $('#q') && $('#q').focus(), 60); } else $('#q') && $('#q').focus();
+  };
+
+  // ---------- actions ----------
+  const A = MH.acts;
+  const rt = (el) => MH.rowTrack(el);
+  A.playrow = (el) => { const r = rt(el); if (r) P.playList(r.list, r.i); };
+  A.like = (el) => { const r = rt(el); if (r) MH.toggleLike(r.track); };
+  A.more = (el) => { const r = rt(el); if (r) MH.trackMenu(r.track, el, { plId: (el.closest('[data-pl]') || {}).dataset?.pl }); };
+  const listOf = (el) => MH.lists.get(+el.dataset.list);
+  A.playall = (el) => P.playList(listOf(el), 0);
+  A.shuffleall = (el) => P.playList(listOf(el), 0, { shuffle: true });
+  A.showmore = (el) => {
+    const l = listOf(el), lid = el.dataset.list, box = el.previousElementSibling;
+    box.insertAdjacentHTML('beforeend', l.slice(+el.dataset.from).map((t, i) => row(t, lid, +el.dataset.from + i, +el.dataset.from + i + 1)).join(''));
+    el.remove();
+  };
+  A.album = (el) => { location.hash = '#/album/' + encodeURIComponent(el.dataset.aid); };
+  A.artist = (el) => { location.hash = '#/artist/' + encodeURIComponent(el.dataset.name); };
+  A.openpl = (el) => { location.hash = '#/pl/' + encodeURIComponent(el.dataset.pid); };
+  A.newpl = async () => { const pl = await MH.createPlaylist(); if (pl && pl.id) location.hash = '#/pl/' + encodeURIComponent(pl.id); };
+  A.delpl = async (el) => {
+    if (!(await MH.confirm('Delete this playlist?'))) return;
+    const j = await MH.api('/api/muhae/playlist/delete', { playlist_id: el.dataset.pid });
+    if (j.success === false) return MH.toast(j.error || 'Could not delete', 'err');
+    await MH.loadPlaylists(); location.hash = '#/playlists';
+  };
+  A.retry = () => { homeCache = null; render(); };
+  A.settings = () => MH.openSettings();
+  const scrollCar = (el, d) => { const c = el.parentElement.querySelector('.car'); c.scrollBy({ left: d * c.clientWidth * 0.85, behavior: 'smooth' }); };
+  A.carprev = (el) => scrollCar(el, -1);
+  A.carnext = (el) => scrollCar(el, 1);
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (el && A[el.dataset.act]) { e.preventDefault(); A[el.dataset.act](el, e); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-act]')) { e.preventDefault(); e.target.click(); }
+  });
+  document.addEventListener('contextmenu', (e) => {
+    const r = e.target.closest('[data-list]') && rt(e.target);
+    if (!r) return;
+    e.preventDefault(); MH.trackMenu(r.track, null, { plId: (e.target.closest('[data-pl]') || {}).dataset?.pl }, { x: e.clientX, y: e.clientY });
+  });
+  // Broken cover images fall back to the placeholder tint.
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
+
+  // ---------- sidebar behaviour ----------
+  const closeSidebar = () => document.body.classList.remove('sb-open');
+  $('#hamburger').addEventListener('click', () => document.body.classList.add('sb-open'));
+  $('#sbScrim').addEventListener('click', closeSidebar);
+  $('#openSettings').addEventListener('click', () => MH.openSettings());
+  MH.on('playlists', renderSidebar);
+  MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });
+  MH.on('downloads', () => { if (routeKey() === 'downloads') render(); });
+  MH.renderSidebar = renderSidebar; MH.render = render;
+})();

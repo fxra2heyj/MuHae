@@ -1,0 +1,12 @@
+flask>=3.0
+requests>=2.31
+python-dotenv>=1.0
+yt-dlp>=2024.0.0
+ytmusicapi>=1.12
+pykakasi>=2.3
+kroman>=1.1
+mutagen>=1.47
+Pillow>=9.0
+simple-websocket>=1.0
+pywebview>=5.3 ; sys_platform == "win32"
+pystray>=0.19 ; sys_platform == "win32"

@@ -1,0 +1,1431 @@
+"""
+muhae_engine.py - Full-Featured YouTube Music Player Engine
+Inspired by Namida (https://github.com/namidaco/namida)
+Provides:
+1. YouTube Music / YouTube streaming extraction with caching & proxy.
+2. Synchronized & plain lyrics fetching (LRCLIB & YouTube).
+3. Automatic Romanization of Japanese (Romaji via pykakasi) and Korean (Revised Romanization via kroman).
+4. Beranda (Home Feeds, Quick Picks, Indonesian Hits, Charts, Moods).
+5. Algoritma Radio / Next Up Discovery based on current song watch playlist.
+6. Playlist Management (YouTube Music Playlists + Custom Local Playlists).
+7. Google Account Integration (via browser request headers/cookies setup).
+"""
+
+import os
+import re
+import time
+import threading
+import json
+import logging
+from typing import Dict, Any, List, Optional, Tuple
+import requests
+import yt_dlp
+
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) if _os.path.basename(_os.path.dirname(_os.path.abspath(__file__))) == 't3t0' else _os.path.dirname(_os.path.abspath(__file__)))
+import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
+try:
+    from ytmusicapi import YTMusic
+    from ytmusicapi.setup import setup_browser
+except Exception:
+    YTMusic = None
+    setup_browser = None
+
+try:
+    import pykakasi
+    _kakasi = pykakasi.kakasi()
+except Exception:
+    _kakasi = None
+
+try:
+    import kroman
+except Exception:
+    kroman = None
+
+logger = logging.getLogger("muhae_engine")
+logger.setLevel(logging.INFO)
+
+# File paths
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+GOOGLE_AUTH_FILE = os.path.join(BASE_DIR, "muhae_google_auth.json")
+LOCAL_PLAYLISTS_FILE = os.path.join(BASE_DIR, "muhae_local_playlists.json")
+USER_TASTE_FILE = os.path.join(BASE_DIR, "muhae_user_taste.json")
+
+# In-memory caches
+STREAM_CACHE: Dict[str, Dict[str, Any]] = {}
+LYRICS_CACHE: Dict[str, Dict[str, Any]] = {}
+HOME_CACHE: Dict[str, Any] = {"data": None, "expires": 0}
+STREAM_CACHE_TTL = 3600 * 3  # 3 hours
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+}
+
+
+# =========================================================================
+# 0. YTMUSIC CLIENT INSTANTIATION & GOOGLE ACCOUNT AUTH
+# =========================================================================
+
+def _open_authed(path: str) -> Any:
+    """YTMusic dari file auth: format OAuth (authorize Google) atau header browser (cookie)."""
+    import muhae_google_oauth
+    if muhae_google_oauth.is_oauth_file(path):
+        return YTMusic(path, oauth_credentials=muhae_google_oauth.saved_credentials())
+    return YTMusic(path)
+def get_ytmusic_client() -> Optional[Any]:
+    """Returns an authenticated or guest YTMusic instance."""
+    if not YTMusic:
+        return None
+    try:
+        if os.path.isfile(GOOGLE_AUTH_FILE):
+            return _open_authed(GOOGLE_AUTH_FILE)
+        return YTMusic()
+    except Exception as e:
+        logger.warning(f"Error creating YTMusic client: {e}")
+        try:
+            return YTMusic()
+        except Exception:
+            return None
+
+
+def _check_ytmusic_authenticated(ytm: Any) -> Tuple[bool, Optional[str]]:
+    """Checks if YTMusic instance has a valid logged-in Google session."""
+    if not ytm:
+        return False, "YTMusic client tidak tersedia"
+    try:
+        import muhae_google_oauth
+        if muhae_google_oauth.is_oauth_file(GOOGLE_AUTH_FILE):  # OAuth: uji dengan permintaan terautentikasi
+            ytm.get_library_playlists(limit=1)
+            return True, "Google Connected (OAuth)"
+        r = ytm._send_request("browse", {"browseId": "FEmusic_home"})
+        services = r.get("responseContext", {}).get("serviceTrackingParams", [])
+        for s in services:
+            for p in s.get("params", []):
+                if p.get("key") in ("logged_in", "yt_li") and str(p.get("value")) == "1":
+                    return True, "Google Connected"
+        return False, "Sesi Google telah kedaluwarsa atau belum login. Pastikan akun YouTube Music aktif saat menyalin header."
+    except Exception as e:
+        return False, f"Gagal memverifikasi sesi ke server YouTube: {e}"
+
+
+def get_google_account_status() -> Dict[str, Any]:
+    """Checks whether a valid Google account is linked to MuHae."""
+    has_file = os.path.isfile(GOOGLE_AUTH_FILE)
+    if not has_file:
+        return {"logged_in": False, "user": None}
+
+    try:
+        ytm = _open_authed(GOOGLE_AUTH_FILE)
+        is_ok, msg = _check_ytmusic_authenticated(ytm)
+        if is_ok:
+            return {
+                "logged_in": True,
+                "user": msg or "Google Connected",
+            }
+        return {
+            "logged_in": False,
+            "expired": True,
+            "error": msg or "Sesi Google telah kedaluwarsa. Silakan masukkan Cookie baru."
+        }
+    except Exception as e:
+        logger.warning(f"Error checking Google auth: {e}")
+        return {"logged_in": False, "error": str(e)}
+
+
+def parse_raw_auth_input(raw: str) -> Dict[str, str]:
+    """
+    Universally parses JSON dumps, raw headers, curl formats, or cookie strings
+    into normalized dictionary suitable for ytmusicapi.
+    """
+    raw_str = raw.strip()
+    headers_dict: Dict[str, str] = {}
+
+    # 1. Try JSON parsing (Extension export, Cookie-Editor, etc.)
+    try:
+        data = json.loads(raw_str)
+        if isinstance(data, dict):
+            if "headers" in data and isinstance(data["headers"], dict):
+                headers_dict = {str(k).lower(): str(v) for k, v in data["headers"].items()}
+            elif any(k.lower() == "cookie" for k in data.keys()):
+                headers_dict = {str(k).lower(): str(v) for k, v in data.items()}
+            elif "cookies" in data and isinstance(data["cookies"], list):
+                cookie_str = "; ".join(f"{c['name']}={c['value']}" for c in data["cookies"] if isinstance(c, dict) and "name" in c and "value" in c)
+                headers_dict = {"cookie": cookie_str}
+        elif isinstance(data, list):
+            # Array of cookie objects [{name: ..., value: ...}]
+            cookie_str = "; ".join(f"{c['name']}={c['value']}" for c in data if isinstance(c, dict) and "name" in c and "value" in c)
+            if cookie_str:
+                headers_dict = {"cookie": cookie_str}
+    except Exception:
+        pass
+
+    # 2. Check if input is a cURL command
+    if not headers_dict and ("curl" in raw_str.lower() and ("-h" in raw_str.lower() or "--header" in raw_str.lower())):
+        import re
+        curl_headers = re.findall(r'(?:-H|--header)\s+[\'"]([^\'"]+)[\'"]', raw_str, re.IGNORECASE)
+        for h in curl_headers:
+            if ":" in h:
+                k, v = h.split(":", 1)
+                headers_dict[k.strip().lower()] = v.strip()
+
+    # 3. Plain text line-by-line fallback (DevTools format or multiline)
+    if not headers_dict:
+        lines = [line.strip() for line in raw_str.splitlines() if line.strip()]
+        last_key = None
+        for line in lines:
+            if line.startswith(":"):
+                continue
+            if line.endswith(":") and len(line) < 50:
+                last_key = line[:-1].strip().lower()
+                continue
+            if last_key:
+                headers_dict[last_key] = line
+                last_key = None
+                continue
+            if ": " in line:
+                k, v = line.split(": ", 1)
+                headers_dict[k.strip().lower()] = v.strip()
+            elif "=" in line and "cookie" not in headers_dict:
+                cookie_candidate = line
+                if cookie_candidate.lower().startswith("cookie:"):
+                    cookie_candidate = cookie_candidate[7:].strip()
+                headers_dict["cookie"] = cookie_candidate
+
+    # 4. If still no cookie, check if whole raw string is a cookie string
+    if not headers_dict.get("cookie") and "=" in raw_str:
+        cookie_candidate = raw_str
+        if cookie_candidate.lower().startswith("cookie:"):
+            cookie_candidate = cookie_candidate[7:].strip()
+        headers_dict["cookie"] = cookie_candidate
+
+    cookie_val = headers_dict.get("cookie", "")
+    if not cookie_val or "=" not in cookie_val:
+        raise ValueError("Cookie tidak ditemukan di data yang dimasukkan. Pastikan kamu menyalin Cookie atau request headers lengkap.")
+
+    # Tanpa SAPISID, ytmusicapi salah mengira ini auth OAuth dan memberi galat yang menyesatkan.
+    if "SAPISID=" not in cookie_val and "__Secure-3PAPISID=" not in cookie_val:
+        raise ValueError(
+            "Cookie tidak memuat SAPISID. Salin dari DevTools -> Network -> klik request 'browse' di music.youtube.com "
+            "-> Request Headers (bukan document.cookie, karena cookie HttpOnly tidak ikut tersalin), dan pastikan kamu sudah login."
+        )
+
+    # Ensure __Secure-3PAPISID is present if SAPISID is present
+    if "SAPISID=" in cookie_val and "__Secure-3PAPISID=" not in cookie_val:
+        import re
+        m = re.search(r'SAPISID=([^;]+)', cookie_val)
+        if m:
+            headers_dict["cookie"] = f"{cookie_val}; __Secure-3PAPISID={m.group(1).strip()}"
+
+    if "x-goog-authuser" not in headers_dict:
+        headers_dict["x-goog-authuser"] = "0"
+    if "origin" not in headers_dict:
+        headers_dict["origin"] = "https://music.youtube.com"
+
+    # Ensure authorization header is present for ytmusicapi BROWSER auth
+    if not headers_dict.get("authorization") or "SAPISIDHASH" not in headers_dict.get("authorization", ""):
+        try:
+            from ytmusicapi.auth.browser import get_authorization, sapisid_from_cookie
+            origin_val = headers_dict.get("origin") or "https://music.youtube.com"
+            sapisid_val = sapisid_from_cookie(headers_dict["cookie"])
+            headers_dict["authorization"] = get_authorization(f"{sapisid_val} {origin_val}")
+        except Exception:
+            pass
+
+    try:
+        from ytmusicapi.auth.browser import initialize_headers
+        init_headers = initialize_headers()
+        for k, v in init_headers.items():
+            if k not in headers_dict:
+                headers_dict[k] = v
+    except Exception:
+        pass
+
+    ignore_headers = {"host", "content-length", "accept-encoding"}
+    for k in list(headers_dict.keys()):
+        if k.startswith("sec") or k in ignore_headers:
+            headers_dict.pop(k, None)
+
+    return headers_dict
+
+
+def save_google_auth_headers(headers_raw: str) -> Dict[str, Any]:
+    """
+    Parses browser request headers copied from Chrome / Edge (such as music.youtube.com /browse request)
+    or JSON cookie dump and verifies them directly with YouTube Music before saving.
+    """
+    temp_file = GOOGLE_AUTH_FILE + ".tmp"
+    try:
+        headers_dict = parse_raw_auth_input(headers_raw)
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(headers_dict, f, ensure_ascii=True, indent=4, sort_keys=True)
+
+        # Validate with live YouTube Music server
+        if not YTMusic:
+            raise RuntimeError("Library ytmusicapi tidak terpasang di server.")
+
+        ytm_test = YTMusic(temp_file)
+        is_ok, msg = _check_ytmusic_authenticated(ytm_test)
+        if not is_ok:
+            if os.path.exists(temp_file):
+                try:
+                    os.remove(temp_file)
+                except Exception:
+                    pass
+            return {
+                "success": False,
+                "error": "Cookie/Header Google yang kamu masukkan belum login atau sudah kedaluwarsa. Pastikan kamu membuka music.youtube.com dalam keadaan login, lalu salin request header terbaru (Network -> salah satu request seperti 'browse' -> Request Headers)."
+            }
+
+        # Validated! Move temp file to actual auth file
+        if os.path.exists(temp_file):
+            if os.path.exists(GOOGLE_AUTH_FILE):
+                os.remove(GOOGLE_AUTH_FILE)
+            os.rename(temp_file, GOOGLE_AUTH_FILE)
+
+        return {"success": True, "message": "Akun Google YouTube Music berhasil terhubung dan diverifikasi!"}
+    except Exception as e:
+        logger.error(f"Failed to setup Google auth: {e}")
+        if os.path.exists(temp_file):
+            try:
+                os.remove(temp_file)
+            except Exception:
+                pass
+        return {"success": False, "error": f"Format cookie / header tidak valid: {str(e)}"}
+
+
+def logout_google_account() -> bool:
+    """Removes Google account auth file."""
+    if os.path.isfile(GOOGLE_AUTH_FILE):
+        try:
+            os.remove(GOOGLE_AUTH_FILE)
+            return True
+        except Exception as e:
+            logger.error(f"Error removing auth file: {e}")
+            return False
+    return True
+
+
+# =========================================================================
+# 1. ROMANIZATION HELPERS (JAPANESE & KOREAN)
+# =========================================================================
+
+def is_korean(text: str) -> bool:
+    """Checks if text contains Korean Hangul characters."""
+    return bool(re.search(r"[\uAC00-\uD7AF\u1100-\u11FF]", text))
+
+
+def is_japanese(text: str) -> bool:
+    """Checks if text contains Japanese Hiragana or Katakana."""
+    return bool(re.search(r"[\u3040-\u309F\u30A0-\u30FF]", text))
+
+
+def romanize_korean(text: str) -> str:
+    """Romanizes Korean text using kroman."""
+    if not kroman:
+        return text
+    try:
+        parsed = kroman.parse(text)
+        cleaned = re.sub(r"-", "", parsed)
+        return cleaned.strip()
+    except Exception as e:
+        logger.warning(f"Error romanizing Korean: {e}")
+        return text
+
+
+def romanize_japanese(text: str) -> str:
+    """Romanizes Japanese text (Kanji + Kana) into Hepburn Romaji using pykakasi."""
+    if not _kakasi:
+        return text
+    try:
+        result = _kakasi.convert(text)
+        romaji_words = []
+        for item in result:
+            hep = item.get("hepburn", "")
+            if hep.strip():
+                romaji_words.append(hep.strip())
+        return " ".join(romaji_words).strip()
+    except Exception as e:
+        logger.warning(f"Error romanizing Japanese: {e}")
+        return text
+
+
+def romanize_text(text: str) -> Dict[str, Any]:
+    """
+    Detects language and returns romanized string + language tag.
+    Returns: {"text": original, "romaji": romanized, "lang": "ja" | "ko" | "other"}
+    """
+    text_clean = text.strip()
+    if not text_clean:
+        return {"text": "", "romaji": "", "lang": "empty"}
+
+    if is_korean(text_clean):
+        return {
+            "text": text_clean,
+            "romaji": romanize_korean(text_clean),
+            "lang": "ko"
+        }
+    elif is_japanese(text_clean):
+        return {
+            "text": text_clean,
+            "romaji": romanize_japanese(text_clean),
+            "lang": "ja"
+        }
+    else:
+        return {
+            "text": text_clean,
+            "romaji": "",
+            "lang": "other"
+        }
+
+
+# =========================================================================
+# 2. YOUTUBE MUSIC SEARCH & STREAMING
+# =========================================================================
+
+def _clean_track_title(raw_title: str) -> str:
+    """Removes video clutter like [Official Music Video], (Audio), etc."""
+    cleaned = re.sub(r"\[.*?\]|\(.*?(official|video|audio|mv|lyrics|feat|ft).*?\)", "", raw_title, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned or raw_title
+
+
+def _format_duration(sec: Optional[float]) -> str:
+    if not sec or sec <= 0:
+        return "--:--"
+    s = int(sec)
+    m = s // 60
+    rem = s % 60
+    return f"{m}:{rem:02d}"
+
+
+def _extract_thumbnail(item: Any, default_vid: str = "") -> str:
+    """Extracts ultra-high resolution thumbnail URL (up to 800x800 HD) with reliable fallbacks."""
+    raw_url = ""
+    if isinstance(item, dict):
+        for key in ["thumbnail", "thumbnails"]:
+            val = item.get(key)
+            if isinstance(val, str) and val.strip():
+                raw_url = val.strip()
+                break
+            if isinstance(val, list) and val:
+                for el in reversed(val):
+                    if isinstance(el, dict) and el.get("url"):
+                        raw_url = el["url"]
+                        break
+                    elif isinstance(el, str) and el.strip():
+                        raw_url = el.strip()
+                        break
+                if raw_url:
+                    break
+
+    if not raw_url:
+        v_id = default_vid or (item.get("videoId") if isinstance(item, dict) else "") or (item.get("id") if isinstance(item, dict) else "")
+        if v_id:
+            raw_url = f"https://i.ytimg.com/vi/{v_id}/maxresdefault.jpg"
+        else:
+            return "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=600&q=80"
+
+    # Upgrade Google usercontent / YouTube Music thumbnails to 800x800 HD
+    if "googleusercontent.com" in raw_url:
+        raw_url = re.sub(r'=(w\d+-h\d+|s\d+).*', '=w800-h800-l90-rj', raw_url)
+    elif "i.ytimg.com" in raw_url and "/hqdefault.jpg" in raw_url:
+        raw_url = raw_url.replace("/hqdefault.jpg", "/maxresdefault.jpg")
+
+    return raw_url
+
+
+def search_youtube_music(query: str, limit: int = 20) -> List[Dict[str, Any]]:
+    """Searches YouTube Music for official audio tracks."""
+    query = query.strip()
+    if not query:
+        return []
+
+    # 1. Prefer Official Audio via YTMusic API (filter="songs" guarantees album/single studio tracks)
+    ytm = get_ytmusic_client()
+    if ytm and not ("youtube.com" in query or "youtu.be/" in query):
+        try:
+            songs = ytm.search(query, filter="songs", limit=limit)
+            if songs:
+                results = []
+                for s in songs:
+                    v_id = s.get("videoId")
+                    if not v_id:
+                        continue
+                    artists = [a.get("name") for a in s.get("artists", []) if isinstance(a, dict)]
+                    artist_name = ", ".join(artists) if artists else (s.get("artists") or "Artist")
+                    thumb = _extract_thumbnail(s, v_id)
+                    title = s.get("title") or "Unknown Track"
+                    duration_str = s.get("duration") or "--:--"
+                    alb = s.get("album")
+                    album_name = (alb.get("name") if isinstance(alb, dict) else alb) if alb else ""
+                    results.append({
+                        "id": v_id,
+                        "title": title,
+                        "raw_title": title,
+                        "artist": artist_name,
+                        "album": album_name,
+                        "duration": s.get("duration_seconds") or 0,
+                        "duration_str": str(duration_str).strip(),
+                        "thumbnail": thumb,
+                        "url": f"https://music.youtube.com/watch?v={v_id}",
+                        "official_audio": True
+                    })
+                if results:
+                    return results
+        except Exception as e:
+            logger.warning(f"Official song search error: {e}")
+
+    # 2. Fallback to yt-dlp search prioritizing audio
+    if "youtube.com/watch" in query or "youtu.be/" in query:
+        search_target = query
+    else:
+        search_target = f"ytsearch{limit}:{query} audio"
+
+    ydl_opts = {
+        "quiet": True,
+        "extract_flat": True,
+        "no_warnings": True,
+        "skip_download": True
+    }
+
+    results = []
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            data = ydl.extract_info(search_target, download=False)
+            entries = data.get("entries", []) if "entries" in data else [data]
+
+            for entry in entries:
+                if not entry:
+                    continue
+                v_id = entry.get("id") or ""
+                raw_title = entry.get("title") or "Unknown Track"
+                uploader = entry.get("uploader") or entry.get("channel") or entry.get("artist") or "Unknown Artist"
+                duration = entry.get("duration") or 0
+                thumb_url = _extract_thumbnail(entry, v_id)
+
+                display_title = _clean_track_title(raw_title)
+                display_artist = uploader
+
+                if " - " in display_title:
+                    parts = display_title.split(" - ", 1)
+                    display_artist = parts[0].strip()
+                    display_title = parts[1].strip()
+
+                results.append({
+                    "id": v_id,
+                    "title": display_title,
+                    "raw_title": raw_title,
+                    "artist": display_artist,
+                    "duration": duration,
+                    "duration_str": _format_duration(duration),
+                    "thumbnail": thumb_url,
+                    "url": f"https://music.youtube.com/watch?v={v_id}"
+                })
+    except Exception as e:
+        logger.error(f"Error in search_youtube_music: {e}")
+
+    return results
+
+
+# Kualitas streaming -> selector format yt-dlp. "high" = perilaku asli (kompatibel dengan cache offline lama).
+# YouTube tidak menyediakan audio lossless: "lossless" berarti format terbaik yang tersedia.
+STREAM_QUALITY_FORMATS = {
+    "low": "bestaudio[abr<=70]/worstaudio/bestaudio",
+    "normal": "bestaudio[acodec=opus][abr<=140]/bestaudio[abr<=140]/bestaudio",  # utamakan Opus: semua browser memutarnya, AAC tidak di semua build
+    "high": "bestaudio[acodec!=none]/bestaudio/best",
+    "lossless": "bestaudio/best",
+}
+
+
+def normalize_quality(quality: Optional[str]) -> str:
+    q = (quality or "high").strip().lower()
+    return q if q in STREAM_QUALITY_FORMATS else "high"
+
+
+def invalidate_stream(video_id: str) -> None:
+    """Buang semua entri cache stream (semua kualitas) untuk satu lagu."""
+    for k in [k for k in STREAM_CACHE if k == video_id or k.startswith(video_id + "|")]:
+        STREAM_CACHE.pop(k, None)
+
+
+_STREAM_LOCKS: Dict[str, threading.Lock] = {}
+_STREAM_LOCKS_GUARD = threading.Lock()
+
+
+def get_stream_info(video_id: str, fallback_query: str = "", quality: str = "high") -> Optional[Dict[str, Any]]:
+    """Resolusi stream dengan kunci per-lagu: permintaan bersamaan untuk lagu yang sama
+    (pemutaran, lencana kualitas, prefetch) menunggu satu ekstraksi yang sama, bukan memulai banyak."""
+    q = normalize_quality(quality)
+    key = video_id + ("" if q == "high" else f"|{q}")
+    with _STREAM_LOCKS_GUARD:
+        lock = _STREAM_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        return _get_stream_info_impl(video_id, fallback_query, q)
+
+
+def _get_stream_info_impl(video_id: str, fallback_query: str = "", quality: str = "high") -> Optional[Dict[str, Any]]:
+    """Extracts direct streaming audio URL, strictly preferring official studio audio over music videos."""
+    quality = normalize_quality(quality)
+    suffix = "" if quality == "high" else f"|{quality}"
+    now = time.time()
+    cached = STREAM_CACHE.get(video_id + suffix)
+    if cached and cached.get("expires", 0) > now:
+        return cached
+
+    # Resolve official audio videoId if fallback query provided
+    target_id = video_id
+    if fallback_query and not video_id.startswith("http"):
+        try:
+            ytm = get_ytmusic_client()
+            if ytm:
+                official_songs = ytm.search(fallback_query, filter="songs", limit=1)
+                if official_songs and official_songs[0].get("videoId"):
+                    target_id = official_songs[0]["videoId"]
+        except Exception as e:
+            logger.debug(f"Official song resolution fallback skipped: {e}")
+
+    url = f"https://music.youtube.com/watch?v={target_id}"
+    ydl_opts = {
+        "format": STREAM_QUALITY_FORMATS[quality],
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "nocheckcertificate": True,
+        "socket_timeout": 15,
+        "retries": 2,
+        "extractor_retries": 2,
+    }
+
+    info = None
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception as e:
+        logger.warning(f"Music.youtube.com stream extract failed for {target_id}: {e}")
+        # Try standard youtube watch url
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={target_id}", download=False)
+        except Exception:
+            pass
+
+        # Try fallback query if provided
+        if not info and fallback_query:
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    f_info = ydl.extract_info(f"ytsearch1:{fallback_query} official audio", download=False)
+                    entries = f_info.get("entries", [])
+                    if entries:
+                        info = entries[0]
+            except Exception as e2:
+                logger.error(f"Fallback search also failed: {e2}")
+
+    if not info:
+        return None
+
+    stream_url = info.get("url")
+    if not stream_url:
+        formats = info.get("formats", [])
+        audio_formats = [f for f in formats if f.get("acodec") != "none" and f.get("url")]
+        if audio_formats:
+            stream_url = audio_formats[-1]["url"]
+
+    if not stream_url:
+        return None
+
+    thumb = _extract_thumbnail(info, target_id)
+    entry_info = {
+        "id": info.get("id") or target_id,
+        "stream_url": stream_url,
+        "title": info.get("title", ""),
+        "artist": info.get("artist") or info.get("uploader", ""),
+        "thumbnail": thumb,
+        "duration": info.get("duration", 0),
+        "codec": _short_codec(info.get("acodec") or info.get("ext")),
+        "bitrate": int(round(info.get("abr") or 0)) or None,
+        "quality": quality,
+        "expires": now + STREAM_CACHE_TTL
+    }
+    STREAM_CACHE[video_id + suffix] = entry_info
+    STREAM_CACHE[target_id + suffix] = entry_info
+    return entry_info
+
+
+def _short_codec(raw: Optional[str]) -> str:
+    """Nama codec ringkas untuk lencana kualitas (OPUS, AAC, ...)."""
+    r = (raw or "").lower()
+    if "opus" in r or r == "webm":
+        return "OPUS"
+    if "mp4a" in r or r in ("m4a", "aac", "mp4"):
+        return "AAC"
+    if "flac" in r:
+        return "FLAC"
+    if "vorbis" in r:
+        return "VORBIS"
+    return (raw or "AUDIO").split(".")[0].upper()[:6] or "AUDIO"
+
+
+# =========================================================================
+# 3. BERANDA (HOME FEEDS & CURATED)
+# =========================================================================
+
+def get_home_feed(force: bool = False) -> Dict[str, Any]:
+    """
+    Fetches personalized Home feed sections based on user's actual taste,
+    followed by real-time YouTube Music sections.
+    """
+    now = time.time()
+    if not force and HOME_CACHE.get("data") and HOME_CACHE.get("expires", 0) > now:
+        return HOME_CACHE["data"]
+
+    sections = []
+
+    # 1. Personalized: Lanjutkan Mendengarkan (From user's listening history)
+    taste = _load_user_taste()
+    history = taste.get("history", [])
+    top_artists = taste.get("top_artists", {})
+
+    if history:
+        recent_items = []
+        for h in history[:14]:
+            recent_items.append({
+                "id": h["id"],
+                "title": h.get("title") or "Unknown Title",
+                "artist": h.get("artist") or "YouTube Music",
+                "thumbnail": _extract_thumbnail(h, h["id"]),
+                "type": "track"
+            })
+        sections.append({
+            "title": "Lanjutkan Mendengarkan (Riwayat Kamu)",
+            "items": recent_items
+        })
+
+    # 2. Personalized: Sering Kamu Putar (User's top artists)
+    if top_artists:
+        sorted_artists = sorted(top_artists.items(), key=lambda x: x[1], reverse=True)
+        top_name = sorted_artists[0][0]
+        fav_items = [
+            {
+                "id": h["id"],
+                "title": h.get("title") or "Track",
+                "artist": h.get("artist") or top_name,
+                "thumbnail": _extract_thumbnail(h, h["id"]),
+                "type": "track"
+            }
+            for h in history if top_name.lower() in (h.get("artist") or "").lower()
+        ][:8]
+        if fav_items:
+            sections.append({
+                "title": f"Sering Kamu Putar • {top_name}",
+                "items": fav_items
+            })
+
+    # 3. YouTube Music feeds
+    ytm = get_ytmusic_client()
+    if ytm:
+        try:
+            home = ytm.get_home(limit=4)
+            for sec in home:
+                sec_title = sec.get("title") or "Rekomendasi"
+                items = []
+                for c in sec.get("contents", [])[:8]:
+                    v_id = c.get("videoId")
+                    p_id = c.get("browseId") or c.get("playlistId")
+                    t_title = c.get("title") or ""
+                    artists = [a.get("name") for a in c.get("artists", []) if isinstance(a, dict)]
+                    thumb = _extract_thumbnail(c, v_id or p_id)
+
+                    if v_id or p_id:
+                        items.append({
+                            "title": t_title,
+                            "id": v_id or p_id,
+                            "type": "track" if v_id else "playlist",
+                            "artist": ", ".join(artists) if artists else (c.get("description") or "YouTube Music"),
+                            "thumbnail": thumb
+                        })
+                if items:
+                    sections.append({
+                        "title": sec_title,
+                        "items": items
+                    })
+        except Exception as e:
+            logger.warning(f"Error fetching YTMusic home: {e}")
+
+    # Fallback / Starter default curated list
+    if not sections:
+        sections = [
+            {
+                "title": "Pilihan Populer (Starter Hits)",
+                "items": [
+                    {
+                        "id": x["id"],
+                        "title": x["title"],
+                        "artist": x["artist"],
+                        "type": "track",
+                        "thumbnail": x["thumbnail"],
+                        "duration_str": x.get("duration_str", "")
+                    }
+                    for x in get_curated_playlist()
+                ]
+            }
+        ]
+
+    result = {"success": True, "sections": sections}
+    HOME_CACHE["data"] = result
+    HOME_CACHE["expires"] = now + 600  # 10 minutes TTL
+    return result
+
+
+# =========================================================================
+# 4. ALGORITMA (SMART AUTO-PLAY, RADIO & USER TASTE ENGINE)
+# =========================================================================
+
+def _load_user_taste() -> Dict[str, Any]:
+    """Loads history and liked song patterns."""
+    if not os.path.isfile(USER_TASTE_FILE):
+        return {"history": [], "liked_ids": [], "top_artists": {}}
+    try:
+        with open(USER_TASTE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"history": [], "liked_ids": [], "top_artists": {}}
+
+
+def _save_user_taste(data: Dict[str, Any]) -> bool:
+    try:
+        with open(USER_TASTE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
+
+
+def record_song_play(track: Dict[str, Any]) -> None:
+    """Records track playback to train smart auto-play algorithm."""
+    if not track or not track.get("id"):
+        return
+    data = _load_user_taste()
+    history = data.get("history", [])
+    # Append or bump
+    v_id = track.get("id")
+    title = track.get("title", "")
+    artist = track.get("artist", "")
+
+    history = [h for h in history if h.get("id") != v_id]
+    history.insert(0, {
+        "id": v_id,
+        "title": title,
+        "artist": artist,
+        "thumbnail": track.get("thumbnail", ""),
+        "timestamp": int(time.time())
+    })
+    data["history"] = history[:100]  # Keep last 100
+
+    # Top artists weight
+    top_artists = data.get("top_artists", {})
+    if artist:
+        top_artists[artist] = top_artists.get(artist, 0) + 1
+    data["top_artists"] = top_artists
+
+    _save_user_taste(data)
+
+
+def toggle_liked_track(track: Dict[str, Any]) -> Dict[str, Any]:
+    """Toggles liked status and syncs with favorite playlist & taste algorithm."""
+    if not track or not track.get("id"):
+        return {"success": False, "error": "Invalid track"}
+    data = _load_user_taste()
+    liked = set(data.get("liked_ids", []))
+    v_id = track["id"]
+
+    is_liked = False
+    if v_id in liked:
+        liked.remove(v_id)
+        is_liked = False
+        remove_track_from_local_playlist("fav-01", v_id)
+    else:
+        liked.add(v_id)
+        is_liked = True
+        add_track_to_local_playlist("fav-01", track)
+
+    data["liked_ids"] = list(liked)
+    _save_user_taste(data)
+    return {"success": True, "liked": is_liked}
+
+
+def get_radio_recommendations(video_id: str, limit: int = 15) -> List[Dict[str, Any]]:
+    """
+    Fetches auto-generated radio / next-up algorithm tracks based on current song videoId.
+    Uses YouTube Music watch playlist endpoint.
+    """
+    if not video_id:
+        return []
+
+    ytm = get_ytmusic_client()
+    tracks = []
+
+    if ytm:
+        try:
+            watch = ytm.get_watch_playlist(videoId=video_id, limit=limit)
+            for t in watch.get("tracks", []):
+                t_id = t.get("videoId")
+                if not t_id or t_id == video_id:
+                    continue
+                artists = [a.get("name") for a in t.get("artists", []) if isinstance(a, dict)]
+                thumb = _extract_thumbnail(t, t_id)
+
+                tracks.append({
+                    "id": t_id,
+                    "title": t.get("title") or "Track",
+                    "artist": ", ".join(artists) if artists else "Artist",
+                    "duration_str": t.get("length") or "--:--",
+                    "thumbnail": thumb,
+                    "type": "track"
+                })
+                if len(tracks) >= limit:
+                    break
+        except Exception as e:
+            logger.warning(f"Error fetching watch playlist radio for {video_id}: {e}")
+
+    # Fallback to search if radio returned nothing
+    if not tracks:
+        tracks = search_youtube_music("pop radio hits", limit=limit)
+
+    return tracks
+
+
+def get_smart_autoplay_next(current_track: Dict[str, Any], excluded_ids: List[str] = None) -> Optional[Dict[str, Any]]:
+    """
+    Smart algorithm: selects the best next song tailored to user's liking.
+    Combines YouTube Music radio algorithm + user taste frequency.
+    """
+    excluded = set(excluded_ids or [])
+    if current_track and current_track.get("id"):
+        excluded.add(current_track["id"])
+
+    # 1. Fetch algorithm radio candidates from YouTube Music
+    candidates = []
+    if current_track and current_track.get("id"):
+        candidates = get_radio_recommendations(current_track["id"], limit=12)
+
+    # Filter out already played
+    fresh = [c for c in candidates if c.get("id") not in excluded]
+
+    # 2. Score candidates by user's top artists if available
+    data = _load_user_taste()
+    top_artists = data.get("top_artists", {})
+
+    if fresh:
+        def score(item):
+            art = item.get("artist", "")
+            return top_artists.get(art, 0)
+
+        # Sort highest taste weight first
+        fresh.sort(key=score, reverse=True)
+        return fresh[0]
+
+    # 3. Fallback: pick from top artists or curated
+    if candidates:
+        return candidates[0]
+
+    curated = get_curated_playlist()
+    for c in curated:
+        if c.get("id") not in excluded:
+            return c
+
+    return curated[0] if curated else None
+
+
+# =========================================================================
+# 5. PLAYLIST MANAGEMENT (LOCAL & YOUTUBE MUSIC)
+# =========================================================================
+
+def _load_local_playlists() -> List[Dict[str, Any]]:
+    if not os.path.isfile(LOCAL_PLAYLISTS_FILE):
+        default_data = [
+            {
+                "id": "fav-01",
+                "title": "Lagu Favorit Saya",
+                "description": "Koleksi lagu favorit di MuHae",
+                "tracks": []
+            }
+        ]
+        _save_local_playlists(default_data)
+        return default_data
+    try:
+        with open(LOCAL_PLAYLISTS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def _save_local_playlists(playlists: List[Dict[str, Any]]) -> bool:
+    try:
+        with open(LOCAL_PLAYLISTS_FILE, "w", encoding="utf-8") as f:
+            json.dump(playlists, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception as e:
+        logger.error(f"Error saving local playlists: {e}")
+        return False
+
+
+def get_all_playlists() -> Dict[str, Any]:
+    """Returns both user local playlists and remote Google/YouTube Music library playlists."""
+    local_pls = _load_local_playlists()
+    taste = _load_user_taste()
+    history = taste.get("history", [])
+
+    # Ensure "Riwayat Putar" is dynamically populated as a playlist card
+    if history:
+        hist_idx = next((i for i, p in enumerate(local_pls) if p["id"] == "history-01"), None)
+        first_thumb = _extract_thumbnail(history[0], history[0].get("id", ""))
+        hist_pl = {
+            "id": "history-01",
+            "title": "Riwayat Terakhir Didengar",
+            "description": f"{len(history)} lagu yang terakhir kamu putar",
+            "tracks": history,
+            "thumbnail": first_thumb,
+            "badge": "Riwayat"
+        }
+        if hist_idx is not None:
+            local_pls[hist_idx] = hist_pl
+        else:
+            local_pls.insert(0, hist_pl)
+
+    # Attach thumbnail for each local playlist if missing
+    for p in local_pls:
+        if not p.get("thumbnail") and p.get("tracks"):
+            t0 = p["tracks"][0]
+            p["thumbnail"] = _extract_thumbnail(t0, t0.get("id", ""))
+        elif not p.get("thumbnail"):
+            p["thumbnail"] = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=400&q=80"
+
+    remote_pls = []
+    google_status = get_google_account_status()
+
+    # Check Google library
+    if google_status.get("logged_in") and os.path.isfile(GOOGLE_AUTH_FILE):
+        ytm = get_ytmusic_client()
+        if ytm:
+            try:
+                lib = ytm.get_library_playlists(limit=25)
+                for p in lib:
+                    p_id = p.get("playlistId") or p.get("browseId")
+                    thumbs = p.get("thumbnails", [])
+                    remote_pls.append({
+                        "id": p_id,
+                        "title": p.get("title"),
+                        "count": p.get("count") or "Playlist",
+                        "thumbnail": _extract_thumbnail(thumbs[-1] if thumbs else {}, p_id),
+                        "source": "google"
+                    })
+            except Exception as e:
+                logger.warning(f"Error fetching Google library playlists: {e}")
+
+    return {
+        "success": True,
+        "local": local_pls,
+        "google": remote_pls,
+        "google_status": google_status
+    }
+
+
+def create_local_playlist(title: str, description: str = "") -> Dict[str, Any]:
+    """Creates a new user playlist."""
+    pls = _load_local_playlists()
+    p_id = f"pl-{int(time.time())}"
+    new_pl = {
+        "id": p_id,
+        "title": title.strip() or "Playlist Baru",
+        "description": description.strip(),
+        "tracks": []
+    }
+    pls.append(new_pl)
+    _save_local_playlists(pls)
+    return {"success": True, "playlist": new_pl}
+
+
+def add_track_to_local_playlist(playlist_id: str, track: Dict[str, Any]) -> Dict[str, Any]:
+    """Adds a track to local playlist."""
+    pls = _load_local_playlists()
+    found = False
+    for p in pls:
+        if p["id"] == playlist_id:
+            # Check duplicate
+            if not any(t.get("id") == track.get("id") for t in p["tracks"]):
+                p["tracks"].append(track)
+            found = True
+            break
+    if found:
+        _save_local_playlists(pls)
+        return {"success": True}
+    return {"success": False, "error": "Playlist tidak ditemukan."}
+
+
+def remove_track_from_local_playlist(playlist_id: str, track_id: str) -> Dict[str, Any]:
+    """Removes a track from a local playlist."""
+    pls = _load_local_playlists()
+    for p in pls:
+        if p["id"] == playlist_id:
+            p["tracks"] = [t for t in p["tracks"] if t.get("id") != track_id]
+            _save_local_playlists(pls)
+            return {"success": True}
+    return {"success": False, "error": "Playlist tidak ditemukan."}
+
+
+def delete_local_playlist(playlist_id: str) -> Dict[str, Any]:
+    """Deletes an entire local playlist."""
+    pls = _load_local_playlists()
+    new_pls = [p for p in pls if p["id"] != playlist_id]
+    _save_local_playlists(new_pls)
+    return {"success": True}
+
+
+def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
+    """Returns tracks of either local playlist or YouTube Music remote playlist."""
+    if playlist_id == "history-01":
+        taste = _load_user_taste()
+        history = taste.get("history", [])
+        return {
+            "success": True,
+            "title": "Riwayat Terakhir Didengar",
+            "tracks": history,
+            "source": "local"
+        }
+
+    # Check local first
+    pls = _load_local_playlists()
+    for p in pls:
+        if p["id"] == playlist_id:
+            return {
+                "success": True,
+                "title": p.get("title"),
+                "tracks": p.get("tracks", []),
+                "source": "local"
+            }
+
+    # Fetch from YouTube Music
+    ytm = get_ytmusic_client()
+    if ytm:
+        try:
+            pl_data = ytm.get_playlist(playlist_id, limit=50)
+            tracks = []
+            for t in pl_data.get("tracks", []):
+                v_id = t.get("videoId")
+                if not v_id:
+                    continue
+                artists = [a.get("name") for a in t.get("artists", []) if isinstance(a, dict)]
+                thumb = _extract_thumbnail(t, v_id)
+                tracks.append({
+                    "id": v_id,
+                    "title": t.get("title") or "Track",
+                    "artist": ", ".join(artists) if artists else "Artist",
+                    "duration_str": t.get("duration") or "--:--",
+                    "thumbnail": thumb
+                })
+            return {
+                "success": True,
+                "title": pl_data.get("title") or "Playlist",
+                "tracks": tracks,
+                "source": "youtube"
+            }
+        except Exception as e:
+            logger.warning(f"Error fetching YT playlist {playlist_id}: {e}")
+
+    return {"success": False, "error": "Gagal memuat playlist."}
+
+
+# =========================================================================
+# 6. LYRICS & ROMANIZATION RESOLVER
+# =========================================================================
+
+def _parse_lrc(lrc_text: str) -> List[Dict[str, Any]]:
+    """Parses LRC text timestamps [mm:ss.xx] and produces romanized dual lines."""
+    lines = []
+    pattern = re.compile(r"\[(\d{2}):(\d{2}(?:\.\d+)?)\](.*)")
+
+    for raw_line in lrc_text.splitlines():
+        match = pattern.match(raw_line.strip())
+        if match:
+            minutes = int(match.group(1))
+            seconds = float(match.group(2))
+            text = match.group(3).strip()
+
+            timestamp = round(minutes * 60 + seconds, 2)
+            rom_info = romanize_text(text)
+
+            lines.append({
+                "time": timestamp,
+                "text": text,
+                "romaji": rom_info["romaji"],
+                "lang": rom_info["lang"]
+            })
+
+    lines.sort(key=lambda x: x["time"])
+    return lines
+
+
+def _generate_title_candidates(raw_title: str) -> List[str]:
+    """Generates clean title variations for LRCLIB search (handles bilingual Korean/English titles)."""
+    candidates = []
+    t = raw_title.strip()
+    if t:
+        candidates.append(t)
+
+    # 1. Strip brackets and parentheses: [MV], (Official Audio), (Feat. X)
+    no_brackets = re.sub(r"[\(\[\{].*?[\)\]\}]", " ", t).strip()
+    no_brackets = re.sub(r"\s+", " ", no_brackets).strip()
+    if no_brackets and no_brackets not in candidates:
+        candidates.append(no_brackets)
+
+    # 2. Extract Latin/English text portion only
+    latin_only = re.sub(r"[^\x00-\x7F]+", " ", t).strip()
+    latin_only = re.sub(r"\s+", " ", latin_only).strip()
+    if len(latin_only) >= 2 and latin_only not in candidates:
+        candidates.append(latin_only)
+
+    # 3. Extract non-Latin (Hangul/Kanji/Hiragana) text portion only
+    non_latin = re.sub(r"[a-zA-Z0-9_\-\(\)\[\]\{\}\<\>]+", " ", t).strip()
+    non_latin = re.sub(r"\s+", " ", non_latin).strip()
+    if len(non_latin) >= 2 and non_latin not in candidates:
+        candidates.append(non_latin)
+
+    # 4. Extract common delimiter splits
+    for delim in [" - ", " / ", " | "]:
+        if delim in t:
+            for part in t.split(delim):
+                clean_part = part.strip()
+                if len(clean_part) >= 2 and clean_part not in candidates:
+                    candidates.append(clean_part)
+
+    return candidates
+
+
+def _get_lyrics_from_ytmusic(video_id: str) -> Optional[Dict[str, Any]]:
+    """Fetches timed lyrics directly from YouTube Music using ytmusicapi."""
+    if not video_id:
+        return None
+    try:
+        from ytmusicapi import YTMusic
+        ytm = YTMusic()
+        watch_playlist = ytm.get_watch_playlist(videoId=video_id)
+        lyrics_browse_id = watch_playlist.get("lyrics")
+        if not lyrics_browse_id:
+            return None
+
+        data = ytm.get_lyrics(lyrics_browse_id, timestamps=True)
+        if not data:
+            return None
+
+        # Check if timestamps are available
+        has_timestamps = bool(data.get("hasTimestamps"))
+        raw_lyrics = data.get("lyrics", [])
+
+        if has_timestamps and isinstance(raw_lyrics, list) and raw_lyrics:
+            parsed_lines = []
+            for item in raw_lyrics:
+                text = getattr(item, "text", "") or ""
+                if isinstance(item, dict):
+                    text = item.get("text", "")
+                    start_ms = item.get("start_time", 0)
+                else:
+                    start_ms = getattr(item, "start_time", 0)
+
+                text = str(text).strip()
+                if not text:
+                    continue
+
+                sec = round(float(start_ms) / 1000.0, 2)
+                r_info = romanize_text(text)
+                parsed_lines.append({
+                    "time": sec,
+                    "text": text,
+                    "romaji": r_info["romaji"],
+                    "lang": r_info["lang"],
+                })
+
+            if parsed_lines:
+                return {
+                    "found": True,
+                    "synced": True,
+                    "lines": parsed_lines,
+                    "plain_lines": [],
+                    "has_romanization": any(bool(l.get("romaji")) for l in parsed_lines),
+                    "raw_synced": "",
+                    "raw_plain": "",
+                    "source": data.get("source") or "YouTube Music"
+                }
+
+        # Fallback to plain lyrics from YouTube Music
+        if isinstance(raw_lyrics, str) and raw_lyrics.strip():
+            plain_lines = []
+            for line in raw_lyrics.splitlines():
+                line_str = line.strip()
+                if line_str:
+                    r_info = romanize_text(line_str)
+                    plain_lines.append({
+                        "text": line_str,
+                        "romaji": r_info["romaji"],
+                        "lang": r_info["lang"],
+                    })
+            if plain_lines:
+                return {
+                    "found": True,
+                    "synced": False,
+                    "lines": [],
+                    "plain_lines": plain_lines,
+                    "has_romanization": any(bool(l.get("romaji")) for l in plain_lines),
+                    "raw_synced": "",
+                    "raw_plain": raw_lyrics,
+                    "source": data.get("source") or "YouTube Music"
+                }
+    except Exception as e:
+        logger.warning(f"Error fetching YouTube Music lyrics for video {video_id}: {e}")
+    return None
+
+
+def get_lyrics_with_romanization(title: str, artist: str, duration: int = 0, video_id: str = "") -> Dict[str, Any]:
+    """Fetches synced and plain lyrics from YouTube Music or LRCLIB and returns lines with Romanization."""
+    cache_key = f"{artist.lower().strip()}_{title.lower().strip()}_{video_id}"
+    if cache_key in LYRICS_CACHE:
+        return LYRICS_CACHE[cache_key]
+
+    # 1. Primary: Try YouTube Music timed lyrics directly
+    if video_id:
+        ytm_lyrics = _get_lyrics_from_ytmusic(video_id)
+        if ytm_lyrics and ytm_lyrics.get("found"):
+            LYRICS_CACHE[cache_key] = ytm_lyrics
+            return ytm_lyrics
+
+    # 2. Secondary: Search LRCLIB with title candidates
+    title_candidates = _generate_title_candidates(title)
+    synced_raw = ""
+    plain_raw = ""
+    found = False
+
+    for cand in title_candidates:
+        try:
+            params = {
+                "track_name": cand,
+                "artist_name": artist
+            }
+            if duration > 0:
+                params["duration"] = duration
+
+            r = requests.get("https://lrclib.net/api/get", params=params, headers=HEADERS, timeout=5)
+            if r.status_code == 200:
+                data = r.json()
+                synced_raw = data.get("syncedLyrics") or ""
+                plain_raw = data.get("plainLyrics") or ""
+                if synced_raw or plain_raw:
+                    found = True
+                    break
+
+            # Search endpoint fallback
+            r2 = requests.get("https://lrclib.net/api/search", params={"q": f"{artist} {cand}"}, headers=HEADERS, timeout=5)
+            if r2.status_code == 200:
+                items = r2.json()
+                if items and isinstance(items, list):
+                    # Prefer synced result
+                    best_match = next((it for it in items if it.get("syncedLyrics")), items[0])
+                    synced_raw = best_match.get("syncedLyrics") or ""
+                    plain_raw = best_match.get("plainLyrics") or ""
+                    if synced_raw or plain_raw:
+                        found = True
+                        break
+        except Exception as e:
+            logger.warning(f"LRCLIB lookup failed for candidate '{cand}': {e}")
+            continue
+
+    parsed_lines = []
+    has_romanization = False
+
+    if synced_raw:
+        parsed_lines = _parse_lrc(synced_raw)
+        has_romanization = any(bool(l.get("romaji")) for l in parsed_lines)
+
+    plain_lines = []
+    if plain_raw and not parsed_lines:
+        for p_line in plain_raw.splitlines():
+            p_strip = p_line.strip()
+            if p_strip:
+                r_info = romanize_text(p_strip)
+                plain_lines.append({
+                    "text": p_strip,
+                    "romaji": r_info["romaji"],
+                    "lang": r_info["lang"]
+                })
+        has_romanization = any(bool(l.get("romaji")) for l in plain_lines)
+
+    result = {
+        "found": found,
+        "synced": bool(parsed_lines),
+        "lines": parsed_lines,
+        "plain_lines": plain_lines,
+        "has_romanization": has_romanization,
+        "raw_synced": synced_raw,
+        "raw_plain": plain_raw
+    }
+
+    LYRICS_CACHE[cache_key] = result
+    return result
+
+
+def get_curated_playlist() -> List[Dict[str, Any]]:
+    """Returns starter hits playlist for MuHae."""
+    return [
+        {
+            "id": "by4SYYWlhEs",
+            "title": "夜に駆ける (Racing into the Night)",
+            "artist": "YOASOBI",
+            "duration": 262,
+            "duration_str": "4:22",
+            "thumbnail": "https://i.ytimg.com/vi/by4SYYWlhEs/hqdefault.jpg",
+            "tag": "J-Pop"
+        },
+        {
+            "id": "V9PVRfjEBTI",
+            "title": "Ditto",
+            "artist": "NewJeans",
+            "duration": 186,
+            "duration_str": "3:06",
+            "thumbnail": "https://i.ytimg.com/vi/V9PVRfjEBTI/hqdefault.jpg",
+            "tag": "K-Pop"
+        },
+        {
+            "id": "Qdf5cEox_Ww",
+            "title": "Idol (アイドル)",
+            "artist": "YOASOBI",
+            "duration": 213,
+            "duration_str": "3:33",
+            "thumbnail": "https://i.ytimg.com/vi/Qdf5cEox_Ww/hqdefault.jpg",
+            "tag": "J-Pop"
+        },
+        {
+            "id": "gdZLi9oWNZg",
+            "title": "Dynamite",
+            "artist": "BTS",
+            "duration": 224,
+            "duration_str": "3:44",
+            "thumbnail": "https://i.ytimg.com/vi/gdZLi9oWNZg/hqdefault.jpg",
+            "tag": "K-Pop"
+        },
+        {
+            "id": "kXYiU_JCYtU",
+            "title": "Numb",
+            "artist": "Linkin Park",
+            "duration": 187,
+            "duration_str": "3:07",
+            "thumbnail": "https://i.ytimg.com/vi/kXYiU_JCYtU/hqdefault.jpg",
+            "tag": "Rock"
+        },
+        {
+            "id": "fJ9rUzIMcZQ",
+            "title": "Bohemian Rhapsody",
+            "artist": "Queen",
+            "duration": 360,
+            "duration_str": "6:00",
+            "thumbnail": "https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg",
+            "tag": "Classic"
+        }
+    ]

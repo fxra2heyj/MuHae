@@ -1,0 +1,491 @@
+"""MuHae sebagai aplikasi desktop: jendela WebView2 tanpa bingkai dengan bar minimize/maximize/close sendiri.
+
+- Menyalakan backend (server.py) di latar bila belum berjalan, menunggu siap, lalu membuka MuHae.
+- Tombol close menyembunyikan ke tray (bot, quest, dan musik tetap jalan). Keluar penuh lewat menu tray.
+- Variabel lingkungan: MUHAE_BACKEND_SCRIPT (skrip backend lain, untuk uji), MUHAE_PORT (default 5001).
+"""
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes
+import os
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+import webview
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+PORT = int(os.environ.get("MUHAE_PORT", "5001"))
+URL = f"http://127.0.0.1:{PORT}/"
+BACKEND = os.environ.get("MUHAE_BACKEND_SCRIPT") or os.path.join(BASE, "server.py")
+LOG = os.path.join(BASE, "muhae_backend.log")
+DATA = os.path.join(BASE, "webview_data")      # profil WebView2 permanen: tema, sesi musik, dan setelan localStorage tersimpan
+MIN_W, MIN_H = 560, 640
+
+_backend: subprocess.Popen | None = None
+_window: webview.Window | None = None
+_tray = None
+_quitting = False
+
+SPLASH = """<!doctype html><meta charset="utf-8"><style>
+html,body{margin:0;height:100%%;background:#0b0b0d;color:#f2f2f4;font:15px -apple-system,'Segoe UI',Inter,sans-serif;display:grid;place-items:center}
+.b{text-align:center}.s{width:34px;height:34px;margin:0 auto 18px;border:3px solid #2c2c31;border-top-color:#0a84ff;border-radius:50%%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}small{color:#8e8e93}pre{text-align:left;max-width:80vw;white-space:pre-wrap;color:#ff453a;font-size:12px}
+</style><div class="b"><div class="s" style="%(spin)s"></div><div>%(msg)s</div><small>%(sub)s</small>%(extra)s</div>"""
+
+
+def _splash(msg: str, sub: str = "", extra: str = "", spin: bool = True) -> str:
+    return SPLASH % {"msg": msg, "sub": sub, "extra": extra, "spin": "" if spin else "display:none"}
+
+
+def _up() -> bool:
+    try:
+        with urllib.request.urlopen(URL + "api/health", timeout=1.5):
+            return True
+    except Exception:
+        return False
+
+
+def _python_exe() -> str:
+    exe = sys.executable
+    return exe[:-len("pythonw.exe")] + "python.exe" if exe.lower().endswith("pythonw.exe") else exe
+
+
+def _start_backend() -> None:
+    global _backend
+    if _up():
+        return                       # sudah berjalan (mis. dari terminal): pakai itu dan jangan dimatikan saat keluar
+    log = open(LOG, "ab")
+    _backend = subprocess.Popen(
+        [_python_exe(), BACKEND], cwd=BASE, stdout=log, stderr=subprocess.STDOUT,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+    )
+
+
+def _stop_backend() -> None:
+    if _backend is None or _backend.poll() is not None:
+        return
+    subprocess.run(["taskkill", "/PID", str(_backend.pid), "/T", "/F"], capture_output=True,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def _hwnd() -> int:
+    return int(_window.native.Handle.ToInt32()) if _window and _window.native else 0
+
+
+class Api:
+    """Dipanggil dari JS: pywebview.api.<nama>()."""
+
+    def minimize(self):
+        _window.minimize()
+
+    def toggle_maximize(self):
+        user32 = ctypes.windll.user32
+        if user32.IsZoomed(_hwnd()):
+            _window.restore()
+        else:
+            _window.maximize()
+        return self.is_maximized()
+
+    def is_maximized(self):
+        return bool(ctypes.windll.user32.IsZoomed(_hwnd()))
+
+    def close(self):
+        _flush_state()
+        _window.hide()               # ke tray; bot dan musik tetap jalan
+
+    def quit(self):
+        _exit()
+
+    def show_menu(self):
+        _toggle_popup()
+
+    # --- ubah ukuran dengan handle JS (jendela tanpa bingkai tidak punya tepi sistem) ---
+    def get_rect(self):
+        r = ctypes.wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(_hwnd(), ctypes.byref(r))
+        return [r.left, r.top, r.right - r.left, r.bottom - r.top]
+
+    def set_rect(self, x, y, w, h):
+        scale = _scale()
+        w, h = max(int(w), int(MIN_W * scale)), max(int(h), int(MIN_H * scale))
+        ctypes.windll.user32.SetWindowPos(_hwnd(), 0, int(x), int(y), w, h, 0x0004 | 0x0010)   # NOZORDER | NOACTIVATE
+
+
+class _MARGINS(ctypes.Structure):
+    _fields_ = [("l", ctypes.c_int), ("r", ctypes.c_int), ("t", ctypes.c_int), ("b", ctypes.c_int)]
+
+
+def _style(hwnd: int, shadow: bool = True) -> None:
+    """Sudut membulat (Windows 11), bayangan, dan tema gelap lewat DWM untuk jendela tanpa bingkai."""
+    try:
+        dwm = ctypes.windll.dwmapi
+        for attr, val in ((33, 2), (20, 1)):            # DWMWA_WINDOW_CORNER_PREFERENCE = ROUND, USE_IMMERSIVE_DARK_MODE
+            v = ctypes.c_int(val)
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), 4)
+        if shadow:
+            dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(_MARGINS(1, 1, 1, 1)))   # bayangan sistem
+    except Exception:
+        pass
+
+
+def _repaint() -> None:
+    """WebView2 pada jendela tanpa bingkai bisa kosong setelah minimize/restore: paksa ukuran dihitung ulang."""
+    try:
+        hwnd = _hwnd()
+        user32 = ctypes.windll.user32
+        r = ctypes.wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        x, y, w, h = r.left, r.top, r.right - r.left, r.bottom - r.top
+        flags = 0x0004 | 0x0010                          # NOZORDER | NOACTIVATE
+        user32.SetWindowPos(hwnd, 0, x, y, w + 1, h, flags)
+        time.sleep(0.04)
+        user32.SetWindowPos(hwnd, 0, x, y, w, h, flags)
+        _window.evaluate_js("window.dispatchEvent(new Event('resize'))")
+    except Exception:
+        pass
+
+
+def _watch_restore() -> None:
+    """Deteksi keluar dari keadaan minimize (restore dari taskbar/tray) lalu gambar ulang."""
+    user32 = ctypes.windll.user32
+    was_min = False
+    while True:
+        time.sleep(0.25)
+        try:
+            hwnd = _hwnd()
+            if not hwnd:
+                continue
+            now_min = bool(user32.IsIconic(hwnd))
+            if was_min and not now_min:
+                time.sleep(0.12)
+                _repaint()
+            was_min = now_min
+        except Exception:
+            pass
+
+
+
+def _scale() -> float:
+    try:
+        return ctypes.windll.user32.GetDpiForWindow(_hwnd()) / 96.0
+    except Exception:
+        return 1.0
+
+
+def _show() -> None:
+    if _window:
+        _window.show()
+        _window.restore()
+        threading.Thread(target=lambda: (time.sleep(0.2), _repaint()), daemon=True).start()
+
+
+def _flush_state() -> None:
+    """Simpan sesi musik/tema sekarang dan beri WebView2 waktu menulisnya ke disk."""
+    try:
+        _window.evaluate_js("try{window.MuHae&&MuHae.save&&MuHae.save()}catch(e){}")
+        time.sleep(0.5)
+    except Exception:
+        pass
+
+
+def _exit() -> None:
+    global _quitting
+    if _quitting:
+        return
+    _quitting = True
+    _flush_state()
+    try:
+        if _tray:
+            _tray.stop()
+    except Exception:
+        pass
+    _stop_backend()
+    try:
+        _window.destroy()
+    except Exception:
+        pass
+    os._exit(0)
+
+
+POPUP_W, POPUP_H = 300, 438
+_popup: webview.Window | None = None
+_popup_shown_at = 0.0
+
+POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:14px -apple-system,'Segoe UI',Inter,system-ui,sans-serif;color:#f4f4f6}
+:root{--c1:40,40,46;--deep:12,12,15}
+.m{position:relative;height:100%;padding:12px;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transform-origin:50% 100%}
+.m.open{animation:pop .3s cubic-bezier(.22,1,.36,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
+.bgimg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(30px) saturate(1.6);opacity:.5;transition:background-image .4s;z-index:0}
+.bgtint{position:absolute;inset:0;z-index:1;background:linear-gradient(165deg,rgba(var(--c1),.55) 0%,rgba(var(--deep),.9) 62%,rgba(var(--deep),.96) 100%);transition:background .6s}
+.m>*:not(.bgimg):not(.bgtint){position:relative;z-index:2}
+.np{display:flex;gap:12px;align-items:center;padding:2px 2px 10px}.cv{width:52px;height:52px;border-radius:10px;background:#1a1a1d center/cover;flex:none}
+.t{min-width:0;flex:1}.t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;font-size:13px;color:#9a9aa2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.eq{display:flex;gap:2px;align-items:flex-end;height:14px;opacity:.7}.eq i{width:3px;background:#8e8e93;border-radius:1px;height:5px}.on .eq i{animation:b 0.9s ease-in-out infinite}.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}@keyframes b{50%{height:14px}}
+.tr{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 10px}
+button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10px;color:#e8e8ec}button:hover{background:rgba(255,255,255,.1)}
+.tr button{width:38px;height:38px}.tr .pp{width:44px;height:44px;border-radius:50%;background:#fff;color:#000}.tr .pp:hover{background:#e4e4e8}.tr .act{color:#0a84ff}
+.sep{height:1px;background:rgba(255,255,255,.1);margin:4px 2px}
+.it{display:flex;align-items:center;gap:14px;padding:9px 10px;border-radius:9px;width:100%;box-sizing:border-box;font-size:14px}.it:hover{background:rgba(255,255,255,.14)}
+.it svg,.tr svg{width:18px;height:18px;flex:none}.it.q{color:#ff6b61}.sp{flex:1}
+</style><div class="m open" id="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
+<div class="np" id="np"><div class="cv" id="cv"></div><div class="t"><b id="ti">Belum ada lagu</b><span id="ar">MuHae</span></div><div class="eq"><i></i><i></i><i></i></div></div>
+<div class="tr"><button id="sh" title="Acak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+<button id="pv"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
+<button class="pp" id="pp"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+<button id="nx"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button>
+<button id="rp" title="Ulangi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
+<div class="sep"></div>
+<button class="it" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+<button class="it" data-nav="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Search</button>
+<button class="it" data-nav="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>New</button>
+<button class="it" data-nav="liked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Liked Music</button>
+<button class="it" data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+<div class="sep"></div>
+<button class="it" id="mu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span id="mut">Mute</span></button>
+<div class="sep"></div>
+<button class="it q" id="qt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Quit MuHae</button>
+</div>
+<script>
+const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
+const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
+async function tick(){try{const s=await A().now_playing();if(!s)return;
+ $('ti').textContent=s.title||'Belum ada lagu';$('ar').textContent=s.artist||'MuHae';
+ $('cv').style.backgroundImage=s.cover?'url('+s.cover+')':'';$('bgimg').style.backgroundImage=s.cover?'url('+s.cover+')':'';
+ if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);$('np').classList.toggle('on',!!s.playing);
+ $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
+ $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}}
+window.__open=()=>{const m=$('m');m.classList.remove('open');void m.offsetWidth;m.classList.add('open');tick()};
+window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
+ if(n)return A().nav(n);
+ const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',qt:'quit'};
+ if(map[id]){A()[map[id]]();if(['pp','sh','rp','mu','pv','nx'].includes(id))setTimeout(tick,250);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')A().close_popup()});
+</script>"""
+
+_MAIN_JS = {
+    "now_playing": "(()=>{try{return JSON.stringify(window.MuHae?MuHae.state():{})}catch(e){return '{}'}})()",
+    "play_pause": "window.MuHae&&MuHae.playPause()",
+    "prev": "window.MuHae&&MuHae.prev()",
+    "next": "window.MuHae&&MuHae.next()",
+    "shuffle": "window.MuHae&&MuHae.toggleShuffle()",
+    "repeat": "window.MuHae&&MuHae.toggleRepeat()",
+    "mute": "window.MuHae&&MuHae.toggleMute()",
+}
+
+
+class PopupApi:
+    """API untuk menu tray (jendela popup)."""
+
+    def now_playing(self):
+        import json
+        try:
+            return json.loads(_window.evaluate_js(_MAIN_JS["now_playing"]))
+        except Exception as e:
+            print("now_playing gagal:", repr(e)[:200])
+            return None
+
+    def _run(self, key):
+        try:
+            _window.evaluate_js(_MAIN_JS[key])
+        except Exception:
+            pass
+
+    def play_pause(self): self._run("play_pause")
+    def prev(self): self._run("prev")
+    def next(self): self._run("next")
+    def shuffle(self): self._run("shuffle")
+    def repeat(self): self._run("repeat")
+    def mute(self): self._run("mute")
+
+    def nav(self, tab):
+        _hide_popup()
+        _show()
+        _window.evaluate_js("window.MuHae&&MuHae.go(%r)" % tab)
+
+    def hide_main(self):
+        _hide_popup()
+        Api().close()
+
+    def close_popup(self):
+        _hide_popup()
+
+    def quit(self):
+        _exit()
+
+
+def _hide_popup() -> None:
+    if _popup:
+        try:
+            _popup.hide()
+        except Exception:
+            pass
+
+
+def _toggle_popup() -> None:
+    """Tampilkan menu di dekat kursor (tray) dan tutup otomatis saat kehilangan fokus."""
+    global _popup_shown_at, _popup
+    user32 = ctypes.windll.user32
+    if time.time() - _popup_shown_at < 0.25:
+        return
+    if _popup is None:
+        # dibuat baru saat pertama diklik kanan (bukan saat start) dan langsung di luar layar, jadi tidak pernah berkedip
+        _popup = webview.create_window(
+            "MuHae Menu", html=POPUP_HTML, js_api=PopupApi(), width=POPUP_W, height=POPUP_H, x=-32000, y=-32000,
+            frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
+        )
+        for _ in range(60):
+            if _popup_hwnd():
+                break
+            time.sleep(0.1)
+        hw = _popup_hwnd()
+        ex = user32.GetWindowLongW(hw, -20)
+        user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # WS_EX_TOOLWINDOW: tanpa tombol taskbar
+        _style(hw, shadow=False)                                  # bulatkan lewat DWM, tanpa bingkai bayangan (sumber sudut aneh)
+        time.sleep(0.5)                                          # biarkan halaman menu selesai dimuat
+    elif user32.IsWindowVisible(_popup_hwnd()):
+        _hide_popup()
+        return
+    pt = ctypes.wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(pt))
+    wa = ctypes.wintypes.RECT()
+    user32.SystemParametersInfoW(48, 0, ctypes.byref(wa), 0)            # SPI_GETWORKAREA
+    s = _scale()
+    w, h = int(POPUP_W * s), int(POPUP_H * s)
+    x = min(max(pt.x - w // 2, wa.left + 8), wa.right - w - 8)
+    y = min(max(pt.y - h - 12, wa.top + 8), wa.bottom - h - 8)
+    _popup.resize(POPUP_W, POPUP_H)
+    _popup.move(int(x / s), int(y / s))
+    _popup.show()
+    _popup_shown_at = time.time()
+    try:
+        _popup.evaluate_js("window.__open&&window.__open()")       # putar ulang animasi buka
+    except Exception:
+        pass
+    user32.SetForegroundWindow(_popup_hwnd())
+    threading.Thread(target=_watch_popup_focus, daemon=True).start()
+
+
+def _popup_hwnd() -> int:
+    return int(_popup.native.Handle.ToInt32()) if _popup and _popup.native else 0
+
+
+def _watch_popup_focus() -> None:
+    user32 = ctypes.windll.user32
+    time.sleep(0.4)
+    while user32.IsWindowVisible(_popup_hwnd()):
+        if user32.GetForegroundWindow() != _popup_hwnd():
+            _hide_popup()
+            return
+        time.sleep(0.15)
+
+
+
+def _start_tray() -> None:
+    global _tray
+    try:
+        import pystray
+        import pystray._win32 as _w
+        from pystray._util import win32
+        from PIL import Image
+
+        class TrayIcon(_w.Icon):
+            def _on_notify(self, wparam, lparam):      # klik kiri atau kanan: menu kustom, bukan menu bawaan Windows
+                if lparam == win32.WM_RBUTTONUP:
+                    threading.Thread(target=_toggle_popup, daemon=True).start()     # menu hanya lewat klik kanan
+                    return
+                if lparam == win32.WM_LBUTTONUP:
+                    _show()                                                          # klik kiri: buka jendela utama
+                    return
+                super()._on_notify(wparam, lparam)
+
+        img = Image.open(os.path.join(BASE, "static", "icons", "icon-192.png"))
+        _tray = TrayIcon("joju", img, "MuHae")
+        _tray.run_detached()
+    except Exception as e:
+        print("Tray tidak aktif:", e)
+
+
+def _boot() -> None:
+    """Thread: nyalakan backend, tunggu siap, lalu muat dashboard."""
+    _start_backend()
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        if _up():
+            _window.load_url(URL)
+            return
+        if _backend is not None and _backend.poll() is not None:
+            break
+        time.sleep(0.6)
+    tail = ""
+    try:
+        with open(LOG, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 1500))
+            tail = f.read().decode("utf-8", "replace").replace("<", "&lt;")
+    except Exception:
+        pass
+    _window.load_html(_splash("Backend tidak merespons", f"Lihat {os.path.basename(LOG)}", f"<pre>{tail}</pre>", spin=False))
+
+
+ICON = os.path.join(BASE, "static", "icons", "app.ico")
+
+
+def _set_icon() -> None:
+    """Ikon jendela/taskbar dari repo (bukan ikon Python), lewat WM_SETICON agar pasti terpakai."""
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = _hwnd()
+        _style(hwnd)
+        for kind, size in ((1, 32), (0, 16)):           # ICON_BIG, ICON_SMALL
+            h = user32.LoadImageW(None, ICON, 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
+            if h:
+                user32.SendMessageW(hwnd, 0x80, kind, h)             # WM_SETICON
+    except Exception as e:
+        print("Ikon jendela tidak diatur:", e)
+
+
+def main() -> None:
+    global _window
+    try:   # kelompokkan di taskbar sebagai aplikasi sendiri, bukan "Python"
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MuHae.App")
+    except Exception:
+        pass
+    webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+    _window = webview.create_window(
+        "MuHae", html=_splash("Memulai MuHae", "menyalakan backend..."), js_api=Api(),
+        width=1280, height=820, min_size=(MIN_W, MIN_H), frameless=True, easy_drag=False,
+        background_color="#0b0b0d", text_select=True,
+    )
+    _window.events.closed += lambda: _exit()
+    _window.events.shown += _set_icon
+    _start_tray()
+    threading.Thread(target=_watch_restore, daemon=True).start()
+    threading.Thread(target=_boot, daemon=True).start()
+    os.makedirs(DATA, exist_ok=True)
+    webview.start(debug=bool(os.environ.get("JOJU_DEBUG")), private_mode=False, storage_path=DATA)
+
+
+def _report(err: str) -> None:
+    """pythonw tidak punya konsol: tulis ke berkas dan tampilkan kotak pesan agar galat tidak senyap."""
+    try:
+        with open(os.path.join(BASE, "webview_app_error.log"), "w", encoding="utf-8") as f:
+            f.write(err)
+        ctypes.windll.user32.MessageBoxW(0, err[-900:], "MuHae gagal dibuka", 0x10)
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        import traceback
+        _report(traceback.format_exc())
+        raise

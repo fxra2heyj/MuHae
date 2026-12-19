@@ -1,0 +1,49 @@
+"""MuHae: pemutar musik YouTube Music mandiri (Flask)."""
+from __future__ import annotations
+
+import logging
+import os
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, send_from_directory
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE, ".env"))
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("MuHae")
+PORT = int(os.environ.get("MUHAE_PORT", "5001"))
+
+
+def create_app() -> Flask:
+    app = Flask(__name__, template_folder=os.path.join(BASE, "templates"), static_folder=os.path.join(BASE, "static"))
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "muhae-local")
+
+    @app.route("/")
+    def index():
+        resp = app.make_response(render_template("index.html"))
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.route("/manifest.json")
+    def manifest():
+        return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
+
+    @app.route("/api/health")
+    def health():
+        return jsonify({"ok": True, "app": "muhae"})
+
+    import routes
+    routes.register(app)
+    import library
+    library.register(app)
+    return app
+
+
+def main() -> None:
+    app = create_app()
+    logger.info("MuHae berjalan di http://127.0.0.1:%d", PORT)
+    app.run(host="127.0.0.1", port=PORT, threaded=True, use_reloader=False)
+
+
+if __name__ == "__main__":
+    main()

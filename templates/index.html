@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en" data-fx="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MuHae</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/static/icons/favicon.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/css/app.css">
+<script defer src="/static/js/util.js"></script>
+<script defer src="/static/js/shell.js"></script>
+<script defer src="/static/js/library.js"></script>
+<script defer src="/static/js/player.js"></script>
+<script defer src="/static/js/lyrics.js"></script>
+<script defer src="/static/js/playerui.js"></script>
+<script defer src="/static/js/menus.js"></script>
+<script defer src="/static/js/pages.js"></script>
+<script defer src="/static/js/settings.js"></script>
+<script defer src="/static/js/main.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
+<symbol id="i-new" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.5-2.5 3.5-3.5 5.5-3.5s4 1 5.5 3.5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+<symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h13M4 11h13M4 16h7"/><circle cx="17" cy="17" r="2.5"/><path d="M19.5 17V9"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14L8 12z"/><rect x="4.5" y="5" width="2.5" height="14" rx="1"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l11-7z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+<symbol id="i-repeat1" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><path d="M11 10h1v4"/></symbol>
+<symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+<symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h9"/><path d="M17 15v5l4-2.5z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 4 6m0-6-4 6"/></symbol>
+<symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+<symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+<symbol id="i-restore" viewBox="0 0 24 24"><rect x="5" y="9" width="10" height="10" rx="1.5"/><path d="M9 9V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+<symbol id="i-google" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12h5.5a5.5 5.5 0 1 1-1.6-4"/></symbol>
+<symbol id="i-discord" viewBox="0 0 24 24"><path d="M7 7c3-1.2 7-1.2 10 0 2 3 3 6 3 10-1.5 1-3 1.5-4.5 1.8L14.7 17.5c-1.8.4-3.6.4-5.4 0L8.5 18.8C7 18.5 5.5 18 4 17c0-4 1-7 3-10z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c.7 5.3 2.7 7.3 8 8-5.3.7-7.3 2.7-8 8-.7-5.3-2.7-7.3-8-8 5.3-.7 7.3-2.7 8-8z"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+  <button class="hamburger ib" id="hamburger" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    <div class="sb-logo pywebview-drag-region"><svg class="ic f logo-mark"><use href="#i-spark"/></svg><span class="sb-text">MuHae</span></div>
+    <nav class="sb-nav" id="sbNav"></nav>
+    <div class="sb-user">
+      <div class="avatar" id="sbAvatar">G</div>
+      <span class="sb-text sb-name" id="sbName">Guest</span>
+      <button class="ib" id="openSettings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    </div>
+  </aside>
+  <div class="sb-scrim" id="sbScrim"></div>
+
+  <main class="main" id="main">
+    <div class="topbar pywebview-drag-region" id="topbar"></div>
+    <div class="view" id="view" tabindex="-1"></div>
+  </main>
+</div>
+
+<div class="app-controls" id="appControls" hidden>
+  <button id="appMin" class="wc" aria-label="Minimize"><svg class="ic"><use href="#i-min"/></svg></button>
+  <button id="appMax" class="wc" aria-label="Maximize"><svg class="ic"><use href="#i-max"/></svg></button>
+  <button id="appClose" class="wc wc-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+</div>
+
+<div class="mini" id="mini" hidden>
+  <div class="mini-ctl">
+    <button class="ib" id="mShuffle" aria-label="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+    <button class="ib" id="mPrev" aria-label="Previous"><svg class="ic f"><use href="#i-prev"/></svg></button>
+    <button class="ib play" id="mPlay" aria-label="Play"><svg class="ic f"><use href="#i-play"/></svg></button>
+    <button class="ib" id="mNext" aria-label="Next"><svg class="ic f"><use href="#i-next"/></svg></button>
+    <button class="ib" id="mRepeat" aria-label="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
+  </div>
+  <div class="mini-mid" id="miniMid">
+    <img class="cv mini-cover" id="miniCover" alt="" referrerpolicy="no-referrer">
+    <div class="mini-col">
+      <button class="mini-txt" id="miniOpen" aria-label="Open full-screen player"><b id="miniTitle"></b><span id="miniArtist"></span></button>
+      <div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
+    </div>
+  </div>
+  <div class="mini-act">
+    <button class="ib like" id="mLike" aria-label="Like"><svg class="ic"><use href="#i-star"/></svg></button>
+    <button class="ib" id="mLyrics" aria-label="Lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
+    <button class="ib" id="mQueue" aria-label="Queue"><svg class="ic"><use href="#i-queue"/></svg></button>
+  </div>
+</div>
+
+<section class="fs" id="fs" hidden aria-label="Now playing">
+  <div class="fs-bg" id="fsBg" aria-hidden="true"><div class="bg-layer"></div><div class="bg-layer"></div></div>
+  <header class="fs-top pywebview-drag-region">
+    <button class="ib" id="fsClose" aria-label="Collapse player"><svg class="ic"><use href="#i-down"/></svg></button>
+  </header>
+  <div class="fs-body" id="fsBody">
+    <div class="fs-main" id="fsMain">
+      <div class="fs-cover" id="fsCoverWrap"><img class="cv" id="fsCover" alt="" referrerpolicy="no-referrer"></div>
+      <div class="fs-info">
+        <div class="fs-meta">
+          <div class="fs-titles"><h2 id="fsTitle"></h2><p id="fsSub"></p><p class="fs-q" id="fsQuality"></p></div>
+          <button class="ib like" id="fsLike" aria-label="Like"><svg class="ic"><use href="#i-star"/></svg></button>
+          <button class="ib" id="fsMore" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="fs-scrub">
+          <div class="scrub" id="fsScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
+          <div class="fs-times"><span id="fsCur">0:00</span><span id="fsDur">0:00</span></div>
+        </div>
+        <div class="fs-ctl">
+          <button class="ib" id="fShuffle" aria-label="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+          <button class="ib big" id="fPrev" aria-label="Previous"><svg class="ic f"><use href="#i-prev"/></svg></button>
+          <button class="ib play" id="fPlay" aria-label="Play"><svg class="ic f"><use href="#i-play"/></svg></button>
+          <button class="ib big" id="fNext" aria-label="Next"><svg class="ic f"><use href="#i-next"/></svg></button>
+          <button class="ib" id="fRepeat" aria-label="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <aside class="fs-side" id="fsSide">
+      <div class="side-head">
+        <div class="seg" role="tablist">
+          <button role="tab" id="tabLyrics" data-side="lyrics">Lyrics</button>
+          <button role="tab" id="tabQueue" data-side="queue">Up Next</button>
+        </div>
+        <div class="ly-tools" id="lyTools">
+          <button class="chip" id="lyMode" aria-label="Lyrics display mode" hidden>Original</button>
+          <button class="chip" id="lyMinus" aria-label="Smaller text">A-</button>
+          <button class="chip" id="lyPlus" aria-label="Larger text">A+</button>
+        </div>
+      </div>
+      <div class="ly-wrap" id="lyWrap"><div class="ly" id="lyBox"></div></div>
+      <div class="q-wrap" id="qBox"></div>
+    </aside>
+  </div>
+  <footer class="fs-foot">
+    <div class="vol">
+      <button class="ib" id="fMute" aria-label="Mute"><svg class="ic"><use href="#i-vol"/></svg></button>
+      <input type="range" id="fVol" min="0" max="1" step="0.01" aria-label="Volume">
+    </div>
+    <div class="fs-foot-r">
+      <button class="ib" id="fLyrics" aria-label="Toggle lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
+      <button class="ib" id="fQueue" aria-label="Toggle queue"><svg class="ic"><use href="#i-queue"/></svg></button>
+    </div>
+  </footer>
+</section>
+
+<div class="drawer-scrim" id="setScrim" hidden></div>
+<aside class="drawer" id="settings" hidden aria-label="Settings" role="dialog"></aside>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<audio id="audio" preload="none"></audio>
+</body>
+</html>
