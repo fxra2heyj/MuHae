@@ -10,6 +10,9 @@
 <link rel="manifest" href="/static/manifest.json">
 <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/browse.css">
+<link rel="stylesheet" href="/static/css/lyrics.css">
+<link rel="stylesheet" href="/static/css/panel.css">
 <script>try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem("muhae.settings"))||{}).theme||"gray"}catch(e){}</script>
 <script defer src="/static/js/util.js"></script>
 <script defer src="/static/js/shell.js"></script>
@@ -18,14 +21,17 @@
 <script defer src="/static/js/audiofx.js"></script>
 <script defer src="/static/js/lyrics.js"></script>
 <script defer src="/static/js/playerui.js"></script>
+<script defer src="/static/js/panel.js"></script>
 <script defer src="/static/js/motion.js"></script>
 <script defer src="/static/js/menus.js"></script>
 <script defer src="/static/js/pages.js"></script>
+<script defer src="/static/js/browse.js"></script>
 <script defer src="/static/js/lg_live.js"></script>
 <script defer src="/static/js/glass.js"></script>
 <script defer src="/static/js/settings.js"></script>
 <script defer src="/static/js/updater.js"></script>
 <script defer src="/static/js/shortcuts.js"></script>
+<script defer src="/static/js/care.js"></script>
 <script defer src="/static/js/main.js"></script>
 </head>
 <body>
@@ -79,7 +85,8 @@
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle class="dot" cx="12" cy="7.8" r="1.1"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4M4 4v4h4M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
-<symbol id="i-eq" viewBox="0 0 24 24"><path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="9" r="2"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
+<symbol id="i-eq"viewBox="0 0 24 24"><path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="9" r="2"/></symbol>
 </defs></svg>
 
 <div class="app-controls" id="appControls" hidden>
@@ -118,7 +125,7 @@
     <button class="ib" id="mRepeat" aria-label="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
   </div>
   <div class="mini-mid" id="miniMid">
-    <span class="mini-cv" id="miniCv"><img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"></span>
+    <span class="mini-cv" id="miniCv"><img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"><button class="cv-fs" id="miniFs" aria-label="Full screen" title="Full screen"><svg class="ic"><use href="#i-expand"/></svg></button></span>
     <div class="mini-col">
       <button class="mini-txt" id="miniOpen" aria-label="Open full-screen player"><b id="miniTitle"></b><span id="miniArtist"></span></button>
       <div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
@@ -127,11 +134,24 @@
   <div class="mini-act">
     <button class="chip sleep-chip" id="mSleepChip" hidden></button>
     <button class="ib like" id="mLike" aria-label="Like"><svg class="ic"><use href="#i-star"/></svg></button>
+    <button class="ib" id="mVol" aria-label="Volume" aria-haspopup="dialog"><svg class="ic"><use href="#i-vol"/></svg></button>
     <button class="ib" id="mLyrics" aria-label="Lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
     <button class="ib" id="mQueue" aria-label="Queue"><svg class="ic"><use href="#i-queue"/></svg></button>
   </div>
 </div>
 </div>
+
+<aside class="lp" id="lp" aria-label="Lyrics and queue" inert>
+  <div class="lp-grip" id="lpGrip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0"></div>
+  <header class="lp-head">
+    <img class="cv" id="lpCover" alt="">
+    <div class="lp-t"><b id="lpTitle"></b><span id="lpArtist"></span></div>
+    <button class="ib sm" id="lpFs" aria-label="Open full-screen player" title="Full screen"><svg class="ic"><use href="#i-expand"/></svg></button>
+    <button class="ib sm" id="lpClose" aria-label="Close panel" title="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="seg lp-tabs" role="tablist" aria-label="Panel"><button role="tab" id="lpTabLyrics" data-tab="lyrics" aria-selected="true">Lyrics</button><button role="tab" id="lpTabQueue" data-tab="queue" aria-selected="false">Up Next</button></div>
+  <div class="lp-body" id="lpBody"></div>
+</aside>
 
 <section class="fs" id="fs" hidden aria-label="Now playing">
   <div class="fs-bg" id="fsBg" aria-hidden="true"><div class="bg-layer"></div><div class="bg-layer"></div></div>
@@ -165,8 +185,13 @@
       <div class="side-head">
         <div class="ly-tools" id="lyTools">
           <button class="chip" id="lyMode" aria-label="Lyrics display mode" hidden>Original</button>
+          <button class="chip" id="lyTr" aria-label="Translate lyrics" hidden>Translate</button>
+          <span class="ly-off" id="lyOff" role="group" aria-label="Lyrics timing"><button class="chip" id="lyOffM" aria-label="Lyrics earlier by 0.1 seconds" title="Lyrics earlier">-</button><button class="chip" id="lyOffV" aria-label="Reset lyrics timing" title="Reset timing">0.0s</button><button class="chip" id="lyOffP" aria-label="Lyrics later by 0.1 seconds" title="Lyrics later">+</button></span>
+          <button class="chip" id="lyAlign" aria-label="Lyrics alignment" title="Alignment">Left</button>
           <button class="chip" id="lyMinus" aria-label="Smaller text">A-</button>
           <button class="chip" id="lyPlus" aria-label="Larger text">A+</button>
+          <button class="chip" id="lyOnly" aria-label="Lyrics only" title="Lyrics only (Esc to exit)">Lyrics only</button>
+          <button class="chip" id="lyMore" aria-label="More lyrics actions" title="More">...</button>
         </div>
       </div>
       <div class="ly-wrap" id="lyWrap"><div class="ly" id="lyBox"></div></div>

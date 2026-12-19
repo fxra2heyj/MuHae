@@ -72,7 +72,7 @@ def register(app) -> None:
         except Exception as e:
             return jsonify({"error": f"Gagal streaming audio: {str(e)}"}), 500
 
-    for _mod in ("muhae_lyrics_ttml", "muhae_lyrics_hub", "muhae_motion", "muhae_google_oauth"):          # lirik per kata (am-lyrics) dan sampul bergerak
+    for _mod in ("muhae_lyrics_ttml", "muhae_lyrics_hub", "muhae_motion", "muhae_google_oauth", "muhae_care"):          # lirik per kata (am-lyrics) dan sampul bergerak
         try:
             __import__(_mod).register_routes(app)
         except Exception as _e:                                  # modul opsional: dashboard tetap jalan tanpanya
@@ -221,7 +221,7 @@ def register(app) -> None:
         data = request.get_json(silent=True) or {}
         title = (data.get("title") or "").strip()
         desc = (data.get("description") or "").strip()
-        res = muhae_engine.create_local_playlist(title, desc)
+        res = muhae_engine.create_local_playlist(title, desc, data.get("tracks"))
         return jsonify(res)
 
     @app.route("/api/muhae/playlist/tracks/<playlist_id>", methods=["GET"])

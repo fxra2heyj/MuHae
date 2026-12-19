@@ -690,6 +690,76 @@ def response(payload: dict, include_ttml: bool = False) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- on-demand translation (keyless Google endpoint, disk cache)
+_TR_FILE = os.path.join(DATA_DIR, "lyrics_translate.json")
+_TR: Optional[dict] = None
+_TR_MAX = 20000
+
+
+def _tr_cache() -> dict:
+    global _TR
+    if _TR is None:
+        try:
+            with open(_TR_FILE, encoding="utf-8") as fh:
+                _TR = json.load(fh)
+        except (OSError, ValueError):
+            _TR = {}
+    return _TR
+
+
+def _gtx(texts: list[str], lang: str) -> Optional[list[str]]:
+    """One batched request (newline separated); None if the answer cannot be split back line for line."""
+    import requests
+    try:
+        r = requests.post("https://translate.googleapis.com/translate_a/single",
+                          params={"client": "gtx", "sl": "auto", "tl": lang, "dt": "t"},
+                          data={"q": "\n".join(texts)}, headers=UA, timeout=6)
+        if r.status_code != 200:
+            return None
+        joined = "".join(seg[0] or "" for seg in r.json()[0])
+    except Exception:
+        return None
+    parts = joined.split("\n")
+    return [p.strip() for p in parts] if len(parts) == len(texts) else None
+
+
+def translate_lines(lines: list[str], lang: str) -> list[str]:
+    """Per-line translation with a disk cache keyed by lang+text. Failed lines come back as ''."""
+    cache = _tr_cache()
+    out = [""] * len(lines)
+    todo = []
+    for i, t in enumerate(lines):
+        t = " ".join(t.split())
+        if not t or re.fullmatch(r"[\W\d_]+", t):
+            continue
+        hit = cache.get(f"{lang}|{t}")
+        if hit is not None:
+            out[i] = hit
+        else:
+            todo.append((i, t))
+    for a in range(0, len(todo), 40):
+        batch = todo[a:a + 40]
+        res = _gtx([t for _, t in batch], lang)
+        if res is None:  # mismatch: fall back to one request per line
+            res = [(_gtx([t], lang) or [""])[0] for _, t in batch]
+        for (i, t), r in zip(batch, res):
+            if r:
+                out[i] = r
+                cache[f"{lang}|{t}"] = r
+    if todo:
+        try:
+            if len(cache) > _TR_MAX:
+                for k in list(cache)[: len(cache) - _TR_MAX]:
+                    del cache[k]
+            tmp = _TR_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(cache, fh, ensure_ascii=False)
+            os.replace(tmp, _TR_FILE)
+        except OSError:
+            pass
+    return out
+
+
 def register_routes(app) -> None:
     from flask import jsonify, request
 
@@ -708,3 +778,39 @@ def register_routes(app) -> None:
             lookup(make_query(title, request.args.get("artist", ""), dur, request.args.get("id", "")),
                    [p for p in (request.args.get("providers") or "").split(",") if p], wait_result=False)
         return jsonify({"success": True, "queued": bool(title)})
+
+    @app.route("/api/muhae/lyrics/local", methods=["POST"])
+    def muhae_lyrics_local():
+        d = request.get_json(silent=True) or {}
+        vid, text = str(d.get("id") or "").strip(), str(d.get("text") or "").strip()
+        if not re.fullmatch(r"[\w-]{1,40}", vid) or not text or len(text) > 200_000:
+            return jsonify({"success": False, "error": "Need a track id and lyrics text (max 200 KB)."}), 400
+        ext = "lrc" if re.search(r"\[\d+:\d+(?:[.:]\d+)?\]", text) else "txt"
+        folder = os.path.join(DATA_DIR, "lyrics_local")
+        os.makedirs(folder, exist_ok=True)
+        for e in ("ttml", "lrc", "txt"):
+            try:
+                os.remove(os.path.join(folder, f"{vid}.{e}"))
+            except OSError:
+                pass
+        with open(os.path.join(folder, f"{vid}.{ext}"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        q = make_query(d.get("title") or "x", d.get("artist") or "", 0, vid)
+        key = _key(q, ["local"])
+        with _LOCK:
+            _MEM.pop(key, None)
+        try:
+            os.remove(_disk_path(key))
+        except OSError:
+            pass
+        return jsonify(response(lookup(q, ["local"])))
+
+    @app.route("/api/muhae/lyrics/translate", methods=["POST"])
+    def muhae_lyrics_translate():
+        d = request.get_json(silent=True) or {}
+        lines = d.get("lines")
+        lang = re.sub(r"[^A-Za-z-]", "", str(d.get("lang") or "en"))[:8] or "en"
+        if not isinstance(lines, list) or not lines or len(lines) > 500:
+            return jsonify({"success": False, "error": "Send 1-500 lines."}), 400
+        out = translate_lines([str(x)[:500] for x in lines], lang)
+        return jsonify({"success": any(out), "lang": lang, "translations": out})

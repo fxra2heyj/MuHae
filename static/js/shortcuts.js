@@ -20,7 +20,9 @@
     { g: 'Playback', keys: ['R'], label: 'Repeat: off, all, one' },
     { g: 'Playback', keys: ['L'], label: 'Like the current song' },
     { g: 'Navigation', keys: ['F'], label: 'Full-screen player on / off' },
-    { g: 'Navigation', keys: ['Esc'], label: 'Close full-screen player, menus and dialogs' },
+    { g: 'Navigation', keys: ['Y'], label: 'Lyrics panel on / off' },
+    { g: 'Navigation', keys: ['Q'], label: 'Up Next panel on / off' },
+    { g: 'Navigation', keys: ['Esc'], label: 'Close full-screen player, lyrics panel, menus and dialogs' },
     { g: 'Navigation', keys: ['/'], label: 'Search' },
     { g: 'Navigation', keys: ['Ctrl', 'K'], label: 'Search' },
     { g: 'Navigation', keys: ['Ctrl', ','], label: 'Open Settings' },
@@ -75,6 +77,8 @@
       case 's': case 'S': used(); P.setShuffle(!P.shuffle); toast('Shuffle ' + (P.shuffle ? 'on' : 'off')); break;
       case 'r': case 'R': used(); P.cycleRepeat(); toast('Repeat ' + ({ off: 'off', all: 'all', one: 'one song' }[P.repeat])); break;
       case 'l': case 'L': used(); P.cur && MH.toggleLike(P.cur); break;
+      case 'y': case 'Y': used(); P.cur && MH.toggleLyricsPanel('lyrics'); break;
+      case 'q': case 'Q': used(); P.cur && MH.toggleLyricsPanel('queue'); break;
       case 'f': case 'F': used(); isFS() ? MH.closeFS() : MH.openFS(); break;
       case '/': used(); MH.focusSearch(); break;
       case '?': used(); toggleSheet(); break;

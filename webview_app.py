@@ -17,7 +17,21 @@ if FROZEN:   # exe tanpa konsol: stdout/stderr kosong; arahkan ke log agar print
     sys.stdout = sys.stdout or _lf
     sys.stderr = sys.stderr or _lf
 
+import faulthandler
+import json
+import traceback
+
 import webview
+
+try:   # crash log: native crashes (faulthandler) and uncaught exceptions on any thread
+    _crash = open(os.path.join(muhae_paths.LOG_DIR, "crash.log"), "a", encoding="utf-8", buffering=1)
+    faulthandler.enable(_crash)
+    def _hook(t, v, tb):
+        _crash.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + "".join(traceback.format_exception(t, v, tb)) + "\n")
+    sys.excepthook = _hook
+    threading.excepthook = lambda a: _hook(a.exc_type, a.exc_value, a.exc_traceback)
+except Exception:
+    pass
 
 BASE = muhae_paths.RES_DIR
 PORT = int(os.environ.get("MUHAE_PORT", "5001"))
@@ -31,6 +45,76 @@ _backend: subprocess.Popen | None = None
 _window: webview.Window | None = None
 _tray = None
 _quitting = False
+_state: dict = {}            # last MuHae.state() snapshot, refreshed by _watch_state
+_state_at = 0.0
+_server_error = False        # True while the error page is shown (pauses the watchdog)
+START_MIN = "--minimized" in sys.argv
+
+# ---- desktop preferences (read by Python at startup, so they live in DATA_DIR and not in localStorage) ----
+PREFS_FILE = os.path.join(muhae_paths.DATA_DIR, "desktop.json")
+PREF_DEFAULTS = {"start_min": False, "close_tray": True, "notify": False, "on_top": False}
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def _load_json(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_json(path: str, data: dict) -> None:
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except Exception as e:
+        print("Could not save", path, e)
+
+
+def _prefs() -> dict:
+    d = _load_json(PREFS_FILE)
+    return {k: bool(d.get(k, v)) for k, v in PREF_DEFAULTS.items()}
+
+
+def _startup_cmd() -> str:
+    return f'"{sys.executable}" --minimized'
+
+
+def _startup_enabled() -> bool:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, "MuHae")
+            return True
+    except OSError:
+        return False
+
+
+def _set_startup(on: bool) -> None:
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on:
+            winreg.SetValueEx(k, "MuHae", 0, winreg.REG_SZ, _startup_cmd())
+        else:
+            try:
+                winreg.DeleteValue(k, "MuHae")
+            except OSError:
+                pass
+
+
+def _sync_startup_path() -> None:
+    """After an update the install folder can change: keep the Run entry pointing at the current exe."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            if winreg.QueryValueEx(k, "MuHae")[0] != _startup_cmd():
+                _set_startup(True)
+    except OSError:
+        pass
 
 SPLASH = """<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%%;background:#0b0b0d;color:#f2f2f4;font:15px -apple-system,'Segoe UI',Inter,sans-serif;display:grid;place-items:center}
@@ -118,7 +202,39 @@ class Api:
 
     def close(self):
         _flush_state()
-        _window.hide()               # ke tray; bot dan musik tetap jalan
+        _save_geometry()
+        if _prefs()["close_tray"] and _tray:
+            _window.hide()           # to the tray; music keeps playing
+        else:
+            _exit()
+
+    def close_to_tray(self):
+        _flush_state()
+        _save_geometry()
+        _window.hide()
+
+    def desktop_get(self):
+        return {"prefs": _prefs(), "startup": _startup_enabled() if FROZEN else False, "frozen": FROZEN, "tray": bool(_tray)}
+
+    def desktop_set(self, key, value):
+        value = bool(value)
+        if key == "startup":
+            if not FROZEN:
+                return False
+            _set_startup(value)
+        elif key in PREF_DEFAULTS:
+            d = _load_json(PREFS_FILE)
+            d[key] = value
+            _save_json(PREFS_FILE, d)
+            if key == "on_top":
+                _apply_on_top()
+        return True
+
+    def toggle_mini(self):
+        _toggle_mini()
+
+    def retry(self):
+        threading.Thread(target=_boot, daemon=True).start()
 
     def quit(self):
         _exit()
@@ -230,6 +346,94 @@ def _scale() -> float:
         return 1.0
 
 
+GEOM_FILE = os.path.join(muhae_paths.DATA_DIR, "window.json")
+MAIN_PROP = "MuHae.Main"      # window property used to find the main window whatever its title is
+
+
+class _MONINFO(ctypes.Structure):
+    _fields_ = [("cb", ctypes.c_uint), ("rc", ctypes.wintypes.RECT), ("work", ctypes.wintypes.RECT), ("flags", ctypes.c_uint)]
+
+
+def _monitors() -> list:
+    """Work areas of all monitors (physical px)."""
+    out = []
+    cb_t = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.wintypes.RECT), ctypes.c_void_p)
+
+    def cb(hm, _dc, _rc, _d):
+        mi = _MONINFO(); mi.cb = ctypes.sizeof(mi)
+        if ctypes.windll.user32.GetMonitorInfoW(hm, ctypes.byref(mi)):
+            w = mi.work
+            out.append((w.left, w.top, w.right, w.bottom))
+        return 1
+    ctypes.windll.user32.EnumDisplayMonitors(None, None, cb_t(cb), 0)
+    return out
+
+
+def _setup_key(mons: list) -> str:
+    return ";".join(",".join(map(str, m)) for m in sorted(mons))
+
+
+def _save_geometry() -> None:
+    """Remember size/position/maximized for the current monitor layout."""
+    try:
+        hwnd = _hwnd()
+        user32 = ctypes.windll.user32
+        if not hwnd or user32.IsIconic(hwnd) or not user32.IsWindowVisible(hwnd):
+            return
+        zoomed = bool(user32.IsZoomed(hwnd))
+        data = _load_json(GEOM_FILE)
+        entry = data.get(_setup_key(_monitors()), {})
+        if not zoomed:   # keep the last normal rect so un-maximizing after a restart is sane
+            r = ctypes.wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            entry["rect"] = [r.left, r.top, r.right - r.left, r.bottom - r.top]
+        entry["max"] = zoomed
+        data[_setup_key(_monitors())] = entry
+        _save_json(GEOM_FILE, data)
+    except Exception:
+        pass
+
+
+def _restore_geometry() -> None:
+    try:
+        entry = _load_json(GEOM_FILE).get(_setup_key(_monitors()))
+        if not entry or "rect" not in entry:
+            return                                   # new monitor layout: keep the default placement
+        x, y, w, h = entry["rect"]
+        s = _scale()
+        w, h = max(w, int(MIN_W * s)), max(h, int(MIN_H * s))
+        mons = _monitors()
+        # clamp into the nearest work area so the window can never end up off-screen
+        mon = min(mons, key=lambda m: abs(x + w // 2 - (m[0] + m[2]) // 2) + abs(y + h // 2 - (m[1] + m[3]) // 2))
+        w, h = min(w, mon[2] - mon[0]), min(h, mon[3] - mon[1])
+        x, y = min(max(x, mon[0]), mon[2] - w), min(max(y, mon[1]), mon[3] - h)
+        ctypes.windll.user32.SetWindowPos(_hwnd(), 0, x, y, w, h, 0x0004 | 0x0010)
+        if entry.get("max"):
+            _window.maximize()
+    except Exception as e:
+        print("Window geometry not restored:", e)
+
+
+def _find_main() -> int:
+    """HWND of a running MuHae main window (any process), found by window property, not by title."""
+    found = []
+    cb_t = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+    def cb(hw, _):
+        if ctypes.windll.user32.GetPropW(hw, MAIN_PROP):
+            found.append(hw)
+            return 0
+        return 1
+    ctypes.windll.user32.EnumWindows(cb_t(cb), 0)
+    return found[0] if found else 0
+
+
+def _apply_on_top() -> None:
+    hwnd = _hwnd()
+    if hwnd:
+        ctypes.windll.user32.SetWindowPos(hwnd, ctypes.c_void_p(-1 if _prefs()["on_top"] else -2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)   # NOSIZE|NOMOVE|NOACTIVATE
+
+
 def _show() -> None:
     if _window:
         _window.show()
@@ -251,7 +455,13 @@ def _exit() -> None:
     if _quitting:
         return
     _quitting = True
+    _save_geometry()
     _flush_state()
+    try:
+        if "muhae_discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
+            sys.modules["muhae_discord_rpc"].muhae_rpc.clear_presence()
+    except Exception:
+        pass
     try:
         if _tray:
             _tray.stop()
@@ -265,7 +475,7 @@ def _exit() -> None:
     os._exit(0)
 
 
-POPUP_W, POPUP_H = 300, 438
+POPUP_W, POPUP_H = 300, 548
 _popup: webview.Window | None = None
 _popup_shown_at = 0.0
 
@@ -288,18 +498,22 @@ button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10
 .it{display:flex;align-items:center;gap:14px;padding:9px 10px;border-radius:9px;width:100%;box-sizing:border-box;font-size:14px}.it:hover{background:rgba(255,255,255,.14)}
 .it svg,.tr svg{width:18px;height:18px;flex:none}.it.q{color:#ff6b61}.sp{flex:1}
 </style><div class="m open" id="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
-<div class="np" id="np"><div class="cv" id="cv"></div><div class="t"><b id="ti">Belum ada lagu</b><span id="ar">MuHae</span></div><div class="eq"><i></i><i></i><i></i></div></div>
-<div class="tr"><button id="sh" title="Acak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+<div class="np" id="np"><div class="cv" id="cv"></div><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div><div class="eq"><i></i><i></i><i></i></div></div>
+<div class="tr"><button id="sh" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
 <button id="pv"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
 <button class="pp" id="pp"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
 <button id="nx"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button>
-<button id="rp" title="Ulangi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
+<button id="rp" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
 <div class="sep"></div>
 <button class="it" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
 <button class="it" data-nav="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Search</button>
 <button class="it" data-nav="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>New</button>
 <button class="it" data-nav="liked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Liked Music</button>
 <button class="it" data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+<div class="sep"></div>
+<button class="it" id="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Like song</button>
+<button class="it" id="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/></svg>Mini player</button>
+<button class="it" data-nav="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Check for updates</button>
 <div class="sep"></div>
 <button class="it" id="mu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span id="mut">Mute</span></button>
 <div class="sep"></div>
@@ -309,7 +523,7 @@ button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10
 const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
 const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
 async function tick(){try{const s=await A().now_playing();if(!s)return;
- $('ti').textContent=s.title||'Belum ada lagu';$('ar').textContent=s.artist||'MuHae';
+ $('ti').textContent=s.title||'Nothing playing';$('ar').textContent=s.artist||'MuHae';
  $('cv').style.backgroundImage=s.cover?'url('+s.cover+')':'';$('bgimg').style.backgroundImage=s.cover?'url('+s.cover+')':'';
  if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);$('np').classList.toggle('on',!!s.playing);
  $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
@@ -318,7 +532,7 @@ window.__open=()=>{const m=$('m');m.classList.remove('open');void m.offsetWidth;
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
- const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',qt:'quit'};
+ const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',lk:'like',mn:'toggle_mini',qt:'quit'};
  if(map[id]){A()[map[id]]();if(['pp','sh','rp','mu','pv','nx'].includes(id))setTimeout(tick,250);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')A().close_popup()});
 </script>"""
@@ -331,6 +545,7 @@ _MAIN_JS = {
     "shuffle": "window.MuHae&&MuHae.toggleShuffle()",
     "repeat": "window.MuHae&&MuHae.toggleRepeat()",
     "mute": "window.MuHae&&MuHae.toggleMute()",
+    "like": "window.MuHae&&MuHae.toggleLike&&MuHae.toggleLike()",
 }
 
 
@@ -338,12 +553,17 @@ class PopupApi:
     """API untuk menu tray (jendela popup)."""
 
     def now_playing(self):
-        import json
-        try:
-            return json.loads(_window.evaluate_js(_MAIN_JS["now_playing"]))
-        except Exception as e:
-            print("now_playing gagal:", repr(e)[:200])
-            return None
+        return _state if time.time() - _state_at < 3 else (_read_state() or None)
+
+    def like(self): self._run("like")
+
+    def toggle_mini(self):
+        _hide_popup()
+        _toggle_mini()
+
+    def hide_mini(self):
+        if _mini:
+            _mini.hide()
 
     def _run(self, key):
         try:
@@ -361,7 +581,7 @@ class PopupApi:
     def nav(self, tab):
         _hide_popup()
         _show()
-        _window.evaluate_js("window.MuHae&&MuHae.go(%r)" % tab)
+        _window.evaluate_js("location.hash='#/settings/about'" if tab == "updates" else "window.MuHae&&MuHae.go(%r)" % tab)
 
     def hide_main(self):
         _hide_popup()
@@ -440,6 +660,125 @@ def _watch_popup_focus() -> None:
         time.sleep(0.15)
 
 
+def _read_state() -> dict:
+    try:
+        return json.loads(_window.evaluate_js(_MAIN_JS["now_playing"]) or "{}") or {}
+    except Exception:
+        return {}
+
+
+def _watch_state() -> None:
+    """Every second: cache the player state, then update window title, tray tooltip, toast and saved geometry."""
+    global _state, _state_at
+    last_key, ticks = None, 0
+    while not _quitting:
+        time.sleep(1.0)
+        ticks += 1
+        if not _window or not _hwnd() or _server_error:
+            continue
+        s = _read_state()
+        _state, _state_at = s, time.time()
+        title, artist, playing = s.get("title") or "", s.get("artist") or "", bool(s.get("playing"))
+        label = f"{title} - {artist}" if title and artist else title
+        key = (title, artist)
+        try:
+            _window.set_title(f"{label} - MuHae" if label and playing else "MuHae")
+            if _tray:
+                _tray.title = (label or "MuHae")[:120]
+        except Exception:
+            pass
+        if key != last_key:
+            if last_key is not None and title and _prefs()["notify"]:
+                threading.Thread(target=_notify, args=(title, artist), daemon=True).start()
+            last_key = key
+        if ticks % 5 == 0:
+            _save_geometry()
+
+
+def _notify(title: str, artist: str) -> None:
+    """Toast on track change (win11toast if installed, else a tray balloon). Skipped while MuHae is in front."""
+    try:
+        user32 = ctypes.windll.user32
+        if user32.GetForegroundWindow() == _hwnd() and user32.IsWindowVisible(_hwnd()):
+            return
+        try:
+            from win11toast import toast
+            toast(title, artist or "MuHae", app_id="MuHae.App", duration="short")
+        except ImportError:
+            if _tray:
+                _tray.notify(artist or "MuHae", title)
+    except Exception:
+        pass
+
+
+# ---- mini player: small always-on-top window (same PopupApi, reads the cached state) ----
+MINI_W, MINI_H = 360, 120
+_mini: webview.Window | None = None
+
+MINI_HTML = """<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:13px -apple-system,'Segoe UI',Inter,system-ui,sans-serif;color:#f4f4f6}
+.m{position:relative;height:100%;display:flex;gap:12px;align-items:center;padding:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.bgimg{position:absolute;inset:-30px;background:center/cover;filter:blur(28px) saturate(1.5);opacity:.45;z-index:0}.tint{position:absolute;inset:0;background:rgba(12,12,15,.62);z-index:1}
+.drag{position:absolute;inset:0;z-index:2}.m>*:not(.bgimg):not(.tint):not(.drag){position:relative;z-index:3;pointer-events:none}
+.cv{width:92px;height:92px;border-radius:12px;background:#1a1a1d center/cover;flex:none}
+.r{min-width:0;flex:1;display:flex;flex-direction:column;gap:8px}.t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;color:#9a9aa2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.c{display:flex;gap:4px;align-items:center;pointer-events:auto}
+button{all:unset;cursor:default;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#e8e8ec;position:relative;z-index:4;pointer-events:auto}button:hover{background:rgba(255,255,255,.12)}
+button svg{width:18px;height:18px}.pp{background:#fff;color:#000;border-radius:50%}.pp:hover{background:#e4e4e8}.act{color:#ff375f}
+.x{position:absolute;top:6px;right:6px;width:24px;height:24px;z-index:5}.x svg{width:12px;height:12px}
+</style><div class="m"><div class="bgimg" id="bg"></div><div class="tint"></div><div class="drag pywebview-drag-region"></div>
+<div class="cv" id="cv"></div><div class="r"><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div>
+<div class="c"><button id="pv" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
+<button class="pp" id="pp" aria-label="Play or pause"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+<button id="nx" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button>
+<button id="lk" aria-label="Like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button></div></div>
+<button class="x" id="cl" aria-label="Close mini player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+<script>
+const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
+const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
+async function tick(){try{const s=await A().now_playing();if(!s)return;
+ $('ti').textContent=s.title||'Nothing playing';$('ar').textContent=s.artist||'MuHae';
+ const u=s.cover?'url('+s.cover+')':'';$('cv').style.backgroundImage=u;$('bg').style.backgroundImage=u;
+ $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';}catch(e){}}
+window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ const m={pv:'prev',pp:'play_pause',nx:'next',lk:'like',cl:'hide_mini'};if(m[b.id]){A()[m[b.id]]();setTimeout(tick,250)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')A().hide_mini()});
+</script>"""
+
+
+def _mini_hwnd() -> int:
+    return int(_mini.native.Handle.ToInt32()) if _mini and _mini.native else 0
+
+
+def _toggle_mini() -> None:
+    global _mini
+    user32 = ctypes.windll.user32
+    if _mini is not None and user32.IsWindowVisible(_mini_hwnd()):
+        _mini.hide()
+        return
+    if _mini is None:
+        _mini = webview.create_window(
+            "MuHae Mini", html=MINI_HTML, js_api=PopupApi(), width=MINI_W, height=MINI_H, x=-32000, y=-32000,
+            frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
+        )
+        for _ in range(60):
+            if _mini_hwnd():
+                break
+            time.sleep(0.1)
+        hw = _mini_hwnd()
+        ex = user32.GetWindowLongW(hw, -20)
+        user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # tool window: no taskbar button
+        _style(hw, shadow=False)
+        time.sleep(0.4)
+        wa = ctypes.wintypes.RECT()
+        user32.SystemParametersInfoW(48, 0, ctypes.byref(wa), 0)
+        s = _scale()
+        _mini.resize(MINI_W, MINI_H)
+        _mini.move(int(wa.right / s - MINI_W - 16), int(wa.bottom / s - MINI_H - 16))
+    _mini.show()
+
+
 def _start_tray() -> None:
     global _tray
     try:
@@ -453,8 +792,15 @@ def _start_tray() -> None:
                 if lparam == win32.WM_RBUTTONUP:
                     threading.Thread(target=_toggle_popup, daemon=True).start()     # menu hanya lewat klik kanan
                     return
-                if lparam == win32.WM_LBUTTONUP:
-                    _show()                                                          # klik kiri: buka jendela utama
+                if lparam == win32.WM_LBUTTONUP:                                     # left click: toggle the main window
+                    u = ctypes.windll.user32
+                    if u.IsWindowVisible(_hwnd()) and not u.IsIconic(_hwnd()):
+                        Api().close_to_tray()
+                    else:
+                        _show()
+                    return
+                if lparam == 0x208:                                                  # WM_MBUTTONUP: play/pause
+                    PopupApi().play_pause()
                     return
                 super()._on_notify(wparam, lparam)
 
@@ -462,21 +808,33 @@ def _start_tray() -> None:
         _tray = TrayIcon("joju", img, "MuHae")
         _tray.run_detached()
     except Exception as e:
-        print("Tray tidak aktif:", e)
+        print("Tray not active:", e)
+
+
+RETRY_BTN = ('<button onclick="pywebview.api.retry()" style="margin-top:16px;padding:8px 22px;border:0;border-radius:9px;'
+             'background:#0a84ff;color:#fff;font:inherit;cursor:pointer">Retry</button>')
+
+
+def _error_page(msg: str, sub: str, detail: str = "") -> None:
+    global _server_error
+    _server_error = True
+    _window.load_html(_splash(msg, sub, detail + RETRY_BTN, spin=False))
 
 
 def _boot() -> None:
-    """Thread: nyalakan backend, tunggu siap, lalu muat dashboard."""
+    """Thread: start the backend, wait until it answers, then load the app. Also used by the Retry button."""
+    global _server_error
+    _window.load_html(_splash("Starting MuHae", "starting the backend..."))
     try:
         _start_backend()
     except Exception:
-        import traceback
-        _window.load_html(_splash("MuHae gagal menyalakan server", "", "<pre>" + traceback.format_exc()[-1500:].replace("<", "&lt;") + "</pre>", spin=False))
+        _error_page("MuHae could not start its server", "", "<pre>" + traceback.format_exc()[-1500:].replace("<", "&lt;") + "</pre>")
         return
     deadline = time.time() + 120
     while time.time() < deadline:
         if _up():
             _window.load_url(URL)
+            _server_error = False
             return
         if _backend is not None and _backend.poll() is not None:
             break
@@ -489,7 +847,22 @@ def _boot() -> None:
             tail = f.read().decode("utf-8", "replace").replace("<", "&lt;")
     except Exception:
         pass
-    _window.load_html(_splash("Backend tidak merespons", f"Lihat {os.path.basename(LOG)}", f"<pre>{tail}</pre>", spin=False))
+    _error_page("The backend is not responding", f"See {os.path.basename(LOG)}", f"<pre>{tail}</pre>")
+
+
+def _watch_backend() -> None:
+    """If the server dies after the app loaded, show an error page with Retry instead of a dead window."""
+    fails = 0
+    time.sleep(15)
+    while not _quitting:
+        time.sleep(3)
+        if _server_error or not _hwnd():
+            fails = 0
+            continue
+        fails = 0 if _up() else fails + 1
+        if fails >= 4:
+            fails = 0
+            _error_page("MuHae lost its server", "The music backend stopped responding.")
 
 
 ICON = os.path.join(BASE, "static", "icons", "app.ico")
@@ -501,12 +874,17 @@ def _set_icon() -> None:
         user32 = ctypes.windll.user32
         hwnd = _hwnd()
         _style(hwnd)
+        user32.SetPropW(hwnd, MAIN_PROP, 1)                          # title-independent lookup for the single-instance check
         for kind, size in ((1, 32), (0, 16)):           # ICON_BIG, ICON_SMALL
             h = user32.LoadImageW(None, ICON, 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
             if h:
                 user32.SendMessageW(hwnd, 0x80, kind, h)             # WM_SETICON
     except Exception as e:
-        print("Ikon jendela tidak diatur:", e)
+        print("Window icon not set:", e)
+    _restore_geometry()
+    _apply_on_top()
+    if (START_MIN or _prefs()["start_min"]) and _tray:
+        _window.hide()
 
 
 _MUTEX = None
@@ -520,9 +898,9 @@ def _single_instance() -> bool:
     if k32.GetLastError() != 183:    # ERROR_ALREADY_EXISTS
         return True
     u = ctypes.windll.user32
-    hwnd = u.FindWindowW(None, "MuHae")
-    if hwnd:
-        u.ShowWindow(hwnd, 9)        # SW_RESTORE
+    hwnd = _find_main()
+    if hwnd and not START_MIN:       # a second autostart (--minimized) must not pop the window up
+        u.ShowWindow(hwnd, 5 if not u.IsIconic(hwnd) else 9)   # SW_SHOW / SW_RESTORE (also un-hides a tray-hidden window)
         u.SetForegroundWindow(hwnd)
     return False
 
@@ -548,7 +926,7 @@ def main() -> None:
         if not _single_instance():
             return
         if not _webview2_ok():
-            ctypes.windll.user32.MessageBoxW(0, "MuHae membutuhkan Microsoft Edge WebView2 Runtime.\n\nUnduh gratis di:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nLalu buka MuHae lagi.", "MuHae", 0x10)
+            ctypes.windll.user32.MessageBoxW(0, "MuHae needs the Microsoft Edge WebView2 Runtime.\n\nDownload it for free at:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nThen open MuHae again.", "MuHae", 0x10)
             return
     try:   # kelompokkan di taskbar sebagai aplikasi sendiri, bukan "Python"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MuHae.App")
@@ -556,14 +934,18 @@ def main() -> None:
         pass
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
     _window = webview.create_window(
-        "MuHae", html=_splash("Memulai MuHae", "menyalakan backend..."), js_api=Api(),
+        "MuHae", html=_splash("Starting MuHae", "starting the backend..."), js_api=Api(),
         width=1280, height=820, min_size=(MIN_W, MIN_H), frameless=True, easy_drag=False,
         background_color="#0b0b0d", text_select=True,
     )
     _window.events.closed += lambda: _exit()
     _window.events.shown += _set_icon
+    if FROZEN:
+        _sync_startup_path()
     _start_tray()
     threading.Thread(target=_watch_restore, daemon=True).start()
+    threading.Thread(target=_watch_state, daemon=True).start()
+    threading.Thread(target=_watch_backend, daemon=True).start()
     threading.Thread(target=_boot, daemon=True).start()
     os.makedirs(DATA, exist_ok=True)
     webview.start(debug=bool(os.environ.get("JOJU_DEBUG")), private_mode=False, storage_path=DATA)
@@ -574,7 +956,7 @@ def _report(err: str) -> None:
     try:
         with open(os.path.join(muhae_paths.LOG_DIR, "webview_app_error.log"), "w", encoding="utf-8") as f:
             f.write(err)
-        ctypes.windll.user32.MessageBoxW(0, err[-900:], "MuHae gagal dibuka", 0x10)
+        ctypes.windll.user32.MessageBoxW(0, err[-900:], "MuHae failed to open", 0x10)
     except Exception:
         pass
 

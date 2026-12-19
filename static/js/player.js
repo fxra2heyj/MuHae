@@ -16,6 +16,9 @@
   }
   MH.decks = [a, b];
   let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, autoBusy = false, fadeK = 1;
+  const failed = new Map(), recent = [], radioCache = new Map(), warmInfo = new Set();   // failed: id -> time (skipped for 60 s); recent: ids played lately (autoplay never repeats them)
+  let fillP = null;
+  P.speed = 1;
   const applyVol = () => { a.volume = b.volume = S.vol * fadeK; };
   applyVol();
 
@@ -34,14 +37,33 @@
     const t = MH.norm(track);
     if (!P.queue.length) return P.playList([t]);
     P.queue.splice(next ? P.index + 1 : P.queue.length, 0, t);
-    MH.emit('queue'); MH.toast(next ? 'Playing next' : 'Added to queue');
+    const pos = (next ? P.index + 1 : P.queue.length - 1) - P.index;
+    MH.emit('queue'); MH.toast(next ? 'Playing next' : `Added to queue \u2022 ${pos} up next`);
   };
 
   P.removeAt = (i) => {
-    if (i === P.index) return;
-    P.queue.splice(i, 1);
+    if (i === P.index || i < 0 || i >= P.queue.length) return null;
+    const [t] = P.queue.splice(i, 1);
     if (i < P.index) P.index--;
     played = new Set(); MH.emit('queue');
+    return t;
+  };
+  P.insertAt = (i, t) => {
+    i = Math.max(0, Math.min(i, P.queue.length));
+    P.queue.splice(i, 0, t);
+    if (i <= P.index && P.cur) P.index++;
+    played = new Set(); MH.emit('queue');
+  };
+  P.move = (from, to) => {
+    const n = P.queue.length;
+    if (from === to || from < 0 || to < 0 || from >= n || to >= n) return;
+    const [t] = P.queue.splice(from, 1); P.queue.splice(to, 0, t);
+    if (P.index === from) P.index = to; else if (from < P.index && to >= P.index) P.index--; else if (from > P.index && to <= P.index) P.index++;
+    MH.emit('queue');
+  };
+  P.clearQueue = () => {   // keeps the song that is playing
+    if (!P.cur) return;
+    P.queue = [P.cur]; P.index = 0; played = new Set([P.cur.id]); MH.emit('queue');
   };
 
   // Ends a running crossfade right away: the old deck is stopped, the new one is at full level.
@@ -58,15 +80,16 @@
     const fade = play && secs > 0 && f && f.ready() && !A.paused && A.currentTime > 0.5 && !P.needsLoad;
     xfEnd(); nextPick = null;
     P.index = i; P.cur = P.queue[i]; P.needsLoad = false; retries = 0;
-    if (play) { played.add(P.cur.id); history.push(i); }
+    if (play) { played.add(P.cur.id); history.push(i); recent.push(P.cur.id); if (recent.length > 60) recent.shift(); }
     MH.emit('track'); MH.emit('queue');
+    if (play) autoFill();
     const off = await MH.offline.url(P.cur.id).catch(() => null);
     if (token !== loadToken) return;
     P.offline = !!off;
     const out = A, inc = fade ? other() : A;
     if (fade) { f.gain(inc, 0); A = inc; xf = { out, inc, timer: 0 }; }
-    inc.src = off || streamUrl(P.cur);
-    inc.dataset.vid = P.cur.id;                              // which videoId this src was requested for
+    inc.src = off || streamUrl(P.cur); inc.playbackRate = P.speed;
+    inc.dataset.vid = P.cur.id;                            // which videoId this src was requested for
     if (opts.seek) inc.addEventListener('loadedmetadata', () => { inc.currentTime = opts.seek; }, { once: true });
     if (play) {
       inc.play().catch(() => {});
@@ -96,24 +119,47 @@
     A.currentTime = Math.max(0, Math.min(t, A.duration || t));
   };
 
+  const bad = (i) => { const t = failed.get(P.queue[i].id); return !!t && Date.now() - t < 60000; };   // a track that just failed is never picked again
   const pickNext = (auto) => {
-    const n = P.queue.length;
+    const n = P.queue.length, all = P.queue.map((_, i) => i);
     if (P.shuffle) {
-      let c = P.queue.map((_, i) => i).filter((i) => i !== P.index && !played.has(P.queue[i].id));
-      if (!c.length && P.repeat === 'all') { played = new Set([P.cur.id]); c = P.queue.map((_, i) => i).filter((i) => i !== P.index); }
+      let c = all.filter((i) => i !== P.index && !played.has(P.queue[i].id) && !bad(i));
+      if (!c.length && P.repeat === 'all') { played = new Set([P.cur.id]); c = all.filter((i) => i !== P.index && !bad(i)); }
       return c.length ? c[Math.floor(Math.random() * c.length)] : -1;
     }
-    if (P.index + 1 < n) return P.index + 1;
-    return P.repeat === 'all' ? 0 : -1;
+    for (let k = 1; k < n; k++) {
+      let i = P.index + k;
+      if (i >= n) { if (P.repeat !== 'all') break; i -= n; }
+      if (!bad(i)) return i;
+    }
+    return P.repeat === 'all' && !bad(P.index) ? P.index : -1;
   };
+
+  // Autoplay: when the last queued song starts, append similar songs (YouTube Music radio, cached per song) so the queue never runs dry.
+  function autoFill() {
+    if (!S.autoplay || !P.cur || P.index < P.queue.length - 1 || P.repeat === 'all') return fillP;
+    if (fillP) return fillP;
+    const cur = P.cur;
+    const get = async () => {
+      let tr = radioCache.get(cur.id);
+      if (!tr) { const j = await MH.api(`/api/muhae/algorithm/radio/${cur.id}?limit=20`).catch(() => null); tr = (j && j.tracks) || []; if (tr.length) radioCache.set(cur.id, tr); }
+      const have = new Set(P.queue.map((t) => t.id).concat(recent));
+      const fresh = tr.filter((t) => t.id && !have.has(t.id)).map((t) => Object.assign(MH.norm({ ...t, duration: t.duration || t.duration_str }), { auto: true }));
+      if (!fresh.length || P.cur !== cur || P.index < P.queue.length - 1) return;
+      P.queue.push(...fresh.slice(0, 15)); MH.emit('queue');
+    };
+    return (fillP = get().catch(() => {}).finally(() => { fillP = null; }));
+  }
+  MH.on('settings', () => { if (S.autoplay && P.playing) autoFill(); });
 
   P.next = async (auto) => {
     if (!P.queue.length) return;
-    const i = pickNext(auto);
+    let i = nextPick != null && nextPick >= 0 && nextPick < P.queue.length && !bad(nextPick) ? nextPick : pickNext(auto);
+    if (i < 0 && S.autoplay && P.repeat !== 'all') { await autoFill(); i = pickNext(auto); }
     if (i >= 0) return P.load(i);
     if (autoBusy) return;
     if (!S.autoplay) { A.pause(); return MH.toast('Autoplay is off'); }
-    autoBusy = true;                                         // queue exhausted: smart autoplay
+    autoBusy = true;                                         // radio gave nothing: single smart pick as a last resort
     try {
       const j = await MH.api('/api/muhae/algorithm/next', { current_track: P.cur, excluded_ids: P.queue.slice(-100).map((t) => t.id) });
       if (j.success && j.track && j.track.id) { P.queue.push(MH.norm(j.track)); await P.load(P.queue.length - 1); }
@@ -129,15 +175,38 @@
 
   P.setShuffle = (v) => { P.shuffle = v; played = new Set(P.cur ? [P.cur.id] : []); MH.emit('mode'); };
   P.cycleRepeat = () => { P.repeat = { off: 'all', all: 'one', one: 'off' }[P.repeat]; MH.emit('mode'); };
-  P.setVolume = (v) => { S.vol = v; applyVol(); MH.saveSettings(); P.setMuted(false); MH.emit('mode'); };
-  P.setMuted = (m) => { P.muted = m; a.muted = b.muted = m; MH.emit('mode'); };
+  P.setVolume = (v) => {
+    v = Math.max(0, Math.min(1, v));
+    if (v <= 0.001 && S.vol > 0.001) S.volPrev = S.vol;   // remembered so un-muting a slider-to-zero brings the old level back
+    S.vol = v;
+    applyVol(); MH.saveSettings(); P.muted = a.muted = b.muted = false; MH.emit('mode');
+  };
+  P.setMuted = (m) => {
+    if (!m && S.vol <= 0.001) { S.vol = S.volPrev > 0.001 ? S.volPrev : 0.5; applyVol(); MH.saveSettings(); }   // unmuting a slider-to-zero volume brings the old level back
+    P.muted = m; a.muted = b.muted = m; MH.emit('mode');
+  };
+  P.setSpeed = (v) => {
+    v = Math.max(0.5, Math.min(2, +v || 1)); P.speed = v;
+    [a, b].forEach((el) => { el.defaultPlaybackRate = v; el.playbackRate = v; el.preservesPitch = true; });
+    MH.emit('mode'); save();
+  };
   P.setFade = (k) => { fadeK = k; applyVol(); };               // 0..1 master fade (sleep timer)
   P.pause = () => { xfEnd(); A.pause(); };
   P.deck = () => A;
 
   // ---- audio events (only the active deck counts; deck b's events are mirrored onto `a` for the other scripts) ----
   const state = () => { P.playing = !A.paused; MH.emit('state'); };
+  // ~20 s before the end: resolve the next song's stream so it starts without a gap.
+  function preloadNext() {
+    if (autoBusy || A.paused || P.repeat === 'one' || !isFinite(A.duration) || A.duration - A.currentTime > 20) return;
+    if (nextPick == null) nextPick = pickNext(true);
+    const t = nextPick >= 0 && P.queue[nextPick];
+    if (!t || warmInfo.has(t.id)) return;
+    warmInfo.add(t.id);
+    fetch(`/api/muhae/stream-info/${t.id}?quality=${S.quality}&q=${encodeURIComponent(t.title + ' ' + t.artist)}`).catch(() => {});
+  }
   function maybeFade() {
+    preloadNext();
     const xs = S.crossfade | 0, f = fx();
     if (!xs || xf || autoBusy || A.paused || P.repeat === 'one' || !isFinite(A.duration) || !f || !f.ready()) return;
     const rem = A.duration - A.currentTime;
@@ -167,8 +236,14 @@
       if (!P.cur || !A.src || P.needsLoad) return;
       if (P.offline) { P.offline = false; A.src = streamUrl(P.cur); A.play().catch(() => {}); return; }
       if (retries++ < 1) { A.src = streamUrl(P.cur, true); A.play().catch(() => {}); return; }
-      if (++fails >= 3) { P.buffering = false; MH.emit('state'); return MH.toast('Playback failed. Check your connection.', 'err'); }
-      MH.toast('Could not play this track, skipping', 'err'); P.next(true);
+      P.buffering = false; MH.emit('state');
+      const t = P.cur, tok = loadToken; failed.set(t.id, Date.now());
+      if (++fails >= 3) return MH.toast('Playback failed. Check your connection.', 'err');
+      if (pickNext(true) < 0 && !S.autoplay) return MH.toast(`Could not play "${t.title}"`, 'err');
+      let done = false;
+      const go = () => { if (done || tok !== loadToken) return; done = true; P.next(true); };   // a newer load (user action) cancels the auto-skip
+      const tm = setTimeout(go, 3000);
+      MH.toast(`Could not play "${t.title}". Skipping in 3 s`, 'err', { ms: 3000, action: { label: 'Skip', fn: () => { clearTimeout(tm); go(); } } });
     },
   };
   [a, b].forEach((el) => Object.keys(H).forEach((ev) => el.addEventListener(ev, () => {
@@ -181,7 +256,7 @@
   // ---- media session + title ----
   function updatePos() {
     if (!('mediaSession' in navigator) || !isFinite(A.duration)) return;
-    try { navigator.mediaSession.setPositionState({ duration: A.duration, position: Math.min(A.currentTime, A.duration), playbackRate: 1 }); } catch (_) { /* ignore */ }
+    try { navigator.mediaSession.setPositionState({ duration: A.duration, position: Math.min(A.currentTime, A.duration), playbackRate: P.speed }); } catch (_) { /* ignore */ }
   }
   MH.on('track', () => {
     const t = P.cur; if (!t) return;
@@ -218,15 +293,17 @@
   // ---- session persistence ----
   function save() {
     if (!P.cur) return;
+    const st = Math.max(0, P.index - 50);   // keep a window around the current song when the queue is huge
     MH.store.set('session', {
-      queue: P.queue.slice(0, 200), index: Math.min(P.index, 199), pos: P.needsLoad ? P.pendingSeek : A.currentTime,
-      shuffle: P.shuffle, repeat: P.repeat,
+      queue: P.queue.slice(st, st + 200), index: P.index - st, pos: P.needsLoad ? P.pendingSeek : A.currentTime,
+      shuffle: P.shuffle, repeat: P.repeat, speed: P.speed,
     });
   }
   P.restore = () => {
     const s = MH.store.get('session', null);
-    if (!s || !s.queue || !s.queue[s.index]) return;
+    if (S.resume === false || !s || !s.queue || !s.queue[s.index]) return;   // "Resume where I left off" (Settings > Playback)
     Object.assign(P, { queue: s.queue, index: s.index, cur: s.queue[s.index], shuffle: !!s.shuffle, repeat: s.repeat || 'off', needsLoad: true, pendingSeek: s.pos || 0 });
+    if (s.speed && s.speed !== 1) P.setSpeed(s.speed);
     MH.emit('track'); MH.emit('queue'); MH.emit('mode'); MH.emit('time');
   };
   setInterval(save, 5000);
@@ -255,11 +332,12 @@
     state: safe(() => ({
       title: P.cur ? P.cur.title : '', artist: P.cur ? P.cur.artist : '', cover: P.cur ? P.cur.thumbnail : '',
       playing: !A.paused, muted: P.muted, shuffle: P.shuffle, repeat: P.repeat,
-      c1: (MH.palette && MH.palette.rgb) || '', deep: (MH.palette && MH.palette.deep) || '',
+      panel: MH.panel ? MH.panel.state() : '', c1: (MH.palette && MH.palette.rgb) || '', deep: (MH.palette && MH.palette.deep) || '',
     })),
     playPause: safe(() => P.toggle()), prev: safe(() => P.prev()), next: safe(() => P.next()),
     toggleShuffle: safe(() => P.setShuffle(!P.shuffle)), toggleRepeat: safe(() => P.cycleRepeat()),
     toggleMute: safe(() => P.setMuted(!P.muted)),
+    toggleLike: safe(() => P.cur && MH.toggleLike(P.cur)), toggleLyricsPanel: safe(() => P.cur && MH.toggleLyricsPanel('lyrics')),
     go: safe((r) => { if (r === 'settings') return MH.openSettings && MH.openSettings(); MH.closeFS && MH.closeFS(); location.hash = '#/' + (ROUTES[r] || r); }),
   };
 })();

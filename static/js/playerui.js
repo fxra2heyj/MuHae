@@ -3,20 +3,31 @@
   const MH = window.MH, P = MH.player, a = MH.audio, $ = MH.$;
   const mini = $('#mini'), fs = $('#fs'), fsCover = $('#fsCover'), miniCover = $('#miniCover');
   let scrubbing = false, lastFocus = null, token = 0, qEnter = false;
-  const palCache = new Map();
+  const palCache = new Map(), S = () => MH.settings;
+  const scrubTip = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'scrub-tip', hidden: true }));
+  scrubTip.setAttribute('aria-hidden', 'true');
 
   // ---- scrub bars (pointer drag, keyboard) ----
   function bindScrub(el) {
     const fill = $('.fill', el);
     const ratioAt = (e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
     const dur = () => a.duration || (P.cur && P.cur.duration) || 0;
+    // hover / drag tooltip: the time under the pointer
+    const tip = (ev) => {
+      const d = dur(); if (!P.cur || !d) return;
+      const r = el.getBoundingClientRect(), x = Math.max(r.left, Math.min(r.right, ev.clientX));
+      scrubTip.textContent = MH.fmt(ratioAt(ev) * d); scrubTip.hidden = false;
+      const w = scrubTip.offsetWidth; scrubTip.style.left = Math.max(6, Math.min(x - w / 2, innerWidth - w - 6)) + 'px'; scrubTip.style.top = (r.top - 34) + 'px';
+    };
+    el.addEventListener('pointermove', (e) => { if (!scrubbing) tip(e); });
+    el.addEventListener('pointerleave', () => { if (!scrubbing) scrubTip.hidden = true; });
     el.addEventListener('pointerdown', (e) => {
       if (!P.cur) return;
       scrubbing = true; el.setPointerCapture(e.pointerId); el.classList.add('drag');
-      const move = (ev) => { fill.style.transform = `scaleX(${ratioAt(ev)})`; };
+      const move = (ev) => { fill.style.transform = `scaleX(${ratioAt(ev)})`; tip(ev); if (el.id === 'fsScrub') $('#fsCur').textContent = MH.fmt(ratioAt(ev) * dur()); };
       const up = (ev) => {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-        el.classList.remove('drag'); scrubbing = false; P.seek(ratioAt(ev) * dur());
+        el.classList.remove('drag'); scrubbing = false; scrubTip.hidden = true; P.seek(ratioAt(ev) * dur());
       };
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
       move(e);
@@ -67,27 +78,97 @@
     ['mLike', 'fsLike'].forEach((id) => { const b = $('#' + id); set(b, on); b.setAttribute('aria-label', on ? 'Unlike' : 'Like'); });
     MH.$$('[data-like-id]').forEach((el) => set(el, MH.liked.has(el.dataset.likeId)));
   }
+  // ---- queue panel: Previous / Now playing / Up next, drag to reorder, remove with undo, save as playlist ----
+  let prevOpen = false, lastQId = '', dragFrom = -1;
+  const longTime = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : '< 1 min'; };
+  const qRow = (t, i, now) => `<div class="q-row ${now ? 'now' : ''} ${t.auto ? 'auto' : ''}" style="--i:${Math.min(Math.abs(i - P.index), 14)}" data-q="${i}" role="button" tabindex="0" ${now ? '' : 'draggable="true"'} aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
+      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span>${MH.img(t.thumbnail, 96)}<div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.esc(t.artist)}</span></div>
+      <span class="q-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
+      ${now ? '' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue">${MH.ic('close')}</button>`}</div>`;
   function renderQueue() {
-    if (fs.hidden) return;
+    if (fs.hidden && !(MH.panel && MH.panel.open && MH.panel.tab === 'queue')) return;
     const q = $('#qBox');
     if (!P.queue.length) { q.innerHTML = '<p class="ly-msg">Queue is empty.</p>'; return; }
+    const keep = $('.q-list', q), top = keep ? keep.scrollTop : 0;
+    const prev = P.queue.slice(0, P.index), up = P.queue.slice(P.index + 1);
+    const left = Math.max(0, (P.cur.duration || 0) - (a.currentTime || 0)) + up.reduce((n, t) => n + (t.duration || 0), 0);
+    let autoMark = false;
+    const upHtml = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); }).join('');
     q.classList.toggle('q-enter', qEnter);
-    q.innerHTML = P.queue.map((t, i) => `<div class="q-row ${i === P.index ? 'now' : ''}" style="--i:${Math.min(i, 14)}" data-q="${i}" role="button" tabindex="0">
-      ${MH.img(t.thumbnail, 96)}<div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.esc(t.artist)}</span></div>
-      ${i === P.index ? '' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove from queue">${MH.ic('close')}</button>`}</div>`).join('');
-    const now = $('.q-row.now', q); if (now && fs.dataset.side === 'queue') now.scrollIntoView({ block: 'center' });
+    q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
+      <button class="chip" data-qsave>Save as playlist</button><button class="chip" data-qclear ${P.queue.length > 1 ? '' : 'disabled'}>Clear</button></div>
+      <div class="q-list">
+      ${prev.length ? `<button class="q-sec q-fold" data-qprev aria-expanded="${prevOpen}">Previous tracks (${prev.length})${MH.ic(prevOpen ? 'down' : 'right')}</button>${prevOpen ? prev.map((t, i) => qRow(t, i)).join('') : ''}` : ''}
+      <h4 class="q-sec">Now playing</h4>${qRow(P.cur, P.index, true)}
+      <h4 class="q-sec">Up next</h4>${upHtml || '<p class="q-empty">Nothing up next.</p>'}
+      <p class="q-hint">${S().autoplay ? 'Autoplay is on. Similar songs keep playing when the queue ends.' : 'Autoplay is off. Playback stops when the queue ends.'}
+        <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
+    const list = $('.q-list', q), now = $('.q-row.now', list);
+    if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
   }
-  $('#qBox').addEventListener('click', (e) => {
+  function removeAt(idx, row) {
+    const t = P.queue[idx];
+    const done = () => { const rt = P.removeAt(idx); if (rt) MH.toast('Removed from queue', '', { action: { label: 'Undo', fn: () => P.insertAt(idx, rt) } }); };
+    if (!t) return;
+    if (MH.lite() || !row) return done();
+    row.style.pointerEvents = 'none'; row.style.overflow = 'hidden';
+    row.animate([{ height: row.offsetHeight + 'px', opacity: 1, transform: 'none' }, { height: 0, opacity: 0, transform: 'translateX(24px)', paddingTop: 0, paddingBottom: 0 }],
+      { duration: 240, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(done).catch(done);
+  }
+  function clearQueue() {
+    const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id;
+    P.clearQueue();
+    MH.toast('Queue cleared', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
+  }
+  async function saveQueue() {
+    const name = await MH.prompt('Save queue as playlist', 'Playlist name', P.cur ? `Queue: ${P.cur.title}`.slice(0, 60) : 'My queue');
+    if (!name) return;
+    const tracks = P.queue.filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i).map(({ id, title, artist, album, thumbnail, duration }) => ({ id, title, artist, album, thumbnail, duration }));
+    const j = await MH.api('/api/muhae/playlist/create', { title: name, description: 'Saved from the queue', tracks });
+    if (j.success === false) return MH.toast(j.error || 'Could not save the queue', 'err');
+    MH.loadPlaylists && MH.loadPlaylists(); MH.emit('playlists-dirty');
+    MH.toast(`Saved ${tracks.length} song${tracks.length === 1 ? '' : 's'} to "${name}"`);
+  }
+  const qBox = $('#qBox');
+  qBox.addEventListener('click', (e) => {
     const rm = e.target.closest('[data-qrm]');
-    if (rm) {
-      const row = rm.closest('.q-row'), h = row.offsetHeight, idx = +rm.dataset.qrm;
-      if (MH.lite()) return P.removeAt(idx);
-      row.style.pointerEvents = 'none'; row.style.overflow = 'hidden';
-      return row.animate([{ height: h + 'px', opacity: 1, transform: 'none' }, { height: 0, opacity: 0, transform: 'translateX(24px)', paddingTop: 0, paddingBottom: 0 }],
-        { duration: 240, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(() => P.removeAt(idx)).catch(() => P.removeAt(idx));
-    }
+    if (rm) return removeAt(+rm.dataset.qrm, rm.closest('.q-row'));
+    if (e.target.closest('[data-qsave]')) return saveQueue();
+    if (e.target.closest('[data-qclear]')) return clearQueue();
+    if (e.target.closest('[data-qprev]')) { prevOpen = !prevOpen; return renderQueue(); }
+    if (e.target.closest('[data-qauto]')) { S().autoplay = !S().autoplay; MH.saveSettings(); MH.emit('settings'); return renderQueue(); }
     const row = e.target.closest('[data-q]'); if (row) P.load(+row.dataset.q);
   });
+  qBox.addEventListener('keydown', (e) => {
+    const row = e.target.closest && e.target.closest('.q-row'); if (!row || e.target !== row) return;
+    const i = +row.dataset.q;
+    if (e.key === 'Enter') { e.preventDefault(); P.load(i); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && i !== P.index) { e.preventDefault(); removeAt(i, null); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && i !== P.index) {
+      e.preventDefault(); const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (to >= 0 && to < P.queue.length && to !== P.index) { P.move(i, to); const r = $(`.q-row[data-q="${to}"]`, qBox); r && r.focus(); }
+    }
+  });
+  // drag to reorder (HTML5 drag and drop on the rows)
+  const dropMark = () => MH.$$('.drop-before,.drop-after', qBox).forEach((r) => r.classList.remove('drop-before', 'drop-after'));
+  qBox.addEventListener('dragstart', (e) => {
+    const row = e.target.closest && e.target.closest('.q-row[draggable]'); if (!row) return;
+    dragFrom = +row.dataset.q; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); row.classList.add('dragging');
+  });
+  qBox.addEventListener('dragover', (e) => {
+    const row = e.target.closest && e.target.closest('.q-row'); if (!row || dragFrom < 0) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const r = row.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+    dropMark(); row.classList.add(after ? 'drop-after' : 'drop-before');
+  });
+  qBox.addEventListener('drop', (e) => {
+    const row = e.target.closest && e.target.closest('.q-row'); if (!row || dragFrom < 0) return;
+    e.preventDefault();
+    const r = row.getBoundingClientRect(), j = +row.dataset.q, after = e.clientY > r.top + r.height / 2;
+    let to = after ? j + 1 : j; if (dragFrom < to) to--;
+    const from = dragFrom; dragFrom = -1; dropMark(); P.move(from, to);
+  });
+  qBox.addEventListener('dragend', () => { dragFrom = -1; dropMark(); MH.$$('.dragging', qBox).forEach((r) => r.classList.remove('dragging')); });
 
   async function loadQuality() {
     const t = P.cur; if (!t) return;
@@ -119,9 +200,10 @@
     if (my !== token) return;
     const rgb = (c) => (c ? c.join(',') : '');
     MH.palette = p ? { rgb: rgb(p.rgb), deep: rgb(p.deep), accent: rgb(p.accent), neutral: p.neutral } : null;
-    const setCh = (pre, str) => str.split(',').forEach((v, i) => fs.style.setProperty('--' + pre + 'rgb'[i], v.trim()));   // registered numeric channels ease over 600ms
+    const lp = $('#lp');
+    const setCh = (pre, str) => str.split(',').forEach((v, i) => { fs.style.setProperty('--' + pre + 'rgb'[i], v.trim()); lp.style.setProperty('--' + pre + 'rgb'[i], v.trim()); });   // registered numeric channels ease over 600ms
     setCh('p', MH.palette ? MH.palette.rgb : '90,90,96'); setCh('d', MH.palette ? MH.palette.deep : '16,16,18');
-    fs.classList.toggle('neutral', !!(p && p.neutral));
+    fs.classList.toggle('neutral', !!(p && p.neutral)); lp.classList.toggle('neutral', !!(p && p.neutral));
     const on = MH.$('.bg-layer.on', fs);   // lite mode paints this tiny palette image instead of the blurred cover
     if (on && p) on.style.setProperty('--tiny', `url(${p.tiny})`);
   }
@@ -132,14 +214,16 @@
   function setSide(s) {
     fs.dataset.side = s || '';
     $('#fLyrics').classList.toggle('on', s === 'lyrics'); $('#fQueue').classList.toggle('on', s === 'queue');
-    MH.lyrics.setVisible(!fs.hidden && s === 'lyrics');
-    if (s === 'queue') { qEnter = true; renderQueue(); setTimeout(() => { qEnter = false; $('#qBox').classList.remove('q-enter'); }, 700); }
+    MH.syncLy();
+    if (s === 'queue') MH.queueEnter();
     MH.store.set('side', s || '');
   }
   const toggleSide = (s) => setSide(fs.dataset.side === s ? '' : s);
+  MH.queueEnter = () => { qEnter = true; renderQueue(); setTimeout(() => { qEnter = false; $('#qBox').classList.remove('q-enter'); }, 700); };
+  MH.toggleFsSide = toggleSide; MH.renderQueue = renderQueue; MH.isFS = () => !fs.hidden && !closing;
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
-  let prog = 0, vel = 0, target = 0, raf = 0, lastT = 0, geo = null, waiters = [];
+  let closing = false, prog = 0, vel = 0, target = 0, raf = 0, lastT = 0, geo = null, waiters = [];
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -174,7 +258,7 @@
     document.body.classList.remove('fs-morph');
     clearInline();
     if (!target) {
-      fs.hidden = true; document.body.classList.remove('fs-open');
+      fs.hidden = true; document.body.classList.remove('fs-open'); closing = false; MH.panel.fsClosed();
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
     waiters.splice(0).forEach((r) => r());
@@ -197,6 +281,7 @@
     if (!P.cur) return;
     if (!fs.hidden && target === 1) { if (side !== undefined) setSide(side); return; }
     if (fs.hidden) { lastFocus = document.activeElement; prog = 0; vel = 0; fs.hidden = false; document.body.classList.add('fs-open'); }
+    closing = false; MH.panel.fsOpening();
     document.body.classList.add('fs-morph');   // no grid/bg transitions or drift while flying: layout is final immediately
     setSide(side !== undefined ? side : MH.store.get('side', 'lyrics'));
     renderTime(); renderQueue();
@@ -206,7 +291,7 @@
 
   MH.closeFS = () => {
     if (fs.hidden || target === 0) return Promise.resolve();
-    MH.lyrics.setVisible(false);
+    closing = true; MH.lyrics.setVisible(false);
     document.body.classList.add('fs-morph');
     return go(0);
   };
@@ -215,8 +300,9 @@
   $('#fsClose').addEventListener('click', MH.closeFS);
   $('#miniOpen').addEventListener('click', () => MH.openFS());
   $('#miniMid').addEventListener('click', (e) => { if (!e.target.closest('.scrub,button')) MH.openFS(); });
-  $('#mLyrics').addEventListener('click', () => MH.openFS('lyrics'));
-  $('#mQueue').addEventListener('click', () => MH.openFS('queue'));
+  $('#mLyrics').addEventListener('click', () => MH.toggleLyricsPanel('lyrics'));
+  $('#mQueue').addEventListener('click', () => MH.toggleLyricsPanel('queue'));
+  $('#miniFs').addEventListener('click', (e) => { e.stopPropagation(); MH.openFS(); });
   $('#fLyrics').addEventListener('click', () => toggleSide('lyrics'));
   $('#fQueue').addEventListener('click', () => toggleSide('queue'));
   [['mPlay', P.toggle], ['fPlay', P.toggle], ['mPrev', P.prev], ['fPrev', P.prev], ['mNext', () => P.next()], ['fNext', () => P.next()],
@@ -224,7 +310,65 @@
     ['mRepeat', P.cycleRepeat], ['fRepeat', P.cycleRepeat], ['mLike', () => MH.toggleLike(P.cur)], ['fsLike', () => MH.toggleLike(P.cur)],
     ['fMute', () => P.setMuted(!P.muted)]].forEach(([id, fn]) => $('#' + id).addEventListener('click', fn));
   $('#fVol').addEventListener('input', (e) => { P.setVolume(+e.target.value); volFill(); });
-  $('#fsMore').addEventListener('click', (e) => MH.trackMenu && MH.trackMenu(P.cur, e.currentTarget));
+  // full-screen "..." menu: the track menu plus player-only items
+  const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  const speedMenu = (anchor) => MH.menu([{ head: 'Playback speed' }].concat(SPEEDS.map((v) => ({
+    label: (v === 1 ? 'Normal' : v + 'x') + (P.speed === v ? '  \u2713' : ''), icon: 'clock',
+    fn: () => { P.setSpeed(v); MH.toast('Speed: ' + (v === 1 ? 'normal' : v + 'x')); },
+  }))), 0, 0, anchor);
+  $('#fsMore').addEventListener('click', (e) => {
+    const el = e.currentTarget, loud = !!(MH.fx && MH.fx.loudness());
+    MH.trackMenu && MH.trackMenu(P.cur, el, { extra: [
+      { label: 'Playback speed' + (P.speed !== 1 ? ` (${P.speed}x)` : ''), icon: 'clock', fn: () => setTimeout(() => speedMenu(el), 0) },
+      { label: 'Loudness normalization: ' + (loud ? 'on' : 'off'), icon: 'vol', fn: () => MH.fx && MH.fx.setLoudness(!loud) },
+    ] });
+  });
+
+  // mini bar: volume popover (scroll wheel adjusts), right-click menu, double-click cover
+  let vpop = null;
+  const volNow = () => (P.muted ? 0 : MH.settings.vol);
+  const wheelVol = (e) => { e.preventDefault(); P.setVolume(Math.round((volNow() + (e.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100); };
+  function syncVol() {
+    const v = volNow(), ic = P.muted || !v ? 'mute' : 'vol';
+    MH.setIcon($('#mVol'), ic);
+    if (!vpop) return;
+    const r = $('input', vpop); r.value = v; r.style.setProperty('--v', (v * 100) + '%');
+    $('output', vpop).textContent = Math.round(v * 100) + '%'; MH.setIcon($('[data-vm]', vpop), ic);
+  }
+  function closeVol() { if (!vpop) return; const p = vpop; vpop = null; p.classList.add('out'); setTimeout(() => p.remove(), 160); }
+  function openVol(anchor) {
+    if (vpop) return closeVol();
+    const p = vpop = document.createElement('div'); p.className = 'vol-pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Volume');
+    p.innerHTML = `<button class="ib sm" data-vm aria-label="Mute">${MH.ic('vol')}</button><input type="range" min="0" max="1" step="0.01" aria-label="Volume"><output></output>`;
+    document.body.appendChild(p);
+    const r = anchor.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(r.left + r.width / 2 - p.offsetWidth / 2, innerWidth - p.offsetWidth - 8)) + 'px';
+    p.style.bottom = (innerHeight - r.top + 10) + 'px';
+    $('input', p).addEventListener('input', (e) => P.setVolume(+e.target.value));
+    $('[data-vm]', p).addEventListener('click', () => P.setMuted(!P.muted));
+    p.addEventListener('wheel', wheelVol, { passive: false });
+    syncVol(); $('input', p).focus({ preventScroll: true });
+  }
+  $('#mVol').addEventListener('click', (e) => openVol(e.currentTarget));
+  [$('#mVol'), $('#fVol'), $('#fMute')].forEach((el) => el.addEventListener('wheel', wheelVol, { passive: false }));
+  document.addEventListener('pointerdown', (e) => { if (vpop && !vpop.contains(e.target) && !(e.target.closest && e.target.closest('#mVol'))) closeVol(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vpop) { e.stopPropagation(); closeVol(); } }, true);
+  mini.addEventListener('contextmenu', (e) => {
+    e.preventDefault(); if (!P.cur) return;
+    const liked = MH.liked.has(P.cur.id);
+    MH.menu([
+      { label: P.playing ? 'Pause' : 'Play', icon: P.playing ? 'pause' : 'play', fn: () => P.toggle() },
+      { label: 'Next', icon: 'next', fn: () => P.next() }, { label: 'Previous', icon: 'prev', fn: () => P.prev() },
+      { label: liked ? 'Unlike' : 'Like', icon: 'star', fn: () => MH.toggleLike(P.cur) },
+      { label: P.muted ? 'Unmute' : 'Mute', icon: P.muted ? 'mute' : 'vol', fn: () => P.setMuted(!P.muted) },
+      'sep',
+      { label: 'Open full-screen player', icon: 'monitor', fn: () => MH.openFS() },
+      { label: 'Lyrics', icon: 'lyrics', fn: () => MH.openLyricsPanel('lyrics') }, { label: 'Queue', icon: 'queue', fn: () => MH.openLyricsPanel('queue') },
+      'sep',
+      { label: 'More options...', icon: 'more', fn: () => MH.trackMenu(P.cur, null, {}, { x: e.clientX, y: e.clientY }) },
+    ], e.clientX, e.clientY - 8);
+  });
+  MH.on('mode', syncVol);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fs.hidden && !$('.menu:not(.out),.modal:not(.out)')) MH.closeFS(); });
 
   MH.on('track', renderTrack); MH.on('state', renderState); MH.on('mode', renderMode);

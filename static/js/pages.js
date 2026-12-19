@@ -63,8 +63,8 @@
     <div class="card-img">${MH.img(t.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(t.title)}</b><span>${esc(t.artist || t.subtitle || '')}</span></div>`;
   const albumCard = (al) => `<div class="card" role="button" tabindex="0" data-act="album" data-aid="${esc(al.id)}"><div class="card-img">${MH.img(al.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(al.title)}</b><span>${esc(al.artist || '')}</span></div>`;
 
-  const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>
-    <span class="tr-n">${n}</span>${MH.img(t.thumbnail, 96)}
+  const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="selrow" ${attrs(lid, i, t)}>
+    <span class="tr-n"><i>${n}</i><button class="tr-play" data-act="playrow" tabindex="-1" aria-label="Play">${ic('play', 'f')}</button></span>${MH.img(t.thumbnail, 96)}
     <div class="tr-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div><span class="tr-al">${esc(t.album)}</span>
     <span class="tr-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
     <button class="ib like ${MH.liked.has(t.id) ? 'on' : ''}" data-act="like" data-like-id="${esc(t.id)}" aria-label="Like">${ic('star')}</button>
@@ -89,13 +89,15 @@
   const playAll = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<span class="hero-act"><button class="btn primary" data-act="playall" data-list="${lid}">${ic('play', 'f')}Play</button><button class="btn" data-act="shuffleall" data-list="${lid}">${ic('shuffle')}Shuffle</button></span>`; };
   const title = (t, sub = '') => `<div class="page-h"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
 
-  async function getHome() {
-    if (homeCache && Date.now() - homeCache.at < 300000) return homeCache.data;
+  async function getHome(force) {
+    if (!force && homeCache && Date.now() - homeCache.at < 300000) return homeCache.data;
     const j = await MH.api('/api/muhae/home');
     if (!j.sections) throw new Error(j.error || 'Could not load Home');
     homeCache = { at: Date.now(), data: j.sections.filter((s) => s.items && s.items.length) };
     return homeCache.data;
   }
+
+  MH.getHome = getHome; MH.homeAt = () => (homeCache ? homeCache.at : 0);
 
   // ---------- pages ----------
   const pages = MH.pages = {};
@@ -248,7 +250,7 @@
   const rt = (el) => MH.rowTrack(el);
   A.playrow = (el) => { const r = rt(el); if (r) P.playList(r.list, r.i); };
   A.like = (el) => { const r = rt(el); if (r) MH.toggleLike(r.track); };
-  A.more = (el) => { const r = rt(el); if (r) MH.trackMenu(r.track, el, { plId: (el.closest('[data-pl]') || {}).dataset?.pl }); };
+  A.more = (el) => { const r = rt(el); if (r) MH.trackMenu(r.track, el, MH.rowCtx(el)); };
   const listOf = (el) => MH.lists.get(+el.dataset.list);
   A.playall = (el) => P.playList(listOf(el), 0);
   A.shuffleall = (el) => P.playList(listOf(el), 0, { shuffle: true });
@@ -288,7 +290,7 @@
   document.addEventListener('contextmenu', (e) => {
     const r = e.target.closest('[data-list]') && rt(e.target);
     if (!r) return;
-    e.preventDefault(); MH.trackMenu(r.track, null, { plId: (e.target.closest('[data-pl]') || {}).dataset?.pl }, { x: e.clientX, y: e.clientY });
+    e.preventDefault(); MH.trackMenu(r.track, null, MH.rowCtx(e.target), { x: e.clientX, y: e.clientY });
   });
   // Broken cover images fall back to the placeholder tint.
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
@@ -303,4 +305,5 @@
   MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });
   MH.on('downloads', () => { if (routeKey() === 'downloads') render(); });
   MH.renderSidebar = renderSidebar; MH.render = render;
+  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, card, albumCard, compact, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
 })();

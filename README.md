@@ -17,9 +17,9 @@
 
 <br>
 
-<img src="docs/screenshots/player.jpg" alt="MuHae full-screen player playing UP by ATEEZ with synced lyrics" width="880">
+<img src="docs/screenshots/player.jpg" alt="MuHae full-screen player playing MANIAC by Stray Kids with synced lyrics" width="880">
 
-<sub>The full-screen player with line-synced lyrics. Track: UP, ATEEZ.</sub>
+<sub>The full-screen player with syllable-synced lyrics. Track: MANIAC, Stray Kids.</sub>
 
 </div>
 
@@ -33,7 +33,7 @@
 <table>
 <tr>
 <td width="60" align="center"><b>1</b></td>
-<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.3-alpha.exe</code>.</td>
+<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.4-alpha.exe</code>.</td>
 </tr>
 <tr>
 <td align="center"><b>2</b></td>
@@ -105,6 +105,41 @@ Show "Listening to" on your Discord profile.
 #### 🖥️ A real desktop app
 A frameless window with its own controls, a tray icon, and a name and logo you can change.
 
+</td>
+</tr>
+</table>
+
+## 🎬 Highlights
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+<img src="docs/media/lyrics-syllable.gif" alt="Syllable-synced lyrics" width="100%"><br>
+<b>Syllable-synced lyrics</b><br><sub>Every syllable fills as it is sung, with smooth scrolling.</sub>
+</td>
+<td width="50%" align="center" valign="top">
+<img src="docs/media/lyrics-panel.gif" alt="Lyrics side panel" width="100%"><br>
+<b>Lyrics side panel</b><br><sub>Lyrics and Up Next dock to the right, and the page reflows.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top">
+<img src="docs/media/fullscreen-morph.gif" alt="Full-screen morph" width="100%"><br>
+<b>Full-screen morph</b><br><sub>The cover flies from the mini player into the full-screen view (slowed down).</sub>
+</td>
+<td align="center" valign="top">
+<img src="docs/media/equalizer-theme.gif" alt="Equalizer and themes" width="100%"><br>
+<b>Equalizer and themes</b><br><sub>10-band EQ presets, then Gray to OLED black.</sub>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top">
+<img src="docs/media/liquid-glass.gif" alt="Live liquid glass" width="100%"><br>
+<b>Live liquid glass</b><br><sub>The mini player blurs and refracts whatever scrolls behind it.</sub>
+</td>
+<td align="center" valign="top">
+<img src="docs/media/mini-hover-fullscreen.gif" alt="Mini player hover" width="100%"><br>
+<b>One-click full screen</b><br><sub>Hover the mini cover to reveal the full-screen button.</sub>
 </td>
 </tr>
 </table>

@@ -988,7 +988,7 @@ def get_all_playlists() -> Dict[str, Any]:
     }
 
 
-def create_local_playlist(title: str, description: str = "") -> Dict[str, Any]:
+def create_local_playlist(title: str, description: str = "", tracks: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Creates a new user playlist."""
     pls = _load_local_playlists()
     p_id = f"pl-{int(time.time())}"
@@ -996,7 +996,7 @@ def create_local_playlist(title: str, description: str = "") -> Dict[str, Any]:
         "id": p_id,
         "title": title.strip() or "Playlist Baru",
         "description": description.strip(),
-        "tracks": []
+        "tracks": [t for t in (tracks or []) if isinstance(t, dict) and t.get("id")][:500]
     }
     pls.append(new_pl)
     _save_local_playlists(pls)

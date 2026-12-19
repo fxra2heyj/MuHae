@@ -15,3 +15,12 @@ muhae_services.json
 dist/
 build/
 *.spec.bak
+
+# datos runtime (dev)
+lyrics_cache/
+lyrics_local/
+lyrics_translate.json
+window.json
+desktop.json
+crash.log
+updates/

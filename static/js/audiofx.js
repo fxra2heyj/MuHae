@@ -26,21 +26,32 @@
 
   // ---- Web Audio graph: deck gain -> preamp -> 10 biquads -> speakers (created once, only when EQ or crossfade is used) ----
   let G = null;
-  const needGraph = () => eq().on || (S.crossfade | 0) > 0;
+  const needGraph = () => eq().on || (S.crossfade | 0) > 0 || !!S.loudNorm;
   function ensure() {
     if (G !== null) return G;
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
       const pre = ctx.createGain(), f = FREQS.map((hz, i) => Object.assign(ctx.createBiquadFilter(), { type: ftype(i) }));
       f.forEach((n, i) => { n.frequency.value = FREQS[i]; n.Q.value = 1.1; n.gain.value = 0; });
-      pre.connect(f[0]); f.reduce((x, y) => (x.connect(y), y)).connect(ctx.destination);
+      pre.connect(f[0]); f.reduce((x, y) => (x.connect(y), y));
+      // Loudness normalization: a gentle compressor + small makeup gain, wired in only while the setting is on (off = straight to the speakers).
+      const comp = ctx.createDynamicsCompressor(), mk = ctx.createGain();
+      [['threshold', -24], ['knee', 30], ['ratio', 3], ['attack', 0.01], ['release', 0.25]].forEach(([k, v]) => { comp[k].value = v; });
+      mk.gain.value = 1.2; comp.connect(mk); mk.connect(ctx.destination);
       const g = new Map();
       MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); });
-      G = { ctx, pre, f, g };
-      applyEq(true);
+      G = { ctx, pre, f, g, comp, loud: null };
+      applyEq(true); wireOut();
     } catch (err) { console.warn('[MuHae] Web Audio unavailable', err); G = false; }
     return G;
   }
+  function wireOut() {
+    if (!G) return;
+    const on = !!S.loudNorm; if (G.loud === on) return; G.loud = on;
+    const last = G.f[9]; last.disconnect(); last.connect(on ? G.comp : G.ctx.destination);
+  }
+  fx.loudness = () => !!S.loudNorm;
+  fx.setLoudness = (v) => { S.loudNorm = !!v; MH.saveSettings(); if (v) { ensure(); resume(); } wireOut(); MH.emit('settings'); };
   const resume = () => { if (G && G.ctx.state === 'suspended') G.ctx.resume().catch(() => {}); };
   function applyEq(fast) {
     if (!G) return;
@@ -50,14 +61,14 @@
   }
   MH.decks.forEach((el) => el.addEventListener('play', () => { if (needGraph()) ensure(); resume(); }));
   ['pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { if (needGraph()) ensure(); resume(); }, true));
-  MH.on('settings', () => { if (needGraph()) ensure(); });
+  MH.on('settings', () => { if (needGraph()) ensure(); wireOut(); });
 
   // ---- crossfade helpers used by player.js ----
   const curve = (up) => Float32Array.from({ length: 64 }, (_, i) => { const x = i / 63 * Math.PI / 2; return up ? Math.sin(x) : Math.cos(x); });
   const UP = curve(true), DN = curve(false);   // equal power: sin^2 + cos^2 = 1
   const node = (el) => G && G.g.get(el).gain;
   fx.ready = () => !!G;
-  fx.debug = () => G && { state: G.ctx.state, gains: G.f.map((n) => +n.gain.value.toFixed(2)), pre: +G.pre.gain.value.toFixed(3), decks: MH.decks.map((el) => +node(el).value.toFixed(3)) };
+  fx.debug = () => G && { state: G.ctx.state, gains: G.f.map((n) => +n.gain.value.toFixed(2)), pre: +G.pre.gain.value.toFixed(3), decks: MH.decks.map((el) => +node(el).value.toFixed(3)), loud: G.loud };
   fx.gain = (el, v) => { const g = node(el); if (!g) return; const t = G.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(v, t); };
   fx.fade = (out, inc, secs) => {
     const t = G.ctx.currentTime + 0.02;

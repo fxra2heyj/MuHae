@@ -9,13 +9,19 @@
     MH.liked = new Set(((j && j.tracks) || []).map((t) => t.id));
     MH.emit('like');
   };
-  MH.toggleLike = async (track) => {
+  MH.toggleLike = async (track, quiet) => {
     if (!track || !track.id) return;
+    const was = MH.liked.has(track.id);
+    was ? MH.liked.delete(track.id) : MH.liked.add(track.id);        // optimistic: stars flip instantly everywhere
+    MH.emit('like');
     const j = await MH.api('/api/muhae/taste/like', { track });
-    if (!j.success) return MH.toast('Could not update Liked Music', 'err');
+    if (!j.success) {
+      was ? MH.liked.add(track.id) : MH.liked.delete(track.id); MH.emit('like');
+      return MH.toast('Could not update Liked Music', 'err');
+    }
     j.liked ? MH.liked.add(track.id) : MH.liked.delete(track.id);
     MH.emit('like');
-    MH.toast(j.liked ? 'Added to Liked Music' : 'Removed from Liked Music');
+    if (!quiet) MH.toast(j.liked ? 'Added to Liked Music' : 'Removed from Liked Music');
     MH.emit('playlists-dirty');
   };
 

@@ -51,9 +51,9 @@
     MH._modal = o;
   });
 
-  MH.prompt = (title, placeholder = '', value = '') => {
+  MH.prompt = (title, placeholder = '', value = '', okLabel = 'Create') => {
     const p = MH.modal(`<h3>${MH.esc(title)}</h3><input type="text" class="field" maxlength="80" placeholder="${MH.esc(placeholder)}" value="${MH.esc(value)}">
-      <div class="modal-act"><button class="btn" data-v="">Cancel</button><button class="btn primary" data-v="ok">Create</button></div>`);
+      <div class="modal-act"><button class="btn" data-v="">Cancel</button><button class="btn primary" data-v="ok">${MH.esc(okLabel)}</button></div>`);
     const o = MH._modal, inp = MH.$('input', o);
     const fin = (ok) => o.done(ok ? inp.value.trim() || null : null);
     o.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) fin(b.dataset.v === 'ok'); });
@@ -76,21 +76,18 @@
     return j.playlist || j;
   };
 
+  // `track` may be one track or an array (bulk bar).
   MH.addToPlaylist = (track, x, y, anchor) => {
-    const opts = MH.pls.local.filter((p) => p.id !== 'fav-01').map((p) => ({
-      label: p.title, icon: 'playlist',
-      fn: async () => {
-        const j = await MH.api('/api/muhae/playlist/add-track', { playlist_id: p.id, track });
-        j.success === false ? MH.toast(j.error || 'Could not add', 'err') : MH.toast('Added to ' + p.title);
-        MH.emit('playlists-dirty');
-      },
-    }));
+    const tracks = [].concat(track), add = async (id, title) => {
+      const j = await MH.api('/api/muhae/playlist/add-tracks', { playlist_id: id, tracks });
+      j.success === false ? MH.toast(j.error || 'Could not add', 'err') : MH.toast((tracks.length > 1 ? tracks.length + ' songs' : 'Song') + ' added to ' + title);
+      MH.emit('playlists-dirty');
+    };
+    const opts = MH.pls.local.filter((p) => p.id !== 'fav-01' && p.id !== 'history-01').map((p) => ({ label: p.title, icon: 'playlist', fn: () => add(p.id, p.title) }));
+    opts.unshift({ head: 'Add to playlist' });
     opts.push('sep', {
       label: 'New playlist...', icon: 'plus',
-      fn: async () => {
-        const pl = await MH.createPlaylist(); if (!pl || !pl.id) return;
-        await MH.api('/api/muhae/playlist/add-track', { playlist_id: pl.id, track }); MH.toast('Added to ' + (pl.title || 'playlist'));
-      },
+      fn: async () => { const pl = await MH.createPlaylist(); if (pl && pl.id) add(pl.id, pl.title || 'playlist'); },
     });
     MH.menu(opts, x, y, anchor);
   };
@@ -110,14 +107,29 @@
       'sep',
       { label: 'Go to artist', icon: 'mic', fn: () => { MH.closeFS && MH.closeFS(); location.hash = '#/artist/' + encodeURIComponent((track.artist || '').split(',')[0].trim()); } },
     ];
-    if (ctx.plId) items.push('sep', { label: 'Remove from this playlist', icon: 'trash', danger: true, fn: () => MH.removeFromPlaylist(ctx.plId, track) });
+    if (ctx.move) {
+      items.push('sep');
+      if (ctx.i > 0) items.push({ label: 'Move up', icon: 'down', fn: () => ctx.move(-1) });
+      if (ctx.i < ctx.n - 1) items.push({ label: 'Move down', icon: 'down', fn: () => ctx.move(1) });
+    }
+    if (ctx.plId) items.push('sep', { label: ctx.plId === 'fav-01' ? 'Remove from Liked Music' : 'Remove from this playlist', icon: 'trash', danger: true, fn: () => MH.removeFromPlaylist(ctx.plId, track) });
+    if (ctx.extra) items.push('sep', ...ctx.extra);   // player-only items (speed, loudness), from playerui.js
     MH.menu(items, x, y, pt ? null : anchor);
   };
 
-  MH.removeFromPlaylist = async (plId, track) => {
-    if (plId === 'fav-01') return MH.toggleLike(track).then(() => MH.emit('route-refresh'));
-    const j = await MH.api('/api/muhae/playlist/remove-track', { playlist_id: plId, track_id: track.id });
-    j.success === false ? MH.toast(j.error || 'Could not remove', 'err') : MH.toast('Removed');
+  // Removes tracks from a local playlist (or un-likes them) and offers Undo.
+  MH.removeFromPlaylist = async (plId, tracks) => {
+    tracks = [].concat(tracks); const n = tracks.length, what = n === 1 ? '"' + tracks[0].title + '"' : n + ' songs';
+    if (plId === 'fav-01') {
+      const gone = tracks.filter((t) => MH.liked.has(t.id));
+      for (const t of gone) await MH.toggleLike(t, true);
+      MH.toastUndo('Removed ' + what + ' from Liked Music', async () => { for (const t of gone) await MH.toggleLike(t, true); MH.emit('route-refresh'); });
+      return MH.emit('route-refresh');
+    }
+    const snap = ((await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(plId))).tracks || []), ids = new Set(tracks.map((t) => t.id));
+    const j = await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap.filter((t) => !ids.has(t.id)) });
+    if (j.success === false) return MH.toast(j.error || 'Could not remove', 'err');
+    MH.toastUndo('Removed ' + what, async () => { await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap }); MH.emit('route-refresh'); });
     MH.emit('route-refresh');
   };
 })();

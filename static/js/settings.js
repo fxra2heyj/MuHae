@@ -10,9 +10,9 @@
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, sleep timer' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
-      { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'System tray' },
+      { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'Startup, tray, mini player' },
       { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
-    { label: '', rows: [{ id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
+    { label: '', rows: [{ id: 'storage', icon: 'layers', title: 'Storage & backup', sum: 'Cache, export, import, reset' }, { id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
   ];
   const PAGES = {
     account: { title: 'Account & Integrations', items: [
@@ -25,6 +25,8 @@
     playback: { title: 'Playback', items: [
       { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
+      { kind: 'toggle', key: 'resume', icon: 'clock', title: 'Resume where I left off', sum: 'Reopen with your last queue, song and position, paused.' },
+      { kind: 'toggle', key: 'loudNorm', icon: 'vol', title: 'Loudness normalization', sum: 'Evens out loud and quiet songs with a gentle compressor. Off by default.' },
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
@@ -35,6 +37,10 @@
       { kind: 'toggle', key: 'lyPrefer', icon: 'lyrics', title: 'Prefer synced lyrics', sum: 'Pick lyrics that scroll with the song over plain text.' },
       { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Show romanization', sum: 'Show romanization under the original lyrics when available.' },
       { kind: 'toggle', key: 'lyTr', icon: 'lyrics', title: 'Show translation', sum: 'Show a translation under each line when the provider has one.' },
+    { kind: 'select', key: 'lyAlign', icon: 'lyrics', title: 'Lyrics alignment', sum: 'Align the lyrics to the left or center them.', opts: [['left', 'Left'], ['center', 'Center']] },
+    { kind: 'range', key: 'lyFs', icon: 'lyrics', title: 'Lyrics text size', sum: 'Also available as A- and A+ above the lyrics.', min: 18, max: 52, step: 2, unit: 'px' },
+    { kind: 'select', key: 'lyLang', icon: 'lyrics', title: 'Translate to', sum: 'Language used by the Translate button above the lyrics.', opts: [['en', 'English'], ['id', 'Indonesian'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['de', 'German'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh-CN', 'Chinese (Simplified)'], ['ru', 'Russian'], ['ar', 'Arabic']] },
+      { kind: 'toggle', key: 'lpRemember', icon: 'lyrics', title: 'Remember lyrics panel', sum: 'Reopen the lyrics panel on the right the next time MuHae starts.' },
       { kind: 'toggle', key: 'lyPreload', icon: 'lyrics', title: 'Preload lyrics for next song', sum: 'Fetch the next song lyrics ahead of time so they appear instantly.' },
       { kind: 'lyclear', icon: 'trash', title: 'Clear lyrics cache', sum: 'Forget lyrics held in memory.' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
@@ -51,9 +57,15 @@
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
     desktop: { title: 'Desktop', items: [
-      { kind: 'info', icon: 'monitor', title: 'Closing the window hides to tray', sum: 'MuHae keeps playing from the system tray. Use the tray menu to quit.', val: 'Always on' }] },
+      { kind: 'dsk', key: 'startup', icon: 'monitor', title: 'Launch at Windows startup', sum: 'Start MuHae when you sign in to Windows. Only in the installed app.' },
+      { kind: 'dsk', key: 'start_min', icon: 'monitor', title: 'Start minimized to tray', sum: 'Open in the system tray without showing the window.' },
+      { kind: 'dsk', key: 'close_tray', icon: 'monitor', title: 'Close button minimizes to tray', sum: 'Keep playing from the tray when you close the window. Turn off to quit instead.' },
+      { kind: 'dsk', key: 'notify', icon: 'monitor', title: 'Notify when the song changes', sum: 'Show a Windows notification for each new song while MuHae is in the background.' },
+      { kind: 'dsk', key: 'on_top', icon: 'monitor', title: 'Always on top', sum: 'Keep the MuHae window above other windows.' },
+      { kind: 'dskmini', icon: 'monitor', title: 'Mini player window', sum: 'A small always-on-top player with cover and controls. Also in the tray menu.' }] },
     shortcuts: { title: 'Keyboard shortcuts', items: [{ kind: 'keys' }] },
-    about: { title: 'About', items: [{ kind: 'about' }] },
+    storage: { title: 'Storage & backup', items: [{ kind: 'care', page: 'storage' }] },
+    about: { title: 'About', items: [{ kind: 'about' }, { kind: 'care', page: 'about' }] },
   };
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
   const glassItems = () => [{ kind: 'sliders', title: 'Liquid glass', sum: '' }];
@@ -67,10 +79,13 @@
 
   function itemHtml(it) {
     if (it.kind === 'about') return aboutHtml();
+    if (it.kind === 'care') return MH.care.html(it.page);
     if (it.kind === 'fx') return MH.fx.html(it.page);
-    if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
+    if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}" data-unit="${it.unit}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
     if (it.kind === 'lyprov' || it.kind === 'lypreset' || it.kind === 'lyclear') return MH.lyrics.html(it.kind);
     if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
+    if (it.kind === 'dsk') return `<div class="srow dsk">${left(it)}<div class="srow-c">${sw('', false, it.title).replace('data-key=""', `data-dk="${it.key}"`)}</div></div>`;
+    if (it.kind === 'dskmini') return `<div class="srow dsk">${left(it)}<div class="srow-c"><button class="btn" id="dskMini">Open</button></div></div>`;
     if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
     if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
@@ -138,7 +153,7 @@
     root.addEventListener('input', (e) => {
       if (e.target.matches('input[data-key]')) set(e.target.dataset.key, e.target.value.slice(0, 24));
       if (e.target.matches('input[data-num]')) {
-        const v = +e.target.value; set(e.target.dataset.num, v); e.target.nextElementSibling.textContent = v ? v + 's' : 'Off';
+        const v = +e.target.value; set(e.target.dataset.num, v); e.target.nextElementSibling.textContent = v ? v + (e.target.dataset.unit || 's') : 'Off';
       }
       if (e.target.matches('input[data-g]')) {
         S.glass = Object.assign({}, S.glass, { [e.target.dataset.g]: +e.target.value }); MH.saveSettings();
@@ -151,10 +166,30 @@
       f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
       $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
     }
+    if (arg === 'desktop') bindDesktop(root);
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
+    if (arg === 'about' || arg === 'storage') MH.care.bind(arg, root);
     if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
     if (arg === 'lyrics') MH.lyrics.bindSettings(root);
     if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
+  }
+
+  // Desktop options live in the native app (Python side); in a plain browser they are shown disabled.
+  async function bindDesktop(root) {
+    const api = window.pywebview && window.pywebview.api, rows = [...root.querySelectorAll('.dsk')];
+    const lock = (el, note) => { el.style.opacity = '.5'; el.querySelectorAll('button').forEach((b) => { b.disabled = true; }); if (note) el.querySelector('.srow-t span').textContent = note; };
+    if (!api || !api.desktop_get) { rows.forEach((r) => lock(r, 'Available in the MuHae desktop app.')); return; }
+    let cfg; try { cfg = await api.desktop_get(); } catch (_) { return; }
+    root.querySelectorAll('.switch[data-dk]').forEach((b) => {
+      const k = b.dataset.dk, on = k === 'startup' ? cfg.startup : cfg.prefs[k];
+      b.classList.toggle('on', !!on); b.setAttribute('aria-checked', !!on);
+      if (k === 'startup' && !cfg.frozen) lock(b.closest('.dsk'), 'Only in the installed app (this is a development run).');
+      b.addEventListener('click', async () => {
+        const v = !b.classList.contains('on');
+        try { await api.desktop_set(k, v); b.classList.toggle('on', v); b.setAttribute('aria-checked', v); } catch (_) { MH.toast('Could not change that setting', 'err'); }
+      });
+    });
+    $('#dskMini')?.addEventListener('click', () => api.toggle_mini());
   }
 
   function set(key, v) {
