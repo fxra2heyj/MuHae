@@ -44,6 +44,11 @@
       if (blobUrl) URL.revokeObjectURL(blobUrl);
       return (blobUrl = URL.createObjectURL(await r.blob()));
     },
+    async lyrics(id) {
+      if (!this.supported || !this.has(id)) return null;
+      const r = await (await caches.open(CACHE)).match('/offline-lyrics/' + id);
+      return r ? r.json() : null;
+    },
     async add(track) {
       if (!this.supported) return MH.toast('Downloads need a secure context (localhost)', 'err');
       if (this.has(track.id)) return MH.toast('Already downloaded');
@@ -54,6 +59,10 @@
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const blob = await r.blob(), size = blob.size;
         await (await caches.open(CACHE)).put('/offline/' + track.id, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/webm' } }));
+        if (MH.settings.dlLyrics) {                       // lyrics JSON cached next to the track, used when the network call fails
+          const ly = await MH.api('/api/muhae/lyrics', { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id }).catch(() => null);
+          if (ly && ly.lyrics && ly.lyrics.found) await (await caches.open(CACHE)).put('/offline-lyrics/' + track.id, new Response(JSON.stringify(ly)));
+        }
         const m = this.meta(); m[track.id] = Object.assign({}, track, { size, at: Date.now() });
         MH.store.set('dl', m);
         MH.toast('Downloaded "' + track.title + '"');
@@ -62,7 +71,7 @@
     },
     async remove(id) {
       const m = this.meta(); delete m[id]; MH.store.set('dl', m);
-      if (this.supported) await (await caches.open(CACHE)).delete('/offline/' + id);
+      if (this.supported) { const c = await caches.open(CACHE); await c.delete('/offline/' + id); await c.delete('/offline-lyrics/' + id); }
       MH.emit('downloads');
     },
   };

@@ -27,7 +27,8 @@
   async function load(track) {
     if (!track || L.id === track.id) return;
     L.id = track.id; L.status = 'loading'; L.lines = []; render();
-    const j = await MH.api('/api/muhae/lyrics', { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id }).catch(() => null);
+    let j = await MH.offline.lyrics(track.id).catch(() => null);
+    if (!j) j = await MH.api('/api/muhae/lyrics', { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id }).catch(() => null);
     if (L.id !== track.id) return;
     const d = j && j.lyrics;
     if (d && d.found) {

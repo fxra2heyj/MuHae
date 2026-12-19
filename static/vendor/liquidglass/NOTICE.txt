@@ -1,0 +1,1 @@
+MIT License - @ybouane/liquidglass 1.0.3 (https://github.com/ybouane/liquidglass), used unmodified.

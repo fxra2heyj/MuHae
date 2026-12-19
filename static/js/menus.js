@@ -12,7 +12,7 @@
     closeMenu();
     const m = menuEl = document.createElement('div');
     m.className = 'menu'; m.setAttribute('role', 'menu');
-    m.innerHTML = items.map((it, i) => (it === 'sep' ? '<hr>' :
+    m.innerHTML = items.map((it, i) => (it === 'sep' ? '<hr>' : it.head ? `<div class="mhead">${MH.esc(it.head)}</div>` :
       `<button role="menuitem" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
     document.body.appendChild(m);
     if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - m.offsetWidth; y = r.bottom + 6; }

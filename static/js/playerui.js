@@ -88,9 +88,19 @@
   }
   a.addEventListener('loadedmetadata', loadQuality);
 
-  // ---- palette background (neutral covers stay neutral) ----
+  // ---- cover-colored background: blurred cover copies + palette gradient (neutral covers stay gray) ----
+  let bgUrl = null;
+  function swapBg(url) {
+    if (url === bgUrl) return;
+    bgUrl = url;
+    const layers = MH.$$('.bg-layer', fs), next = layers.find((l) => !l.classList.contains('on')), prev = layers.find((l) => l.classList.contains('on'));
+    next.style.setProperty('--cover', url ? `url("${MH.thumb(url, 400)}")` : 'none');
+    next.style.setProperty('--tiny', 'none');
+    next.classList.add('on'); if (prev) prev.classList.toggle('on', false);
+  }
   async function applyPalette(url) {
     const my = ++token;
+    swapBg(url);
     let p = palCache.get(url);
     if (p === undefined) {
       p = null;
@@ -102,10 +112,12 @@
     MH.palette = p ? { rgb: rgb(p.rgb), deep: rgb(p.deep), accent: rgb(p.accent), neutral: p.neutral } : null;
     fs.style.setProperty('--pal', MH.palette ? MH.palette.rgb : '90,90,96');
     fs.style.setProperty('--deep', MH.palette ? MH.palette.deep : '16,16,18');
-    const layers = MH.$$('.bg-layer', fs), next = layers.find((l) => !l.classList.contains('on')), prev = layers.find((l) => l.classList.contains('on'));
-    next.style.backgroundImage = p ? `url(${p.tiny})` : 'none';
-    next.classList.add('on'); if (prev) prev.classList.remove('on');
+    fs.classList.toggle('neutral', !!(p && p.neutral));
+    const on = MH.$('.bg-layer.on', fs);   // lite mode paints this tiny palette image instead of the blurred cover
+    if (on && p) on.style.setProperty('--tiny', `url(${p.tiny})`);
   }
+  const applyBgPref = () => fs.classList.toggle('plain', !MH.settings.coloredBg);
+  MH.on('settings', applyBgPref); applyBgPref();
 
   // ---- full-screen open / close (clip-path + cover FLIP morph) ----
   function setSide(s) {

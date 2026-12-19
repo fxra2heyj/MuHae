@@ -22,7 +22,7 @@
   MH.thumb = (url, size) => (url || '')
     .replace(/=w\d+-h\d+/, `=w${size}-h${size}`).replace(/=s\d+/, `=s${size}`);
   MH.img = (url, size, cls = '') =>
-    `<img class="cv ${cls}" src="${MH.esc(MH.thumb(url, size))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+    `<img class="cv ${cls}" src="${MH.esc(MH.thumb(url, size))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer">`;
 
   // Registry so rendered rows can find their track + list via data-list / data-i.
   let seq = 0;
@@ -58,11 +58,24 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 3200);
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig' };
+  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', autoplay: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, appName: 'MuHae', appLogo: '', glassOn: true, glass: {} };
   MH.settings = Object.assign({}, DEFAULTS, MH.store.get('settings', {}));
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
   MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx ? 'full' : 'lite'; };
   MH.applyFx();
+  // Custom app name/logo: sidebar, full-screen header, favicon, idle title.
+  MH.DEFAULT_ICON = '/static/icons/icon-192.png';
+  MH.brandName = () => (MH.settings.appName || '').trim() || 'MuHae';
+  MH.applyBrand = () => {
+    const n = MH.brandName(), logo = MH.settings.appLogo || MH.DEFAULT_ICON;
+    MH.$('#brandName').textContent = n; MH.$('#brandImg').src = logo; MH.$('#favicon').href = logo;
+    MH.$('#fsBrand').innerHTML = `<img src="${MH.esc(logo)}" alt=""><span>${MH.esc(n)}</span>`;
+    MH.titleNow();
+  };
+  MH.titleNow = () => {
+    const p = MH.player, n = MH.brandName();
+    document.title = p && p.cur && p.playing ? `${p.cur.title} \u2022 ${p.cur.artist} \u2014 ${n}` : n;
+  };
   MH.lite = () => !MH.settings.fx || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   MH.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };

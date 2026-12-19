@@ -79,6 +79,7 @@
     const i = pickNext(auto);
     if (i >= 0) return P.load(i);
     if (autoBusy) return;
+    if (!S.autoplay) { a.pause(); return MH.toast('Autoplay is off'); }
     autoBusy = true;                                         // queue exhausted: smart autoplay
     try {
       const j = await MH.api('/api/muhae/algorithm/next', { current_track: P.cur, excluded_ids: P.queue.slice(-100).map((t) => t.id) });
@@ -126,7 +127,7 @@
   }
   MH.on('track', () => {
     const t = P.cur; if (!t) return;
-    document.title = `${t.title} \u2022 ${t.artist}`;
+    MH.titleNow();
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title, artist: t.artist, album: t.album,
@@ -138,7 +139,7 @@
   MH.on('state', () => {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = a.paused ? 'paused' : 'playing';
     if (!P.cur) return;
-    document.title = a.paused ? 'MuHae' : `${P.cur.title} \u2022 ${P.cur.artist}`;
+    MH.titleNow();
   });
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession, set = (k, f) => { try { ms.setActionHandler(k, f); } catch (_) { /* unsupported */ } };

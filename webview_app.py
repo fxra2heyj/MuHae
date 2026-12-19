@@ -103,6 +103,38 @@ class Api:
     def show_menu(self):
         _toggle_popup()
 
+    def google_login(self):
+        """Jendela masuk Google di dalam aplikasi (seperti BitChord): cookie YouTube Music ditangkap otomatis lalu disimpan."""
+        from urllib.parse import urlparse
+        import requests
+        login = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+        win = webview.create_window("Masuk ke YouTube Music", login, width=520, height=720, resizable=True, background_color="#ffffff")
+        closed = threading.Event()
+        win.events.closed += closed.set
+        result = {"success": False, "error": "Jendela masuk ditutup sebelum selesai."}
+        deadline = time.time() + 600
+        while time.time() < deadline and not closed.is_set():
+            time.sleep(1.2)
+            try:
+                if urlparse(win.get_current_url() or "").hostname != "music.youtube.com":
+                    continue
+                pairs = {}
+                for c in win.get_cookies() or []:
+                    for name, morsel in c.items():
+                        pairs[name] = morsel.value
+                if not any(k in pairs for k in ("__Secure-3PAPISID", "SAPISID")):
+                    continue                      # halaman music.youtube.com terbuka tapi belum login
+                header = "; ".join(f"{k}={v}" for k, v in pairs.items())
+                result = requests.post(URL + "api/muhae/google/connect", json={"headers_raw": "cookie: " + header + "\nx-goog-authuser: 0"}, timeout=60).json()
+                break
+            except Exception as e:
+                result = {"success": False, "error": str(e)[:160]}
+        try:
+            win.destroy()
+        except Exception:
+            pass
+        return {"success": bool(result.get("success")), "error": result.get("error") or result.get("message") or ""}
+
     # --- ubah ukuran dengan handle JS (jendela tanpa bingkai tidak punya tepi sistem) ---
     def get_rect(self):
         r = ctypes.wintypes.RECT()

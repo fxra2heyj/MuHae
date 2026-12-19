@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MuHae</title>
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="/static/icons/favicon.png">
+<link rel="icon" id="favicon" href="/static/icons/icon-192.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="stylesheet" href="/static/css/app.css">
 <script defer src="/static/js/util.js"></script>
@@ -16,6 +16,7 @@
 <script defer src="/static/js/playerui.js"></script>
 <script defer src="/static/js/menus.js"></script>
 <script defer src="/static/js/pages.js"></script>
+<script defer src="/static/js/glass.js"></script>
 <script defer src="/static/js/settings.js"></script>
 <script defer src="/static/js/main.js"></script>
 </head>
@@ -62,14 +63,18 @@
 <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c.7 5.3 2.7 7.3 8 8-5.3.7-7.3 2.7-8 8-.7-5.3-2.7-7.3-8-8 5.3-.7 7.3-2.7 8-8z"/></symbol>
 </defs></svg>
 
+<div class="app-controls" id="appControls" hidden>
+  <button id="appMin" class="wc" aria-label="Minimize"><svg class="ic"><use href="#i-min"/></svg></button>
+  <button id="appMax" class="wc" aria-label="Maximize"><svg class="ic"><use href="#i-max"/></svg></button>
+  <button id="appClose" class="wc wc-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+</div>
 <div class="app" id="app">
   <button class="hamburger ib" id="hamburger" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
   <aside class="sidebar" id="sidebar" aria-label="Sidebar">
-    <div class="sb-logo pywebview-drag-region"><svg class="ic f logo-mark"><use href="#i-spark"/></svg><span class="sb-text">MuHae</span></div>
+    <div class="sb-logo pywebview-drag-region"><img class="logo-img" id="brandImg" src="/static/icons/icon-192.png" alt=""><span class="sb-text" id="brandName">MuHae</span></div>
     <nav class="sb-nav" id="sbNav"></nav>
     <div class="sb-user">
-      <div class="avatar" id="sbAvatar">G</div>
-      <span class="sb-text sb-name" id="sbName">Guest</span>
+      <button class="sb-acct" id="sbAcct" aria-label="Account"><div class="avatar" id="sbAvatar">G</div><span class="sb-text sb-name" id="sbName">Guest</span></button>
       <button class="ib" id="openSettings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
     </div>
   </aside>
@@ -81,12 +86,10 @@
   </main>
 </div>
 
-<div class="app-controls" id="appControls" hidden>
-  <button id="appMin" class="wc" aria-label="Minimize"><svg class="ic"><use href="#i-min"/></svg></button>
-  <button id="appMax" class="wc" aria-label="Maximize"><svg class="ic"><use href="#i-max"/></svg></button>
-  <button id="appClose" class="wc wc-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
-</div>
 
+
+<div id="glassRoot">
+<canvas id="glassBd" aria-hidden="true"></canvas>
 <div class="mini" id="mini" hidden>
   <div class="mini-ctl">
     <button class="ib" id="mShuffle" aria-label="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
@@ -96,7 +99,7 @@
     <button class="ib" id="mRepeat" aria-label="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
   </div>
   <div class="mini-mid" id="miniMid">
-    <img class="cv mini-cover" id="miniCover" alt="" referrerpolicy="no-referrer">
+    <img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">
     <div class="mini-col">
       <button class="mini-txt" id="miniOpen" aria-label="Open full-screen player"><b id="miniTitle"></b><span id="miniArtist"></span></button>
       <div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
@@ -108,15 +111,17 @@
     <button class="ib" id="mQueue" aria-label="Queue"><svg class="ic"><use href="#i-queue"/></svg></button>
   </div>
 </div>
+</div>
 
 <section class="fs" id="fs" hidden aria-label="Now playing">
   <div class="fs-bg" id="fsBg" aria-hidden="true"><div class="bg-layer"></div><div class="bg-layer"></div></div>
   <header class="fs-top pywebview-drag-region">
     <button class="ib" id="fsClose" aria-label="Collapse player"><svg class="ic"><use href="#i-down"/></svg></button>
+    <div class="fs-brand" id="fsBrand"></div>
   </header>
   <div class="fs-body" id="fsBody">
     <div class="fs-main" id="fsMain">
-      <div class="fs-cover" id="fsCoverWrap"><img class="cv" id="fsCover" alt="" referrerpolicy="no-referrer"></div>
+      <div class="fs-cover" id="fsCoverWrap"><img class="cv" id="fsCover" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"></div>
       <div class="fs-info">
         <div class="fs-meta">
           <div class="fs-titles"><h2 id="fsTitle"></h2><p id="fsSub"></p><p class="fs-q" id="fsQuality"></p></div>
@@ -164,8 +169,6 @@
   </footer>
 </section>
 
-<div class="drawer-scrim" id="setScrim" hidden></div>
-<aside class="drawer" id="settings" hidden aria-label="Settings" role="dialog"></aside>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <audio id="audio" preload="none"></audio>
 </body>

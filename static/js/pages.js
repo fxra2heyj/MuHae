@@ -20,10 +20,17 @@
         ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'])}
         ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'])).join('')}</div>`;
     markActive();
-    const u = MH.pls.status && MH.pls.status.user;
-    const name = !u ? 'Guest' : (typeof u === 'string' ? u : u.name || u.email || u.username || 'Google');
-    $('#sbName').textContent = name; $('#sbAvatar').textContent = name[0].toUpperCase();
+    const u = MH.accountUser(), av = $('#sbAvatar');
+    $('#sbName').textContent = u.name;
+    av.innerHTML = u.avatar ? `<img src="${esc(u.avatar)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : esc(u.name[0].toUpperCase());
   }
+  // Google account shown in the sidebar footer; field names vary by backend, so be lenient.
+  MH.accountUser = () => {
+    const st = MH.pls.status || {}, u = st.user;
+    if (!st.logged_in && !u) return { name: 'Guest', avatar: '', in: false };
+    const o = typeof u === 'string' ? { name: u } : u || {};
+    return { name: o.name || o.email || o.username || 'Google account', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', in: true };
+  };
   function routeKey() {
     const [name, ...rest] = (location.hash.slice(2) || 'home').split('?')[0].split('/');
     if (name === 'pl') return 'pl/' + rest.join('/');
@@ -77,7 +84,7 @@
   }
 
   // ---------- pages ----------
-  const pages = {};
+  const pages = MH.pages = {};
 
   pages.home = async () => {
     const [recent, sections] = await Promise.all([MH.api('/api/library/recent').catch(() => ({})), getHome().catch(() => null)]);
@@ -85,7 +92,7 @@
     const rt = (recent.tracks || []).slice(0, 16);
     if (rt.length) {
       const l = rt.map(MH.norm), lid = MH.regList(l);
-      html += section('Recently Played', `<div class="cmp-grid g4">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`);
+      html += section('Recently Played', `<div class="cmp-grid g4" style="grid-template-rows:repeat(${Math.min(4, l.length)}, 56px)">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`);
     }
     if (!sections) html += errorState('Could not load recommendations.');
     else sections.forEach((s, i) => { html += section(esc(s.title), i % 2 === 1 ? compactGrid(s.items) : trackCarousel(s.items)); });
@@ -229,7 +236,7 @@
     await MH.loadPlaylists(); location.hash = '#/playlists';
   };
   A.retry = () => { homeCache = null; render(); };
-  A.settings = () => MH.openSettings();
+  A.settings = () => { location.hash = '#/settings/account'; };
   const scrollCar = (el, d) => { const c = el.parentElement.querySelector('.car'); c.scrollBy({ left: d * c.clientWidth * 0.85, behavior: 'smooth' }); };
   A.carprev = (el) => scrollCar(el, -1);
   A.carnext = (el) => scrollCar(el, 1);
@@ -253,6 +260,7 @@
   const closeSidebar = () => document.body.classList.remove('sb-open');
   $('#hamburger').addEventListener('click', () => document.body.classList.add('sb-open'));
   $('#sbScrim').addEventListener('click', closeSidebar);
+  MH.openSettings = () => { MH.closeFS && MH.closeFS(); location.hash = '#/settings'; };
   $('#openSettings').addEventListener('click', () => MH.openSettings());
   MH.on('playlists', renderSidebar);
   MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });

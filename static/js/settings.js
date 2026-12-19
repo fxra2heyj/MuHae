@@ -1,73 +1,196 @@
-/* settings.js - settings slide-over: audio quality, Visual penuh, Integrations (Google, Discord RPC). */
+/* settings.js - Settings page (#/settings, sub-pages, search), Google sign-in, Discord RPC, sidebar account popover. */
 (function () {
   'use strict';
   const MH = window.MH, esc = MH.esc, ic = MH.ic, S = MH.settings, $ = MH.$;
-  const drawer = $('#settings'), scrim = $('#setScrim');
-  let pollTimer = 0, rpcTimer = 0, lastFocus = null;
+  let rpcTimer = 0, pollTimer = 0;
 
   const QUALITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['lossless', 'Lossless']];
-  const sw = (id, on, label) => `<button class="switch ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"><i></i></button>`;
+  const GROUPS = [
+    { label: 'Accounts', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
+    { label: '', rows: [
+      { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
+      { id: 'playback', icon: 'play', title: 'Playback', sum: 'Autoplay, audio quality' },
+      { id: 'appearance', icon: 'spark', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
+      { id: 'desktop', icon: 'max', title: 'Desktop', sum: 'System tray' }] },
+  ];
+  const PAGES = {
+    account: { title: 'Account & Integrations', items: [
+      { kind: 'google', title: 'Google / YouTube Music', sum: 'Sign in, disconnect, account' },
+      { kind: 'discord', title: 'Discord Rich Presence', sum: 'Show what you are listening to on Discord' }] },
+    downloads: { title: 'Downloads', items: [
+      { kind: 'select', key: 'quality', icon: 'download', title: 'Download quality', sum: 'Same setting as audio quality. Applies to new downloads.', opts: QUALITIES },
+      { kind: 'toggle', key: 'dlLyrics', icon: 'lyrics', title: 'Download lyrics with songs', sum: 'Keep the lyrics next to each offline song and use them without a connection.' },
+      { kind: 'toggle', key: 'dlArt', icon: 'spark', title: 'Download animated song art', sum: 'Preference only for now: animated art is not downloaded yet.' }] },
+    playback: { title: 'Playback', items: [
+      { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
+      { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' }] },
+    appearance: { title: 'Appearance', items: [
+      { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
+      { kind: 'toggle', key: 'glassOn', icon: 'disc', title: 'Liquid glass', sum: 'Refractive glass on the mini player. Needs WebGL and Full visuals.' },
+      { kind: 'link', to: 'glass', icon: 'gear', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
+      { kind: 'toggle', key: 'coloredBg', icon: 'disc', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
+      { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Romanized lyrics by default', sum: 'Show romanization under the original lyrics when available.' },
+      { kind: 'text', key: 'appName', icon: 'user', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
+      { kind: 'logo', icon: 'layers', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
+    desktop: { title: 'Desktop', items: [
+      { kind: 'info', icon: 'min', title: 'Closing the window hides to tray', sum: 'MuHae keeps playing from the system tray. Use the tray menu to quit.', val: 'Always on' }] },
+  };
+  // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
+  const glassItems = () => [{ kind: 'sliders', title: 'Liquid glass', sum: '' }];
+  const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() } }, PAGES);
 
-  function shell() {
-    drawer.innerHTML = `
-      <header class="dr-h"><h2>Settings</h2><button class="ib" id="setClose" aria-label="Close settings">${ic('close')}</button></header>
-      <div class="dr-b">
-        <section class="set"><h3>Playback</h3>
-          <div class="set-row"><div><b>Audio quality</b><span>Applies to the next song you play.</span></div>
-            <div class="seg" id="qualSeg" role="radiogroup" aria-label="Audio quality">${QUALITIES.map(([v, l]) => `<button role="radio" data-q="${v}" aria-checked="${S.quality === v}">${l}</button>`).join('')}</div></div>
-        </section>
-        <section class="set"><h3>Appearance</h3>
-          <div class="set-row"><div><b>Full Visual</b><span>Blur, background and morph animations. Turn off for a lighter UI.</span></div>${sw('fxSw', S.fx, 'Full Visual')}</div>
-        </section>
-        <section class="set"><h3>Integrations</h3>
-          <div class="int" id="gCard"></div>
-          <div class="int" id="dCard"></div>
-        </section>
-      </div>`;
-    $('#setClose').addEventListener('click', close);
-    $('#qualSeg').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-q]'); if (!b) return;
-      S.quality = b.dataset.q; MH.saveSettings();
-      MH.$$('#qualSeg button').forEach((x) => x.setAttribute('aria-checked', x === b));
-    });
-    $('#fxSw').addEventListener('click', (e) => {
-      S.fx = !S.fx; MH.saveSettings(); MH.applyFx();
-      e.currentTarget.classList.toggle('on', S.fx); e.currentTarget.setAttribute('aria-checked', S.fx);
-    });
-    renderGoogle(); renderRpc(); pollRpc();
+  const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
+  const left = (it) => `${it.icon ? ic(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
+  const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
+
+  function itemHtml(it) {
+    if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
+    if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
+    if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
+    if (it.kind === 'sliders') {
+      const st = MH.glassState ? MH.glassState() : 'off';
+      return `<div class="srow gl-note"><div class="srow-t"><b>Live preview</b><span id="glState">${esc(MH.glassStateText ? MH.glassStateText() : '')} The mini player bar below updates as you drag.</span></div><button class="btn ghost" id="glReset">Reset to defaults</button></div>` +
+        MH.GLASS.map((d) => `<label class="srow slider"><div class="srow-t"><b>${esc(d.label)}</b></div><input type="range" data-g="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${gval(d)}" aria-label="${esc(d.label)}"><output>${gval(d)}</output></label>`).join('');
+    }
+    let ctl = '';
+    if (it.kind === 'toggle') ctl = sw(it.key, S[it.key], it.title);
+    else if (it.kind === 'select') ctl = `<select class="sel" data-key="${it.key}" aria-label="${esc(it.title)}">${it.opts.map(([v, l]) => `<option value="${v}" ${S[it.key] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    else if (it.kind === 'text') ctl = `<input class="field sm" data-key="${it.key}" maxlength="24" value="${esc(S[it.key])}" aria-label="${esc(it.title)}">`;
+    else if (it.kind === 'info') ctl = `<span class="srow-sum">${esc(it.val)}</span>`;
+    else if (it.kind === 'logo') ctl = `<img class="logo-prev" id="logoPrev" src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><label class="btn" tabindex="0">Choose image<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label><button class="btn ghost" id="logoReset">Reset</button>`;
+    return `<div class="srow">${left(it)}<div class="srow-c">${ctl}</div></div>`;
   }
 
+  // ---- page ----
+  const index = () => {
+    const out = [];
+    GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
+    Object.entries(PAGES).forEach(([id, p]) => p.items.forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    MH.GLASS.forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
+    return out;
+  };
+  const link = (r) => `<a class="srow" href="#/settings/${r.page}">${ic(r.icon)}<div class="srow-t"><b>${esc(r.title)}</b>${r.where ? `<span>${esc(r.where)}</span>` : ''}</div>${r.sum && !r.where ? `<span class="srow-sum">${esc(r.sum)}</span>` : ''}${ic('right', 'chev')}</a>`;
+
+  MH.pages.settings = (arg) => {
+    const all = pages(), page = all[arg];
+    if (page) {
+      const back = arg === 'glass' ? '#/settings/appearance' : '#/settings';
+      return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div><div class="slist">${page.items.map(itemHtml).join('')}</div></div>`, after: () => bindPage(arg) };
+    }
+    const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
+    return { html: `<div class="set-page"><div class="set-title"><h1>Settings</h1></div>
+      <label class="searchbox">${ic('search')}<input id="sq" type="search" placeholder="Search settings" autocomplete="off" aria-label="Search settings"></label><div id="sres">${main}</div></div>`,
+    after() {
+      const q = $('#sq'), res = $('#sres');
+      q.addEventListener('input', () => {
+        const t = q.value.trim().toLowerCase();
+        if (!t) { res.innerHTML = main; return; }
+        const hits = index().filter((r) => (r.title + ' ' + r.sum + ' ' + r.where).toLowerCase().includes(t));
+        res.innerHTML = hits.length ? `<div class="slist" style="margin-top:14px">${hits.map(link).join('')}</div>` : '<p class="set-empty">No settings match your search.</p>';
+      });
+    } };
+  };
+
+  function bindPage(arg) {
+    const root = $('.set-page');
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('.switch'); if (!b || b.dataset.key === 'rpc') return;
+      const on = !S[b.dataset.key]; set(b.dataset.key, on);
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    });
+    root.addEventListener('change', (e) => { if (e.target.matches('select[data-key]')) set(e.target.dataset.key, e.target.value); });
+    root.addEventListener('input', (e) => {
+      if (e.target.matches('input[data-key]')) set(e.target.dataset.key, e.target.value.slice(0, 24));
+      if (e.target.matches('input[data-g]')) {
+        S.glass = Object.assign({}, S.glass, { [e.target.dataset.g]: +e.target.value }); MH.saveSettings();
+        e.target.nextElementSibling.textContent = e.target.value; MH.emit('glass');
+      }
+    });
+    $('#glReset')?.addEventListener('click', () => { S.glass = {}; MH.saveSettings(); MH.emit('glass'); MH.refreshRoute(); });
+    const f = $('#logoFile');
+    if (f) {
+      f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
+      $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
+    }
+    if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
+  }
+
+  function set(key, v) {
+    S[key] = v;
+    if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
+    MH.saveSettings();
+    if (key === 'fx') MH.applyFx();
+    if (key === 'appName' || key === 'appLogo') MH.applyBrand();
+    MH.emit('settings');
+  }
+
+  // Crop to a centered square and downscale so localStorage stays small.
+  const toLogo = (file) => new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const w = im.naturalWidth || 128, h = im.naturalHeight || 128, side = Math.min(w, h);
+      c.getContext('2d').drawImage(im, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 128, 128); URL.revokeObjectURL(u); res(c.toDataURL('image/png'));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bad image')); };
+    im.src = u;
+  });
+
   // ---- Google ----
+  const desktopLogin = () => window.pywebview && window.pywebview.api && window.pywebview.api.google_login;
+
+  MH.refreshAccount = async () => {
+    const j = await MH.api('/api/muhae/google/status').catch(() => null);
+    if (j && j.status) MH.pls.status = j.status;
+    await Promise.all([MH.loadPlaylists(), MH.loadLikes()]);
+    MH.renderSidebar();
+    if ($('#gCard')) renderGoogle();
+    if (!location.hash.startsWith('#/settings')) MH.render();
+  };
+
+  // Desktop app: Google's own sign-in window. Browser: device-flow OAuth fallback on the account page.
+  MH.googleSignIn = async () => {
+    if (desktopLogin()) {
+      MH.$$('[data-gsign]').forEach((b) => { b.disabled = true; b.textContent = 'Waiting for sign-in...'; });
+      try {
+        const r = await window.pywebview.api.google_login();
+        r && r.success ? MH.toast('Signed in with Google') : MH.toast((r && r.error) || 'Sign-in was cancelled', 'err');
+      } catch (e) { MH.toast('Sign-in failed: ' + e.message, 'err'); }
+      await MH.refreshAccount();
+    } else if ($('#gMsg')) deviceFlow();
+    else location.hash = '#/settings/account';
+  };
+  MH.googleSignOut = async () => { await MH.api('/api/muhae/google/logout', {}); MH.toast('Google disconnected'); await MH.refreshAccount(); };
+
   async function renderGoogle(msg = '') {
     const box = $('#gCard'); if (!box) return;
     const j = await MH.api('/api/muhae/google/status').catch(() => null);
     const st = (j && j.status) || { logged_in: false };
     MH.pls.status = st; MH.renderSidebar();
-    const user = st.user && (typeof st.user === 'string' ? st.user : st.user.name || st.user.email || '');
-    box.innerHTML = `<div class="int-h">${ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Connected' + (user ? ' as ' + esc(user) : '') : 'Not connected'}</span></div>
-      ${st.logged_in ? '<button class="btn" id="gOut">Disconnect</button>' : '<button class="btn primary" id="gAuth">Authorize</button>'}</div>
-      <div class="int-note" id="gMsg">${msg}</div>`;
-    $('#gOut')?.addEventListener('click', async () => { await MH.api('/api/muhae/google/logout', {}); MH.toast('Google disconnected'); await MH.loadPlaylists(); renderGoogle(); });
-    $('#gAuth')?.addEventListener('click', authorize);
+    const u = MH.accountUser();
+    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) : 'Not signed in'}</span></div>
+      ${st.logged_in ? '<button class="btn" id="gOut">Disconnect</button>' : '<button class="btn primary" id="gAuth" data-gsign>Sign in with Google</button>'}</div><div class="int-note" id="gMsg">${msg}</div>`;
+    $('#gOut')?.addEventListener('click', MH.googleSignOut);
+    $('#gAuth')?.addEventListener('click', MH.googleSignIn);
   }
 
-  async function authorize() {
+  async function deviceFlow() {
     const w = window.open('', '_blank');               // opened at click time so the popup is not blocked
-    const btn = $('#gAuth'); btn.disabled = true;
+    const btn = $('#gAuth'); if (btn) btn.disabled = true;
     const j = await MH.api('/api/muhae/google/oauth/start', {}).catch((e) => ({ error: e.message }));
     if (j.need_credentials) {
-      if (w) w.close(); btn.disabled = false;
-      $('#gMsg').innerHTML = `<p class="warn">Google credentials are missing. Add <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> to <code>.env</code> (OAuth client type "TVs and Limited Input devices", YouTube Data API v3 enabled), then restart MuHae.</p>`;
+      if (w) w.close(); if (btn) btn.disabled = false;
+      $('#gMsg').innerHTML = '<p class="warn">Browser sign-in needs Google credentials: add <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> to <code>.env</code> (OAuth client type "TVs and Limited Input devices", YouTube Data API v3 enabled), then restart MuHae. The desktop app signs in without this.</p>';
       return;
     }
-    if (!j.success || !j.url) { if (w) w.close(); btn.disabled = false; return MH.toast(j.error || 'Could not start Google login', 'err'); }
+    if (!j.success || !j.url) { if (w) w.close(); if (btn) btn.disabled = false; return MH.toast(j.error || 'Could not start Google login', 'err'); }
     if (w) w.location.href = j.url;
     $('#gMsg').innerHTML = `<p>Enter this code on the Google page: <b class="code">${esc(j.user_code || '')}</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">Open page</a></p><p class="mut">Waiting for approval...</p>`;
     const end = Date.now() + (j.expires_in || 600) * 1000;
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       const p = await MH.api('/api/muhae/google/oauth/poll', {}).catch(() => ({}));
-      if (p.done || p.success === true && !p.pending) { clearInterval(pollTimer); MH.toast('Google connected'); await MH.loadPlaylists(); renderGoogle(); MH.loadLikes(); }
+      if (p.done || (p.success === true && !p.pending)) { clearInterval(pollTimer); MH.toast('Google connected'); MH.refreshAccount(); }
       else if (p.error || Date.now() > end) { clearInterval(pollTimer); renderGoogle(`<p class="warn">${esc(p.error || 'Login timed out. Try again.')}</p>`); }
     }, Math.max(2, j.interval || 5) * 1000);
   }
@@ -80,9 +203,9 @@
     const ui = r.user_info || {}, name = ui.global_name || ui.username || (typeof r.user === 'string' ? r.user : (r.user && r.user.username)) || '';
     const avatar = ui.avatar_url || (ui.id && ui.avatar ? `https://cdn.discordapp.com/avatars/${ui.id}/${ui.avatar}.png?size=64` : '');
     const status = !r.enabled ? 'Off' : r.connected ? 'Connected' + (name ? ' as ' + name : '') : 'Waiting for Discord...';
-    box.innerHTML = `<div class="int-h">${avatar ? `<img class="av" src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : ic('discord')}<div><b>Discord Rich Presence</b><span>${esc(status)}</span></div>${sw('rpcSw', r.enabled, 'Discord Rich Presence')}</div>
+    box.innerHTML = `<div class="int-h">${avatar ? `<img class="av" src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : ic('discord')}<div><b>Discord Rich Presence</b><span>${esc(status)}</span></div>${sw('rpc', r.enabled, 'Discord Rich Presence')}</div>
       <div class="int-note"><span class="mut">Shows what you are listening to on your Discord profile.</span></div>`;
-    $('#rpcSw').addEventListener('click', async () => {
+    $('[data-key=rpc]', box).addEventListener('click', async () => {
       const on = !MH.rpc.enabled;
       const t = await MH.api('/api/muhae/rpc/toggle', { enabled: on }).catch(() => null);
       MH.rpc.enabled = on; renderRpc();
@@ -90,22 +213,15 @@
       if (!t) MH.toast('Could not reach Discord RPC', 'err');
     });
   }
-  const pollRpc = () => { clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!drawer.hidden && !document.activeElement.closest('#rpcSw')) renderRpc(); }, 6000); };
 
-  // ---- open / close ----
-  MH.openSettings = () => {
-    if (!drawer.hidden) return;
-    lastFocus = document.activeElement; MH.closeMenu && MH.closeMenu();
-    shell(); drawer.hidden = false; scrim.hidden = false;
-    requestAnimationFrame(() => { drawer.classList.add('open'); scrim.classList.add('open'); });
-    $('#setClose').focus();
-  };
-  function close() {
-    drawer.classList.remove('open'); scrim.classList.remove('open'); clearInterval(rpcTimer); clearInterval(pollTimer);
-    setTimeout(() => { drawer.hidden = true; scrim.hidden = true; }, 260);
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
-  }
-  scrim.addEventListener('click', close);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden && !MH.$('.menu,.modal')) close(); });
+  // ---- sidebar account popover ----
+  $('#sbAcct').addEventListener('click', (e) => {
+    const u = MH.accountUser();
+    MH.menu(u.in
+      ? [{ head: u.name }, { label: 'Add Account', icon: 'plus', fn: MH.googleSignIn }, { label: 'Disconnect', icon: 'close', danger: true, fn: MH.googleSignOut }]
+      : [{ head: 'Guest' }, { label: 'Sign in with Google', icon: 'google', fn: MH.googleSignIn }, { label: 'Settings', icon: 'gear', fn: MH.openSettings }],
+    0, 0, e.currentTarget);
+  });
+
   MH.initIntegrations = async () => { const j = await MH.api('/api/muhae/rpc/status').catch(() => null); MH.rpc.enabled = !!(j && j.rpc && j.rpc.enabled); };
 })();
