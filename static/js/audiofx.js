@@ -178,7 +178,7 @@
   function run() {
     clearInterval(slTick);
     slTick = setInterval(() => {
-      const ms = left(), win = SL.track ? 8000 : Math.min(20000, SL.total / 2), k = isFinite(ms) ? Math.max(0, Math.min(1, ms / win)) : 1;
+      const ms = left(), win = SL.track ? 8000 : Math.min(8000, SL.total / 2), k = isFinite(ms) ? Math.max(0, Math.min(1, ms / win)) : 1;
       if (!SL.track && ms <= 0) return slFinish();
       P.setFade(k * k); MH.emit('sleep');
     }, 100);
@@ -201,12 +201,12 @@
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(true); });
     const m = await done; if (m >= 1 && m <= 720) sleepStart(m); else if (m != null) MH.toast('Enter 1 to 720 minutes', 'err');
   }
-  function sleepMenu(anchor) {
+  function sleepMenu(anchor, x = 0, y = 0) {
     const items = [{ head: SL.on ? 'Sleep timer: ' + label() : 'Sleep timer' }]
       .concat([5, 10, 15, 30, 45, 60].map((m) => ({ label: m + ' minutes', icon: 'moon', fn: () => sleepStart(m) })),
         [{ label: 'End of this song', icon: 'moon', fn: sleepTrack }, { label: 'Custom...', icon: 'sliders', fn: sleepCustom }]);
     if (SL.on) items.push('sep', { label: 'Turn off timer', icon: 'close', danger: true, fn: () => slStop(false) });
-    MH.menu(items, 0, 0, anchor);
+    MH.menu(items, x, y, anchor);
   }
 
   // ---- settings pages (rendered by settings.js) ----
@@ -230,6 +230,7 @@
     MH.on('sleep', stat);
   };
   fx.eqSummary = () => (eq().on ? eq().preset : 'Off');
+  fx.sleepMenu = sleepMenu;
   fx.sleepSummary = () => (SL.on ? label() + ' left' : 'Off');
 
   // ---- player buttons + chips ----

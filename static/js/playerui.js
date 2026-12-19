@@ -82,13 +82,20 @@
   let prevOpen = false, lastQId = '', dragFrom = -1;
   const longTime = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : '< 1 min'; };
   const qRow = (t, i, now) => `<div class="q-row ${now ? 'now' : ''} ${t.auto ? 'auto' : ''}" style="--i:${Math.min(Math.abs(i - P.index), 14)}" data-q="${i}" data-tid="${MH.esc(t.id)}" role="button" tabindex="0" ${now ? '' : 'draggable="true"'} aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
-      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span>${MH.img(t.thumbnail, 96)}<div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
+      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span><span class="q-cv">${MH.img(t.thumbnail, 96)}${now ? '' : `<span class="q-play" aria-hidden="true">${MH.ic('play')}</span>`}</span><div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
       <span class="q-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
-      ${now ? '' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue">${MH.ic('close')}</button>`}</div>`;
+      ${now ? '<i class="q-pg" aria-hidden="true"><i></i></i>' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue">${MH.ic('close')}</button>`}</div>`;
+  // Now playing card: elapsed / total and a thin progress bar, refreshed on each time tick while the queue is on screen
+  function qProgress() {
+    const r = $('.q-row.now', qBox); if (!r || !P.cur) return;
+    const d = a.duration || P.cur.duration || 0, c = a.currentTime || 0;
+    $('.q-pg i', r).style.transform = `scaleX(${d ? Math.min(1, c / d) : 0})`;
+    $('.q-d', r).textContent = d ? `${MH.fmt(c)} / ${MH.fmt(d)}` : '';
+  }
   function renderQueue() {
     if (fs.hidden && !(MH.panel && MH.panel.open && MH.panel.tab === 'queue')) return;
     const q = $('#qBox');
-    if (!P.queue.length) { q.innerHTML = '<p class="ly-msg">Queue is empty.</p>'; return; }
+    if (!P.queue.length) { q.innerHTML = `<div class="q-none">${MH.ic('queue')}<b>Nothing in the queue</b><span>Play a song, or add some with "Add to queue".</span></div>`; return; }
     const keep = $('.q-list', q), top = keep ? keep.scrollTop : 0;
     const prev = P.queue.slice(0, P.index), up = P.queue.slice(P.index + 1);
     const left = Math.max(0, (P.cur.duration || 0) - (a.currentTime || 0)) + up.reduce((n, t) => n + (t.duration || 0), 0);
@@ -96,14 +103,14 @@
     const upHtml = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); }).join('');
     q.classList.toggle('q-enter', qEnter);
     const paint = () => { q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
-      <button class="chip" data-qsave>Save as playlist</button><button class="chip" data-qclear ${P.queue.length > 1 ? '' : 'disabled'}>Clear</button></div>
+      <div class="q-tools"><button class="chip" data-qshuf title="Shuffle up next" ${up.length > 1 ? '' : 'disabled'}>${MH.ic('shuffle')}Shuffle</button><button class="chip" data-qsleep title="Sleep timer">${MH.ic('moon')}<span>${MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'}</span></button><button class="chip" data-qsave title="Save the queue as a playlist">${MH.ic('plus')}Save</button><button class="chip" data-qclear title="Clear up next" ${P.queue.length > 1 ? '' : 'disabled'}>${MH.ic('trash')}Clear</button></div></div>
       <div class="q-list">
       ${prev.length ? `<button class="q-sec q-fold" data-qprev aria-expanded="${prevOpen}">Previous tracks (${prev.length})${MH.ic(prevOpen ? 'down' : 'right')}</button>${prevOpen ? prev.map((t, i) => qRow(t, i)).join('') : ''}` : ''}
       <h4 class="q-sec">Now playing</h4>${qRow(P.cur, P.index, true)}
       <h4 class="q-sec">Up next</h4>${upHtml || '<p class="q-empty">Nothing up next.</p>'}
       <p class="q-hint">${S().autoplay ? 'Autoplay is on. Similar songs keep playing when the queue ends.' : 'Autoplay is off. Playback stops when the queue ends.'}
         <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
-    const list = $('.q-list', q), now = $('.q-row.now', list);
+    const list = $('.q-list', q), now = $('.q-row.now', list); qProgress();
     if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
     };
     // reorder / remove / add / undo on the same song: rows glide to their new places (a track change or first open re-renders plainly)
@@ -124,6 +131,13 @@
     P.clearQueue();
     MH.toast('Queue cleared', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
   }
+  function shuffleUpNext() {
+    const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id, up = P.queue.slice(P.index + 1);
+    if (up.length < 2) return;
+    for (let i = up.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [up[i], up[j]] = [up[j], up[i]]; }
+    P.queue = P.queue.slice(0, P.index + 1).concat(up); MH.emit('queue');
+    MH.toast('Up next shuffled', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
+  }
   async function saveQueue() {
     const name = await MH.prompt('Save queue as playlist', 'Playlist name', P.cur ? `Queue: ${P.cur.title}`.slice(0, 60) : 'My queue');
     if (!name) return;
@@ -137,7 +151,9 @@
   qBox.addEventListener('click', (e) => {
     const rm = e.target.closest('[data-qrm]');
     if (rm) return removeAt(+rm.dataset.qrm, rm.closest('.q-row'));
+    const sb = e.target.closest('[data-qsleep]'); if (sb) return MH.fx.sleepMenu(sb);
     if (e.target.closest('[data-qsave]')) return saveQueue();
+    if (e.target.closest('[data-qshuf]')) return shuffleUpNext();
     if (e.target.closest('[data-qclear]')) return clearQueue();
     if (e.target.closest('[data-qprev]')) { prevOpen = !prevOpen; return renderQueue(); }
     if (e.target.closest('[data-qauto]')) { S().autoplay = !S().autoplay; MH.saveSettings(); MH.emit('settings'); return renderQueue(); }
@@ -324,6 +340,7 @@
     const el = e.currentTarget, loud = !!(MH.fx && MH.fx.loudness());
     MH.trackMenu && MH.trackMenu(P.cur, el, { extra: [
       { label: 'Playback speed' + (P.speed !== 1 ? ` (${P.speed}x)` : ''), icon: 'clock', fn: () => setTimeout(() => speedMenu(el), 0) },
+      { label: 'Sleep timer' + (MH.fx.sleep.active() ? ': ' + MH.fx.sleep.label() : ''), icon: 'moon', fn: () => setTimeout(() => MH.fx.sleepMenu(el), 0) },
       { label: 'Loudness normalization: ' + (loud ? 'on' : 'off'), icon: 'vol', fn: () => MH.fx && MH.fx.setLoudness(!loud) },
     ] });
   });
@@ -366,17 +383,19 @@
       { label: liked ? 'Unlike' : 'Like', icon: 'star', fn: () => MH.toggleLike(P.cur) },
       { label: P.muted ? 'Unmute' : 'Mute', icon: P.muted ? 'mute' : 'vol', fn: () => P.setMuted(!P.muted) },
       'sep',
+      { label: 'Sleep timer...', icon: 'moon', fn: () => setTimeout(() => MH.fx.sleepMenu(null, e.clientX, e.clientY - 8), 0) },
       { label: 'Open full-screen player', icon: 'monitor', fn: () => MH.openFS() },
       { label: 'Lyrics', icon: 'lyrics', fn: () => MH.openLyricsPanel('lyrics') }, { label: 'Queue', icon: 'queue', fn: () => MH.openLyricsPanel('queue') },
       'sep',
       { label: 'More options...', icon: 'more', fn: () => MH.trackMenu(P.cur, null, {}, { x: e.clientX, y: e.clientY }) },
     ], e.clientX, e.clientY - 8);
   });
+  MH.on('sleep', () => { const s = $('[data-qsleep] span', qBox); if (s) s.textContent = MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'; });
   MH.on('mode', syncVol);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fs.hidden && !$('.menu:not(.out),.modal:not(.out)')) MH.closeFS(); });
 
   MH.on('track', renderTrack); MH.on('state', renderState); MH.on('mode', renderMode);
-  MH.on('time', renderTime); MH.on('like', renderLike); MH.on('queue', renderQueue);
+  MH.on('time', renderTime); MH.on('time', qProgress); MH.on('like', renderLike); MH.on('queue', renderQueue);
   MH.on('track', () => { MH.$$('[data-id]').forEach((el) => el.classList.toggle('now', !!P.cur && el.dataset.id === P.cur.id)); });
   renderMode();
 })();

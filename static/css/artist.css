@@ -11,16 +11,18 @@
 .main.pg-on { background: linear-gradient(180deg, var(--pg-a) 0, var(--pg-b) 720px) 0 0 / 100% 720px no-repeat local, var(--pg-b); }
 .page:has(> .pg) { padding: 0 0 140px; max-width: none; }
 .pg { color: var(--tx); min-height: 60vh; }
-.pg-body { padding: 0 36px; max-width: 1500px; }
+.pg-body { padding: 0 var(--pad); max-width: 1500px; }
 .pg .btn.primary { background: var(--pg-pbg, #fff); color: var(--pg-pfg, #000); }
 .pg .car-btn { background: var(--pg-a, var(--s3)); color: var(--tx); }
 .pg-img { opacity: 0; transition: opacity .5s var(--ease); }
 .pg-img.ld { opacity: 1; }
 
 /* back + sticky title bar */
-.pg-bar { position: sticky; top: var(--top-h); z-index: 6; height: 56px; margin-bottom: -56px; display: flex; align-items: center; gap: 12px; padding: 0 20px;
+/* tinted pages start at y=0 (hero/tint under the window controls): the topbar spacer collapses and the bar owns that strip */
+.main:has(.page > .pg) > .topbar { margin-bottom: calc(-1 * var(--top-h)); }
+.pg-bar { position: sticky; top: 0; z-index: 6; height: calc(56px + var(--top-h)); margin-bottom: calc(-56px - var(--top-h)); display: flex; align-items: center; gap: 12px; padding: var(--top-h) 20px 0; box-sizing: border-box;
   transition: background .25s, box-shadow .25s; }
-.pg-bar.solid { background: color-mix(in srgb, var(--pg-a, #1c1c1e) 78%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 1px 0 var(--line); }
+.pg-bar.solid { background: color-mix(in srgb, var(--pg-a, #1c1c1e) 88%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 1px 0 var(--line); }
 .pg-back { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--pg-bar, rgba(0, 0, 0, .35)); color: var(--tx);
   backdrop-filter: blur(14px) saturate(1.5); border: 1px solid var(--line); transition: transform .15s, background .15s; }
 .pg-back:hover { transform: scale(1.06); } .pg-back:active { transform: scale(.94); }
@@ -28,7 +30,7 @@
 .pg-bar.solid .pg-bar-t { opacity: 1; transform: none; }
 
 /* artist hero */
-.pg-hero { position: relative; height: clamp(310px, 36vw, 540px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; overflow: hidden; margin-bottom: 14px; }
+.pg-hero { position: relative; height: calc(clamp(310px, 36vw, 540px) + var(--top-h)); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; overflow: hidden; margin-bottom: 14px; }
 .pg-himg, .pg-blur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; -webkit-mask-image: linear-gradient(#000 50%, transparent 100%); mask-image: linear-gradient(#000 50%, transparent 100%); }
 .pg-blur { inset: -12%; width: 124%; height: 124%; filter: blur(46px) saturate(1.35); }
 .pg-blur.ld { opacity: .6; }
@@ -74,3 +76,12 @@
 .menu .mthumb { width: 26px; height: 26px; border-radius: 6px; overflow: hidden; flex: none; display: grid; place-items: center; background: var(--s3); color: var(--mu); }
 .menu .mthumb .cv { width: 26px; height: 26px; border-radius: 6px; }
 .menu .mthumb .ic { width: 14px; height: 14px; }
+
+/* ambient: the sidebar glows softly with the page tint (artist / album / playlist). One pseudo-element, opacity + registered colour cross-fade. */
+@property --amb { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.sidebar { isolation: isolate; transition: --amb .4s var(--ease); }
+.sidebar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .4s var(--ease);
+  background: radial-gradient(150% 55% at 0 0, var(--amb) 0, transparent 100%); }
+html.amb-on .sidebar::before { opacity: .17; }
+html[data-fx="lite"] .sidebar, html[data-fx="lite"] .sidebar::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .sidebar, .sidebar::before { transition: none; } }

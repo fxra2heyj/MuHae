@@ -4,11 +4,11 @@ VSVersionInfo(
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'JoeeJu'),
       StringStruct('FileDescription', 'MuHae'),
-      StringStruct('FileVersion', '0.1.5.0'),
+      StringStruct('FileVersion', '0.1.6.0'),
       StringStruct('InternalName', 'MuHae'),
       StringStruct('OriginalFilename', 'MuHae.exe'),
       StringStruct('ProductName', 'MuHae'),
-      StringStruct('ProductVersion', '0.1.5-alpha')])]),
+      StringStruct('ProductVersion', '0.1.6-alpha')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
 )

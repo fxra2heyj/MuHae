@@ -24,3 +24,7 @@ window.json
 desktop.json
 crash.log
 updates/
+
+# cache runtime
+cache_artist.json
+cache_trackmeta.json

@@ -125,9 +125,10 @@
     if (!th) return MH.clearTint();
     tintOn = true; main.classList.add('pg-on'); main.classList.toggle('pg-pale', th.pale);
     main.style.setProperty('--pg-a', th.a); main.style.setProperty('--pg-b', th.b);
+    const de = document.documentElement; de.style.setProperty('--amb', th.a); de.classList.add('amb-on');
   };
   MH.clearTint = () => {
-    if (!tintOn) return; tintOn = false;
+    if (!tintOn) return; tintOn = false; document.documentElement.classList.remove('amb-on');
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#1c1c1e';
     main.style.setProperty('--pg-a', bg); main.style.setProperty('--pg-b', bg);
     tintTimer = setTimeout(() => { main.classList.remove('pg-on', 'pg-pale'); main.style.removeProperty('--pg-a'); main.style.removeProperty('--pg-b'); }, 800);
@@ -150,7 +151,7 @@
   // The page bar turns solid once the big title has scrolled away.
   function stickyBar(pg, target) {
     const b = $('.pg-bar', pg), t = $(target, pg); if (!b || !t || !('IntersectionObserver' in window)) return;
-    new IntersectionObserver(([e]) => b.classList.toggle('solid', !e.isIntersecting && e.boundingClientRect.top < 0), { root: main, rootMargin: '-64px 0px 0px 0px' }).observe(t);
+    new IntersectionObserver(([e]) => b.classList.toggle('solid', !e.isIntersecting && e.boundingClientRect.top < 0), { root: main, rootMargin: '-100px 0px 0px 0px' }).observe(t);
   }
   const root = () => $('.pg', $('#view'));
   const skip = (h) => h.replace(/\s+/g, ' ');

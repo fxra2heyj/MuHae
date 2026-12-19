@@ -24,7 +24,7 @@
     { g: 'Navigation', keys: ['Q'], label: 'Up Next panel on / off' },
     { g: 'Navigation', keys: ['Esc'], label: 'Close full-screen player, lyrics panel, menus and dialogs' },
     { g: 'Navigation', keys: ['/'], label: 'Search' },
-    { g: 'Navigation', keys: ['Ctrl', 'K'], label: 'Search' },
+    { g: 'Navigation', keys: ['Ctrl', 'K'], label: 'Command palette: commands and songs' },
     { g: 'Navigation', keys: ['Ctrl', ','], label: 'Open Settings' },
     { g: 'Navigation', keys: ['?'], label: 'Show keyboard shortcuts' },
   ];
@@ -42,7 +42,7 @@
   };
   MH.showShortcuts = toggleSheet;
 
-  const typing = (el) => !!el && (/^(input|textarea|select)$/i.test(el.tagName) || el.isContentEditable);
+  const typing = (el) => !!el && (/^(input|textarea|select)$/i.test(el.tagName) || el.getAttribute('role') === 'combobox' || el.isContentEditable);
   const inSlider = (el) => !!el.closest && !!el.closest('[role=slider],input[type=range]');
   const isFS = () => { const f = document.getElementById('fs'); return !!f && !f.hidden; };
 
@@ -55,7 +55,7 @@
     const toast = (m) => MH.toast(m);
 
     if (ctrl) {
-      if (k === 'k' || k === 'K') return used() && MH.focusSearch();
+      if (k === 'k' || k === 'K') return used() && (MH.cmdk ? MH.cmdk.toggle() : MH.focusSearch());
       if (k === ',') return used() && MH.openSettings();
       if (k === 'Enter') return used() && (isFS() ? MH.closeFS() : MH.openFS());
       if (typing(el) || e.shiftKey) return;

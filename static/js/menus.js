@@ -12,7 +12,7 @@
     const m = menuEl = document.createElement('div');
     m.className = 'menu'; m.setAttribute('role', 'menu');
     m.innerHTML = items.map((it, i) => (it === 'sep' ? '<hr>' : it.head ? `<div class="mhead">${MH.esc(it.head)}</div>` :
-      `<button role="menuitem" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.thumb !== undefined ? `<span class="mthumb">${it.thumb ? MH.img(it.thumb, 56) : MH.ic(it.icon || 'playlist')}</span>` : it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
+      `<button role="${it.icon === 'check' ? 'menuitemradio" aria-checked="true' : 'menuitem'}" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.thumb !== undefined ? `<span class="mthumb">${it.thumb ? MH.img(it.thumb, 56) : MH.ic(it.icon || 'playlist')}</span>` : it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
     document.body.appendChild(m);
     if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - m.offsetWidth; y = r.bottom + 6; }
     // Keep inside the viewport; flip above when there is no room below.
@@ -27,13 +27,18 @@
       const bs = MH.$$('button', m), i = bs.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); bs[e.key === 'Home' ? 0 : bs.length - 1].focus(); }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {   // typeahead
+        const t = e.key.toLowerCase(), n = [...bs.slice(i + 1), ...bs.slice(0, i + 1)].find((b) => b.textContent.trim().toLowerCase().startsWith(t));
+        if (n) { e.preventDefault(); n.focus(); }
+      }
     });
     MH.$('button', m)?.focus({ preventScroll: true });
     return m;
   };
   document.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
-  window.addEventListener('blur', closeMenu);
+  window.addEventListener('blur', closeMenu); window.addEventListener('hashchange', closeMenu);
   document.addEventListener('scroll', (e) => { if (!(e.target.closest && e.target.closest('#fs'))) closeMenu(); }, true);   // lyrics auto-scroll must not close menus
 
   // ---- modal ----

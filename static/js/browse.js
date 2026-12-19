@@ -256,7 +256,7 @@
 
   // ---------- search ----------
   pages.search = (arg, qs) => ({
-    html: `${U.title('Search')}<div class="sbox"><label class="searchbox">${ic('search')}<input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" placeholder="Songs, albums, artists, playlists" autocomplete="off" aria-label="Search" value="${esc(qs.get('q') || '')}"></label><div class="sugg" id="sugg" role="listbox" aria-label="Suggestions" hidden></div></div><div class="chips" id="chips" role="tablist" aria-label="Result type" hidden></div><div id="results"></div>`,
+    html: `${U.title('Search')}<div class="sbox"><label class="searchbox">${ic('search')}<input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" placeholder="Songs, albums, artists, playlists" autocomplete="off" aria-label="Search" value="${esc(qs.get('q') || '')}"><button type="button" class="kbd-hint" data-act="cmdk" aria-label="Open command palette, Ctrl K" title="Command palette"><kbd>Ctrl</kbd><kbd>K</kbd></button></label><div class="sugg" id="sugg" role="listbox" aria-label="Suggestions" hidden></div></div><div class="chips" id="chips" role="tablist" aria-label="Result type" hidden></div><div id="results"></div>`,
     after: searchPage,
   });
   let rerun = null; A.sretry = () => rerun && rerun();
