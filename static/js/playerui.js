@@ -81,8 +81,8 @@
   // ---- queue panel: Previous / Now playing / Up next, drag to reorder, remove with undo, save as playlist ----
   let prevOpen = false, lastQId = '', dragFrom = -1;
   const longTime = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : '< 1 min'; };
-  const qRow = (t, i, now) => `<div class="q-row ${now ? 'now' : ''} ${t.auto ? 'auto' : ''}" style="--i:${Math.min(Math.abs(i - P.index), 14)}" data-q="${i}" role="button" tabindex="0" ${now ? '' : 'draggable="true"'} aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
-      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span>${MH.img(t.thumbnail, 96)}<div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.esc(t.artist)}</span></div>
+  const qRow = (t, i, now) => `<div class="q-row ${now ? 'now' : ''} ${t.auto ? 'auto' : ''}" style="--i:${Math.min(Math.abs(i - P.index), 14)}" data-q="${i}" data-tid="${MH.esc(t.id)}" role="button" tabindex="0" ${now ? '' : 'draggable="true"'} aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
+      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span>${MH.img(t.thumbnail, 96)}<div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
       <span class="q-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
       ${now ? '' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue">${MH.ic('close')}</button>`}</div>`;
   function renderQueue() {
@@ -95,7 +95,7 @@
     let autoMark = false;
     const upHtml = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); }).join('');
     q.classList.toggle('q-enter', qEnter);
-    q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
+    const paint = () => { q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
       <button class="chip" data-qsave>Save as playlist</button><button class="chip" data-qclear ${P.queue.length > 1 ? '' : 'disabled'}>Clear</button></div>
       <div class="q-list">
       ${prev.length ? `<button class="q-sec q-fold" data-qprev aria-expanded="${prevOpen}">Previous tracks (${prev.length})${MH.ic(prevOpen ? 'down' : 'right')}</button>${prevOpen ? prev.map((t, i) => qRow(t, i)).join('') : ''}` : ''}
@@ -105,15 +105,19 @@
         <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
     const list = $('.q-list', q), now = $('.q-row.now', list);
     if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
+    };
+    // reorder / remove / add / undo on the same song: rows glide to their new places (a track change or first open re-renders plainly)
+    if (!qEnter && P.cur && lastQId === P.cur.id && keep) MH.flip(q, '.q-row', paint, (el) => el.dataset.tid); else paint();
   }
   function removeAt(idx, row) {
     const t = P.queue[idx];
     const done = () => { const rt = P.removeAt(idx); if (rt) MH.toast('Removed from queue', '', { action: { label: 'Undo', fn: () => P.insertAt(idx, rt) } }); };
     if (!t) return;
     if (MH.lite() || !row) return done();
-    row.style.pointerEvents = 'none'; row.style.overflow = 'hidden';
-    row.animate([{ height: row.offsetHeight + 'px', opacity: 1, transform: 'none' }, { height: 0, opacity: 0, transform: 'translateX(24px)', paddingTop: 0, paddingBottom: 0 }],
-      { duration: 240, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(done).catch(done);
+    // slide out (transform/opacity only); the re-render then glides the rows below up (MH.flip)
+    row.style.pointerEvents = 'none';
+    row.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }],
+      { duration: 180, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(done).catch(done);
   }
   function clearQueue() {
     const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id;
@@ -298,8 +302,8 @@
 
   // ---- wiring ----
   $('#fsClose').addEventListener('click', MH.closeFS);
-  $('#miniOpen').addEventListener('click', () => MH.openFS());
-  $('#miniMid').addEventListener('click', (e) => { if (!e.target.closest('.scrub,button')) MH.openFS(); });
+  // full screen opens from the cover only: the title and artist next to it are links (album / artist page)
+  $('#miniMid').addEventListener('click', (e) => { if (e.target.closest('.mini-cv') && !e.target.closest('button')) MH.openFS(); });
   $('#mLyrics').addEventListener('click', () => MH.toggleLyricsPanel('lyrics'));
   $('#mQueue').addEventListener('click', () => MH.toggleLyricsPanel('queue'));
   $('#miniFs').addEventListener('click', (e) => { e.stopPropagation(); MH.openFS(); });

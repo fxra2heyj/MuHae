@@ -15,9 +15,14 @@
     if (off && !bar) {
       bar = document.createElement('div'); bar.className = 'netbar'; bar.setAttribute('role', 'status');
       bar.innerHTML = `${ic('info')}<span>You're offline - Downloads still work</span><button class="btn" id="netRetry">Retry</button>`;
-      document.body.appendChild(bar); MH.fadeIn(bar);
+      document.body.appendChild(bar);
+      const c = 'translateX(-50%)';   // the banner is centred with a transform, so the slide keeps it
+      bar.animate(MH.lite() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: c + ' translateY(-10px)' }, { opacity: 1, transform: c }], { duration: MH.lite() ? 150 : 320, easing: 'cubic-bezier(.22,1,.36,1)' });
       $('#netRetry', bar).addEventListener('click', retry);
-    } else if (!off && bar) { bar.remove(); bar = null; }
+    } else if (!off && bar) {
+      const b = bar; bar = null; b.style.pointerEvents = 'none';
+      b.animate([{ opacity: 1 }, { opacity: 0, transform: MH.lite() ? 'translateX(-50%)' : 'translateX(-50%) translateY(-8px)' }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).finished.then(() => b.remove(), () => b.remove());
+    }
   };
   async function retry() {
     const b = $('#netRetry'); if (b) b.disabled = true;
@@ -220,7 +225,7 @@
       else if (gl) { S.glassOn = gl.dataset.gl === '1'; MH.saveSettings(); MH.emit('settings'); draw(); }
     });
     c.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeWelcome(); } });
-    document.body.appendChild(c); draw(); MH.fadeIn(c);
+    document.body.appendChild(c); draw(); MH.slideIn(c);
   };
   setTimeout(() => care.welcome(false), 900);
 })();

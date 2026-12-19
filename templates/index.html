@@ -9,10 +9,14 @@
 <link rel="icon" id="favicon" href="/static/icons/icon-192.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/type.css">
 <link rel="stylesheet" href="/static/css/app.css">
 <link rel="stylesheet" href="/static/css/browse.css">
 <link rel="stylesheet" href="/static/css/lyrics.css">
 <link rel="stylesheet" href="/static/css/panel.css">
+<link rel="stylesheet" href="/static/css/artist.css">
+<link rel="stylesheet" href="/static/css/album.css">
+<link rel="stylesheet" href="/static/css/integrations.css">
 <script>try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem("muhae.settings"))||{}).theme||"gray"}catch(e){}</script>
 <script defer src="/static/js/util.js"></script>
 <script defer src="/static/js/shell.js"></script>
@@ -26,9 +30,11 @@
 <script defer src="/static/js/menus.js"></script>
 <script defer src="/static/js/pages.js"></script>
 <script defer src="/static/js/browse.js"></script>
+<script defer src="/static/js/artist.js"></script>
 <script defer src="/static/js/lg_live.js"></script>
 <script defer src="/static/js/glass.js"></script>
 <script defer src="/static/js/settings.js"></script>
+<script defer src="/static/js/rpc.js"></script>
 <script defer src="/static/js/updater.js"></script>
 <script defer src="/static/js/shortcuts.js"></script>
 <script defer src="/static/js/care.js"></script>
@@ -127,7 +133,7 @@
   <div class="mini-mid" id="miniMid">
     <span class="mini-cv" id="miniCv"><img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"><button class="cv-fs" id="miniFs" aria-label="Full screen" title="Full screen"><svg class="ic"><use href="#i-expand"/></svg></button></span>
     <div class="mini-col">
-      <button class="mini-txt" id="miniOpen" aria-label="Open full-screen player"><b id="miniTitle"></b><span id="miniArtist"></span></button>
+      <div class="mini-txt" id="miniOpen"><b id="miniTitle"></b><span id="miniArtist"></span></div>
       <div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
     </div>
   </div>

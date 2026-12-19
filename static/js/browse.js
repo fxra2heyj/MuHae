@@ -38,9 +38,11 @@
       after() {
         const st = { q: '', sort: MH.store.get('sort.' + o.key, 'added') }; if (!sorts[st.sort]) st.sort = 'added';
         const all = o.items.slice(), lv = $('#lv'), btn = $('#lvSort');
-        const draw = () => {
+        // after the first paint, filter / sort / reorder glide rows to their new positions (MH.flip)
+        const draw = () => (lv.querySelector('.trow') ? MH.flip(lv, '.trow', paint) : paint());
+        const paint = () => {
           if (!sorts[st.sort]) st.sort = Object.keys(sorts)[0];   // saved sort may not exist on this page
-          let a = st.q ? all.filter((t) => o.text(t).includes(st.q)) : all.slice();
+          let a =st.q ? all.filter((t) => o.text(t).includes(st.q)) : all.slice();
           const f = sorts[st.sort] && sorts[st.sort][1]; if (f) a = a.slice().sort(f);
           cv = { arr: o.tracks ? a : [] };
           LV.reorderable = !!o.drag && !st.q && st.sort === 'added';
@@ -135,15 +137,15 @@
       render: (a) => U.trackList(a, { pl: own ? id : '', max: 100 }), count: summary,
     }) : { html: fav ? U.empty('star', 'No liked songs yet', 'Tap the star on any song to save it here.') : U.empty('playlist', 'This playlist is empty', 'Add songs from any song menu.') };
     return {
-      html: `<div class="hero">${heroCover(cover, fav ? 'star' : 'playlist')}<div class="hero-in"><p class="kicker">Playlist</p><h1>${esc(name)}</h1><p class="sub">${summary(tracks)}</p>${tracks.length ? acts(menu) : menu ? `<span class="hero-act">${menu}</span>` : ''}</div></div>${body.html}`,
-      after() { cv = { arr: tracks }; LV = null; if (body.after) body.after(); },
+      html: `<div class="pg pg-pl"><div class="pg-body">${MH.plHeader({ id, name, cover: fav ? '' : j.thumbnail || (cover && !/unsplash/.test(cover) ? cover : ''), tracks, fav, sub: summary(tracks), acts: tracks.length ? acts(menu).replace('class="hero-act"', 'class="al-act"') : menu ? `<span class="al-act">${menu}</span>` : '' })}${body.html}</div></div>`,
+      after() { cv = { arr: tracks }; LV = null; if (body.after) body.after(); MH.plTint(fav ? '' : MH.plThumbUrl({ id, thumbnail: j.thumbnail || cover, tracks })); },
     };
   };
   pages.playlists = () => {
     const all = [...MH.pls.local, ...MH.pls.google];
     const cards = all.map((p) => {
       const fav = p.id === 'fav-01', sub = Array.isArray(p.tracks) ? `${p.tracks.length} song${p.tracks.length === 1 ? '' : 's'}` : (p.count ? String(p.count) : 'Playlist');
-      return `<div class="card" role="button" tabindex="0" data-act="openpl" data-pid="${esc(p.id)}"><div class="card-img">${p.thumbnail && !fav ? MH.img(p.thumbnail, 400) : `<div class="cv ph">${ic(fav ? 'star' : 'playlist')}</div>`}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(fav ? 'Liked Music' : p.title)}</b><span>${esc(sub)}</span></div>`;
+      return `<div class="card" role="button" tabindex="0" data-act="openpl" data-pid="${esc(p.id)}"><div class="card-img">${MH.plCover(p, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(fav ? 'Liked Music' : p.title)}</b><span>${esc(sub)}</span></div>`;
     }).join('');
     return U.title('All Playlists', 'Right-click a playlist to rename, duplicate or delete it') + `<div class="grid-art">${cards}<div class="card" role="button" tabindex="0" data-act="newpl"><div class="card-img"><div class="cv ph add">${ic('plus')}</div></div><b>New playlist</b><span>Create</span></div></div>`;
   };
@@ -208,12 +210,12 @@
   };
 
   // ---------- multi-select + bulk bar, double-click, Enter ----------
-  const bar = Object.assign(document.createElement('div'), { className: 'selbar', hidden: true });
+  const bar = Object.assign(document.createElement('div'), { className: 'selbar' });
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Selected songs'); document.body.appendChild(bar);
   const selected = () => $$('.trow.picked').map((el) => (MH.rowTrack(el) || {}).track).filter(Boolean);
   let anchor = null;
   function updateBar() {
-    const n = $$('.trow.picked').length; bar.hidden = n < 2; if (n < 2) return;
+    const n = $$('.trow.picked').length; bar.classList.toggle('on', n >= 2); if (n < 2) return;   // slides in/out via CSS; content stays while it leaves
     const host = $('.trow.picked').closest('[data-pl]'), pl = host && host.dataset.pl;
     bar.innerHTML = `<b>${n} selected</b><button class="btn" data-act="bk" data-k="queue">${ic('queue')}Add to queue</button><button class="btn" data-act="bk" data-k="pl">${ic('playlist')}Add to playlist</button>
       <button class="btn" data-act="bk" data-k="dl">${ic('download')}Download</button><button class="btn" data-act="bk" data-k="like">${ic('star')}Like</button>
@@ -264,7 +266,7 @@
     const recents = () => MH.store.get('recent.search', []), setRecents = (r) => MH.store.set('recent.search', r.slice(0, 10));
     const remember = (t) => { t = (t || '').trim(); if (t) setRecents([t, ...recents().filter((x) => x.toLowerCase() !== t.toLowerCase())]); };
     const row = (t, i, recent) => `<div class="sg" role="option" id="sg${i}" data-q="${esc(t)}">${ic(recent ? 'clock' : 'search')}<span>${esc(t)}</span>${recent ? `<button class="sg-x" data-rm="${esc(t)}" tabindex="-1" aria-label="Remove ${esc(t)} from recent searches">${ic('close')}</button>` : ''}</div>`;
-    const open = (html) => { sg.innerHTML = html; sg.hidden = !html; q.setAttribute('aria-expanded', String(!!html)); q.removeAttribute('aria-activedescendant'); ai = -1; };
+    const open = (html) => { sg.classList.toggle('fresh', !!html && sg.hidden); sg.innerHTML = html; sg.hidden = !html; q.setAttribute('aria-expanded', String(!!html)); q.removeAttribute('aria-activedescendant'); ai = -1; };
     const close = () => open('');
     const showRecents = () => { const r = recents(); open(r.length ? `<div class="sg-h"><span>Recent searches</span><button data-clear>Clear</button></div>${r.map((t, i) => row(t, i, true)).join('')}` : ''); };
     const mark = () => { const it = $$('.sg', sg); it.forEach((e, i) => e.classList.toggle('act', i === ai)); if (it[ai]) { q.setAttribute('aria-activedescendant', it[ai].id); it[ai].scrollIntoView({ block: 'nearest' }); } };
@@ -379,13 +381,20 @@
   };
   A.homerefresh = async (el) => { el.classList.add('spin'); await MH.getHome(true).catch(() => null); MH.render(); };
   A.sectoggle = (el) => {
-    const s = el.closest('.sec'), on = s.classList.toggle('collapsed'), col = MH.store.get('home.collapsed', {});
+    const s = el.closest('.sec'), body = $('.sec-body', s), on = !s.classList.contains('collapsed'), col = MH.store.get('home.collapsed', {});
+    // one-off height glide (not per-frame JS); the chevron turns right away via .folding
+    const E = 'cubic-bezier(.22,1,.36,1)', fin = () => { body.style.overflow = ''; s.classList.remove('folding'); };
+    if (body && !MH.lite()) {
+      body.style.overflow = 'hidden';
+      if (on) { s.classList.add('folding'); body.animate([{ height: body.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 260, easing: E }).finished.then(() => { s.classList.add('collapsed'); fin(); }, fin); }
+      else { s.classList.remove('collapsed'); const h = body.offsetHeight; body.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 260, easing: E }).finished.then(fin, fin); }
+    } else s.classList.toggle('collapsed', on);
     on ? (col[s.dataset.sec] = 1) : delete col[s.dataset.sec]; MH.store.set('home.collapsed', col); el.setAttribute('aria-expanded', String(!on));
   };
 
   // Playlists load after the first route render on startup; redraw a playlist page once they arrive so ownership (reorder/remove) is known.
   let plSeen = '';
-  MH.on('playlists', () => { const k = MH.pls.local.map((p) => p.id).join(); if (k !== plSeen && /^pl\//.test(U.routeKey())) MH.render(); plSeen = k; });
+  MH.on('playlists', () => { const k = MH.pls.local.map((p) => p.id).join(); if (k !== plSeen && /^pl\//.test(U.routeKey())) MH.render({ soft: true }); plSeen = k; });
 
   // ---------- remember scroll position (back/forward and in-place refreshes) ----------
   const saved = new Map(); let curId = 0, navigating = false, seq = 0;

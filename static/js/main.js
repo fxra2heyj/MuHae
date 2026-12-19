@@ -14,5 +14,6 @@
   document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('input[type=range]')) fillRange(e.target); }, true);
   new MutationObserver(() => MH.$$('input[type=range]:not([data-rf])').forEach((el) => { el.dataset.rf = 1; fillRange(el); })).observe(document.body, { childList: true, subtree: true });
   MH.$$('input[type=range]').forEach((el) => { el.dataset.rf = 1; fillRange(el); });
-  MH.api('/api/muhae/google/status').then((j) => { if (j && j.status) { MH.pls.status = j.status; MH.renderSidebar(); } }).catch(() => {});
+  const acct = (n) => MH.api('/api/muhae/google/status').then((j) => { if (j && j.status) { (MH.saveAcct || ((s) => { MH.pls.status = s; }))(j.status); MH.renderSidebar(); } else throw 0; }).catch(() => { if (n < 5) setTimeout(() => acct(n + 1), 2000 * (n + 1)); });   // backend may still be booting
+  acct(0);
 })();

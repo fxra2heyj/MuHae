@@ -1,0 +1,65 @@
+/* Settings > Account & Integrations and Discord Rich Presence editor. Loaded after app.css. */
+.slist:empty { display: none; }
+.sgroup-l:first-child { margin-top: 4px; }
+
+/* integration cards live inside the grouped list: no second box, no doubled border */
+.srow.card { padding: 0; display: block; }
+.srow.card > .int { background: none; border-radius: 0; margin: 0; padding: 0; width: 100%; }
+.srow.card .int-h { padding: 13px 16px; min-height: 64px; gap: 14px; }
+.srow.card .int-h > .ic { width: 36px; height: 36px; padding: 7px; border-radius: 10px; flex: none; }
+.srow.card .int-h > .tile { width: 36px; height: 36px; border-radius: 10px; }
+.srow.card .int-h .av { width: 36px; height: 36px; flex: none; }
+.srow.card .int-h > div { gap: 2px; }
+.srow.card .int-h b { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
+.srow.card .int-h > div > span { line-height: 1.4; }
+.srow.card .int-h .btn { flex: none; }
+.srow.card .int-note:not(:empty) { margin: 0; padding: 0 16px 14px 66px; }
+.int-note .warn, .srow-t .warn, .rp-errtx { color: #ff8a9b; }
+
+/* status chip with colored dot */
+.stc { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px !important; font-weight: 600; line-height: 1; white-space: nowrap; background: rgba(255, 255, 255, .08); color: var(--tx2) !important; }
+.stc i { width: 7px; height: 7px; border-radius: 50%; background: #8e8e93; flex: none; }
+.stc.ok { background: rgba(48, 209, 88, .14); color: #5ee08a !important; } .stc.ok i { background: #30d158; box-shadow: 0 0 0 3px rgba(48, 209, 88, .18); }
+.stc.warn { background: rgba(255, 159, 10, .14); color: #ffb340 !important; } .stc.warn i { background: #ff9f0a; }
+
+/* ---- Rich Presence editor ---- */
+.set-page:has(.rp-root) { max-width: 1080px; }
+.rp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 28px; align-items: start; }
+.rp-pv { order: -1; margin-bottom: 8px; }
+@media (min-width: 1000px) { .rp-grid { grid-template-columns: minmax(0, 1fr) 340px; } .rp-pv { order: 0; position: sticky; top: 12px; margin-top: 26px; } }
+.srow.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.srow.col[hidden], [data-vis][hidden] { display: none; }
+.rp-lab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rp-lab .field { flex: 1; }
+.srow.col .field { height: 38px; border-radius: 10px; background: var(--s3); }
+.field.bad { border-color: #ff5a6e; }
+.rp-cnt { font-size: 11.5px; color: var(--mu); font-variant-numeric: tabular-nums; flex: none; } .rp-cnt.full { color: #ffb340; }
+.rp-err { font-size: 12px; color: #ff8a9b; }
+.rp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-chip { height: 24px; padding: 0 9px; border-radius: 999px; background: var(--s3); color: var(--tx2); font: 500 11.5px ui-monospace, Consolas, monospace; transition: background .15s, color .15s; }
+.rp-chip.wide { font-family: inherit; font-weight: 600; }
+.rp-chip:hover { background: var(--s4); color: var(--tx); }
+.rp-pre .seg { background: var(--s3); }
+.rp-note { min-height: 0; padding-top: 10px; padding-bottom: 10px; } .rp-note span { font-size: 12.5px; color: var(--mu); line-height: 1.45; }
+.rp-hint { font-size: 12px; color: var(--mu); line-height: 1.5; margin: 10px 4px 0; }
+.rp-pvh { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; } .rp-pvh b { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--mu); }
+.rp-pvh .seg { background: var(--s3); }
+
+/* Discord-style activity card */
+.dc-card { background: #111214; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(255, 255, 255, .06); color: #dbdee1; }
+.dc-card.empty { flex-direction: row; align-items: center; gap: 10px; color: #949ba4; font-size: 13px; line-height: 1.4; } .dc-card.empty .ic { width: 20px; height: 20px; flex: none; }
+.dc-top { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #b5bac1; } .dc-top .ic { width: 16px; height: 16px; color: #5865f2; } .dc-top b { color: #f2f3f5; font-weight: 700; }
+.dc-row { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.dc-art { position: relative; width: 82px; height: 82px; flex: none; }
+.dc-lg { width: 82px; height: 82px; border-radius: 8px; object-fit: cover; background: #2b2d31; display: block; }
+.dc-sm { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #2b2d31; box-shadow: 0 0 0 3px #111214; }
+.dc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.dc-t b { font-size: 14px; font-weight: 600; color: #f2f3f5; } .dc-t > span { font-size: 13px; color: #b5bac1; }
+.dc-t b, .dc-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-time { margin-top: 6px; }
+.dc-bar { height: 4px; border-radius: 2px; background: #4e5058; overflow: hidden; } .dc-bar i { display: block; height: 100%; background: #dbdee1; border-radius: 2px; transition: width 1s linear; }
+.dc-tt { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #b5bac1; font-variant-numeric: tabular-nums; }
+.dc-tt.el { justify-content: flex-start; align-items: center; gap: 5px; margin-top: 0; color: #23a55a; font-weight: 600; } .dc-tt.el .ic { width: 12px; height: 12px; }
+.dc-btn { height: 32px; border-radius: 4px; background: #4e5058; color: #fff; font-size: 13px; font-weight: 500; display: grid; place-items: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 700px) { .srow.card .int-h { flex-wrap: wrap; } .srow.card .int-note:not(:empty) { padding-left: 16px; } .srow-t span { overflow-wrap: anywhere; } }

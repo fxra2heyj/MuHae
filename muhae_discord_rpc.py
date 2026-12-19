@@ -18,6 +18,182 @@ logger = logging.getLogger("MuHaeDiscordRPC")
 DEFAULT_CLIENT_ID = os.getenv("DISCORD_OAUTH_CLIENT_ID") or "1561399043169452042"
 DEFAULT_TARGET_USER = os.getenv("MUHAE_DISCORD_RPC_USER", "fxra_heyj").lower()
 
+# ---------------------------------------------------------------------------
+# Presence settings + activity builder (pure functions: unit-testable, no I/O)
+# ---------------------------------------------------------------------------
+import re
+import urllib.parse
+
+APP_NAME = "MuHae"
+APP_ICON_URL = "https://i.imgur.com/YIYlHqN.png"
+_RAW = "https://raw.githubusercontent.com/fxra2heyj/MuHae/main/static/icons/"
+STATE_ICONS = {"play": _RAW + "rpc-play.png", "pause": _RAW + "rpc-pause.png"}
+FALLBACK_COVER = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80"
+ACTIVITY_TYPES = {"playing": 0, "listening": 2, "watching": 3, "competing": 5}
+LYRIC_MIN_INTERVAL = 15.0   # Discord throttles presence updates to about one per 15 s
+TEXT_LIMIT = 128
+PLACEHOLDERS = ("title", "artist", "album", "duration", "position", "app")
+
+DEFAULT_CFG: Dict[str, Any] = {
+    "enabled": True,
+    "use_gateway": True,
+    "activity_type": "listening",
+    "name_mode": "app",            # app | title | artist | custom
+    "name_custom": APP_NAME,
+    "details": "{title}",
+    "state": "{artist}",
+    "lyrics_state": False,
+    "large_image": "cover",        # cover | app | custom
+    "large_custom": "",
+    "large_text": "{album}",
+    "small_image": "app",          # none | app | state | custom
+    "small_custom": "",
+    "small_text": "{app}",
+    "timestamps": "bar",           # bar | elapsed | none
+    "hide_when_paused": True,
+    "show_in_tray": True,
+    "buttons": [
+        {"enabled": True, "label": "Listen on YouTube Music", "url": "{music_url}"},
+        {"enabled": False, "label": "Open MuHae on GitHub", "url": "https://github.com/fxra2heyj/MuHae"},
+    ],
+}
+PRESETS: Dict[str, Dict[str, Any]] = {
+    "default": {},
+    "minimal": {"name_mode": "app", "details": "{title}", "state": "{artist}", "large_text": "", "small_image": "none", "small_text": "",
+                "timestamps": "elapsed", "buttons": [{"enabled": False}, {"enabled": False}]},
+    "lyrics": {"details": "{title} - {artist}", "state": "{title}", "lyrics_state": True, "small_image": "state", "small_text": "{app}",
+               "buttons": [{"enabled": True}, {"enabled": False}]},
+    "compact": {"name_mode": "title", "details": "{artist}", "state": "{album}", "large_text": "{title}", "small_image": "none",
+                "timestamps": "bar", "buttons": [{"enabled": False}, {"enabled": False}]},
+}
+_CHOICES = {
+    "activity_type": tuple(ACTIVITY_TYPES), "name_mode": ("app", "title", "artist", "custom"), "large_image": ("cover", "app", "custom"),
+    "small_image": ("none", "app", "state", "custom"), "timestamps": ("bar", "elapsed", "none"),
+}
+_URL_PLACEHOLDERS = ("video_url", "music_url", "search_url")
+_CTRL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean_text(s: Any, limit: int = TEXT_LIMIT) -> str:
+    """Single-line, control-char-free text cut to the limit (with an ellipsis)."""
+    s = re.sub(r"\s+", " ", _CTRL.sub(" ", "" if s is None else str(s))).strip()
+    return s if len(s) <= limit else s[: limit - 1].rstrip() + "\u2026"
+
+
+def _fmt_time(sec: float) -> str:
+    sec = max(0, int(sec or 0))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def render_template(tpl: Any, ctx: Dict[str, str], limit: int = TEXT_LIMIT) -> str:
+    """Fill {placeholders} (unknown ones are kept as typed), clean and truncate."""
+    out = re.sub(r"\{(\w+)\}", lambda m: str(ctx[m.group(1)]) if m.group(1) in ctx and ctx[m.group(1)] is not None else m.group(0), str(tpl or ""))
+    return clean_text(out, limit)
+
+
+def _url_ok(u: str) -> bool:
+    p = urllib.parse.urlparse(u)
+    return p.scheme in ("http", "https") and bool(p.netloc) and len(u) <= 512
+
+
+def sanitize_cfg(raw: Any, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Merge a (possibly hostile) partial settings dict over base; always returns a complete valid config."""
+    cfg = json.loads(json.dumps(base or DEFAULT_CFG))
+    raw = raw if isinstance(raw, dict) else {}
+    for k in ("enabled", "use_gateway", "lyrics_state", "hide_when_paused", "show_in_tray"):
+        if k in raw:
+            cfg[k] = bool(raw[k])
+    for k, ok in _CHOICES.items():
+        if raw.get(k) in ok:
+            cfg[k] = raw[k]
+    for k, n in (("name_custom", 32), ("details", TEXT_LIMIT), ("state", TEXT_LIMIT), ("large_text", TEXT_LIMIT), ("small_text", TEXT_LIMIT)):
+        if k in raw and isinstance(raw[k], (str, int, float)):
+            cfg[k] = clean_text(raw[k], n)
+    for k in ("large_custom", "small_custom"):
+        if k in raw and isinstance(raw[k], str):
+            u = raw[k].strip()
+            cfg[k] = u if (not u or (u.startswith("https://") and _url_ok(u))) else cfg[k]
+    if isinstance(raw.get("buttons"), list):
+        for i, b in enumerate(raw["buttons"][:2]):
+            if not isinstance(b, dict):
+                continue
+            t = cfg["buttons"][i]
+            if "enabled" in b:
+                t["enabled"] = bool(b["enabled"])
+            if isinstance(b.get("label"), str):
+                t["label"] = clean_text(b["label"], 32)
+            if isinstance(b.get("url"), str):
+                t["url"] = b["url"].strip()[:512]
+    # backward-compatible flat keys from older builds
+    if "button_enabled" in raw:
+        cfg["buttons"][0]["enabled"] = bool(raw["button_enabled"])
+    if raw.get("button_label"):
+        cfg["buttons"][0]["label"] = clean_text(raw["button_label"], 32)
+    if "small_badge_enabled" in raw:
+        cfg["small_image"] = "app" if raw["small_badge_enabled"] else "none"
+    return cfg
+
+
+def build_activity(cfg: Dict[str, Any], track: Dict[str, Any], is_playing: bool, position: float = 0, duration: float = 0,
+                   album: str = "", lyric: str = "", now: Optional[float] = None, local_icons: bool = False) -> Optional[Dict[str, Any]]:
+    """Render the Discord activity dict from settings; None when nothing should be shown."""
+    if not track or (not is_playing and cfg["hide_when_paused"]):
+        return None
+    now = time.time() if now is None else now
+    title = clean_text(track.get("title") or "Unknown Track")
+    artist = clean_text(track.get("artist") or "YouTube Music")
+    album = clean_text(album or track.get("album") or "") or title
+    ctx = {"title": title, "artist": artist, "album": album, "app": APP_NAME,
+           "duration": _fmt_time(duration), "position": _fmt_time(position)}
+    name = {"title": title, "artist": artist, "custom": cfg["name_custom"]}.get(cfg["name_mode"]) or APP_NAME
+    name = render_template(name, ctx, 32) if cfg["name_mode"] == "custom" else clean_text(name, 128)
+    details = render_template(cfg["details"], ctx)
+    state = clean_text(lyric) if (cfg["lyrics_state"] and is_playing and clean_text(lyric)) else render_template(cfg["state"], ctx)
+    if not is_playing:
+        state = "Paused"
+    act: Dict[str, Any] = {"type": ACTIVITY_TYPES.get(cfg["activity_type"], 2), "name": name or APP_NAME}
+    if len(details) >= 2:      # Discord rejects 1-char strings
+        act["details"] = details
+    if len(state) >= 2:
+        act["state"] = state
+
+    thumb = str(track.get("thumbnail") or "")
+    thumb = "https:" + thumb if thumb.startswith("//") else thumb
+    large = {"cover": thumb if thumb.startswith("http") else FALLBACK_COVER, "app": APP_ICON_URL}.get(cfg["large_image"], cfg["large_custom"] or APP_ICON_URL)
+    assets: Dict[str, str] = {"large_image": large}
+    lt = render_template(cfg["large_text"], ctx)
+    if len(lt) >= 2:
+        assets["large_text"] = lt
+    icons = {k: ("/static/icons/" + v.rsplit("/", 1)[1] if local_icons else v) for k, v in STATE_ICONS.items()}
+    small = {"app": APP_ICON_URL, "state": icons["play" if is_playing else "pause"], "custom": cfg["small_custom"]}.get(cfg["small_image"], "")
+    if small:
+        assets["small_image"] = small
+        st = render_template(cfg["small_text"], ctx)
+        if len(st) >= 2:
+            assets["small_text"] = st
+    act["assets"] = assets
+
+    if is_playing and cfg["timestamps"] != "none":
+        start = int(now - max(0, position))
+        act["timestamps"] = {"start": start, "end": int(start + duration)} if cfg["timestamps"] == "bar" and duration > 0 else {"start": start}
+
+    tid = track.get("id") or ""
+    urls = {"video_url": f"https://www.youtube.com/watch?v={tid}" if tid else "",
+            "music_url": f"https://music.youtube.com/watch?v={tid}" if tid else "",
+            "search_url": "https://music.youtube.com/search?q=" + urllib.parse.quote(f"{artist} {title}")}
+    if not urls["video_url"]:
+        urls["video_url"], urls["music_url"] = urls["search_url"], urls["search_url"]
+    btns = []
+    for b in cfg["buttons"][:2]:
+        label = clean_text(b.get("label"), 32)
+        url = re.sub(r"\{(\w+)\}", lambda m: urls.get(m.group(1), m.group(0)), b.get("url") or "")
+        if b.get("enabled") and len(label) >= 1 and _url_ok(url):
+            btns.append({"label": label, "url": url})
+    if btns:
+        act["buttons"] = btns
+    return act
+
+
 
 class DiscordIPCClient:
     def __init__(self, client_id: str = DEFAULT_CLIENT_ID, target_user: str = DEFAULT_TARGET_USER):
@@ -27,14 +203,16 @@ class DiscordIPCClient:
         self.pipe_file: Optional[Any] = None
         self.connected_user: Optional[Dict[str, Any]] = None
         self.connected_pipe_path: Optional[str] = None
-        self.enabled = True
-        self.button_enabled = True
-        self.button_label = "Listen To This Song"
-        self.small_badge_enabled = True
-        self.use_gateway = True        # kirim lewat gateway akun (tetap tampil walau 'Display current activity' dimatikan)
+        self.cfg: Dict[str, Any] = self._load_cfg()
+        self.last_error = ""
+        self._via = ""
+        self._last_probe = 0.0
+        self._hidden = False
+        self._last_lyric = ""
+        self._last_send = 0.0
         self._ipc_active = False
         self._asset_cache: Dict[str, str] = {}
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._last_track_id: Optional[str] = None
         self._last_playing_state: bool = False
         self._last_sync_time: float = 0
@@ -42,6 +220,41 @@ class DiscordIPCClient:
         self._last_position: float = 0
         self._last_duration: float = 0
         self._album_cache: Dict[str, str] = {}
+
+    @staticmethod
+    def _cfg_path() -> str:
+        from muhae_paths import DATA_DIR
+        return os.path.join(DATA_DIR, "muhae_discord_rpc.json")
+
+    def _load_cfg(self) -> Dict[str, Any]:
+        try:
+            with open(self._cfg_path(), "r", encoding="utf-8") as f:
+                return sanitize_cfg(json.load(f))
+        except Exception:
+            return sanitize_cfg({})
+
+    def _save_cfg(self) -> None:
+        path = self._cfg_path()
+        try:
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.cfg, f, indent=1)
+            os.replace(tmp, path)
+        except Exception as e:
+            logger.warning("RPC settings not saved: %s", e)
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.cfg["enabled"])
+
+    @enabled.setter
+    def enabled(self, v: bool) -> None:
+        self.cfg["enabled"] = bool(v)
+        self._save_cfg()
+
+    @property
+    def use_gateway(self) -> bool:
+        return bool(self.cfg["use_gateway"])
 
     def scan_available_accounts(self) -> List[Dict[str, Any]]:
         """Scans all active Discord IPC pipes concurrently with strict timeout to prevent blocking."""
@@ -303,34 +516,49 @@ class DiscordIPCClient:
 
             connected = self._find_and_connect_pipe()
             # If we had track playing, re-sync presence immediately
-            if connected and self._last_track_data and self._last_playing_state:
-                self._update_presence_locked(self._last_track_data, self._last_playing_state, self._last_position, self._last_duration)
+            if connected and self.enabled and self._last_track_data:
+                self._send_locked(self._last_track_data, self._last_playing_state, self._last_position, self._last_duration)
             return connected
 
-    def update_settings(self, settings: Dict[str, Any]) -> Dict[str, Any]:
-        """Updates RPC settings (enabled, button_enabled, button_label, small_badge_enabled, target_user_id)."""
+    def probe(self) -> None:
+        """Open the Discord IPC pipe (at most every 10 s) so Settings can show 'Connected' before the first song."""
         with self._lock:
-            if "enabled" in settings:
-                self.enabled = bool(settings["enabled"])
-            if "button_enabled" in settings:
-                self.button_enabled = bool(settings["button_enabled"])
-            if "button_label" in settings and settings["button_label"]:
-                self.button_label = str(settings["button_label"]).strip()[:32]
-            if "small_badge_enabled" in settings:
-                self.small_badge_enabled = bool(settings["small_badge_enabled"])
-            if "use_gateway" in settings:
-                self.use_gateway = bool(settings["use_gateway"])
-            if "target_user_id" in settings and settings["target_user_id"]:
+            if not self.enabled or self.pipe_file or time.time() - self._last_probe < 10:
+                return
+            self._last_probe = time.time()
+            try:
+                self._find_and_connect_pipe()
+            except Exception as e:
+                logger.debug("probe failed: %s", e)
+
+    def update_settings(self, settings: Dict[str, Any]) -> Dict[str, Any]:
+        """Apply a partial settings dict (also accepts {"preset": name} / {"reset": true}); persists and re-renders the live presence."""
+        with self._lock:
+            settings = settings if isinstance(settings, dict) else {}
+            keep = {k: self.cfg[k] for k in ("enabled", "use_gateway")}
+            if settings.get("reset") or settings.get("preset") in PRESETS:
+                over = {} if settings.get("reset") else PRESETS[settings["preset"]]
+                self.cfg = sanitize_cfg({**keep, **over})
+            else:
+                self.cfg = sanitize_cfg(settings, self.cfg)
+            if settings.get("target_user_id"):
                 self.target_user_id = str(settings["target_user_id"]).strip()
-            if "target_user" in settings and settings["target_user"]:
+            if settings.get("target_user"):
                 self.target_user = str(settings["target_user"]).strip().lower()
-
-            if not self.enabled:
-                self._clear_presence_locked()
-            elif self._last_track_data and self._last_playing_state:
-                self._update_presence_locked(self._last_track_data, self._last_playing_state, self._last_position, self._last_duration)
-
+            self._save_cfg()
+            self._resync_locked()
             return self.get_status()
+
+    def _resync_locked(self) -> None:
+        if not self.enabled:
+            self._clear_presence_locked()
+        elif self._last_track_data:
+            self._send_locked(self._last_track_data, self._last_playing_state, self._last_position, self._last_duration)
+
+    def preview(self, settings: Optional[Dict[str, Any]], track: Dict[str, Any], is_playing: bool = True, position: float = 0, duration: float = 0, lyric: str = "") -> Dict[str, Any]:
+        """Render what would be sent, without sending (same code path as the real presence)."""
+        cfg = sanitize_cfg(settings, self.cfg) if settings else self.cfg
+        return build_activity(cfg, track or {}, bool(is_playing), position, duration, album=(track or {}).get("album") or "", lyric=lyric, local_icons=True) or {}
 
     def _find_and_connect_pipe(self) -> bool:
         """Finds open Discord IPC pipe matching target user ID/username, or fallback."""
@@ -449,114 +677,64 @@ class DiscordIPCClient:
         is_playing: bool,
         position: float = 0,
         duration: float = 0,
+        lyric: str = "",
+        hidden: bool = False,
     ) -> bool:
         """Updates Discord Rich Presence to show track playback."""
         with self._lock:
+            lyric = clean_text(lyric)
+            same = track is not None and self._last_track_data and track.get("id") == self._last_track_data.get("id") and is_playing == self._last_playing_state
+            changed_lyric = lyric != self._last_lyric
+            self._last_lyric = lyric
             self._last_track_data = track
             self._last_playing_state = is_playing
             self._last_position = position
             self._last_duration = duration
-
+            self._hidden = bool(hidden)
             if not self.enabled:
                 return False
+            # lyric-only change inside Discord's rate window: wait for the next line/periodic sync
+            if same and changed_lyric and self.cfg["lyrics_state"] and time.time() - self._last_send < LYRIC_MIN_INTERVAL:
+                return True
+            return self._send_locked(track, is_playing, position, duration)
 
-            if not track or not is_playing:
-                return self._clear_presence_locked()
+    def _send_locked(self, track, is_playing, position, duration) -> bool:
+        act = None if (getattr(self, "_hidden", False) and not self.cfg["show_in_tray"]) else self._build(track, is_playing, position, duration)
+        if act is None:
+            return self._clear_presence_locked()
+        return self._update_presence_locked(act, track, is_playing)
 
-            return self._update_presence_locked(track, is_playing, position, duration)
-
-    def _update_presence_locked(
-        self,
-        track: Dict[str, Any],
-        is_playing: bool,
-        position: float = 0,
-        duration: float = 0,
-    ) -> bool:
-        title = (track.get("title") or "Unknown Track").strip()
-        artist = (track.get("artist") or "YouTube Music").strip()
-        raw_thumb = track.get("thumbnail") or ""
-
-        # Ensure valid full HTTPS URL for Discord external proxy
-        if raw_thumb.startswith("//"):
-            thumb_url = f"https:{raw_thumb}"
-        elif raw_thumb.startswith("http"):
-            thumb_url = raw_thumb
-        else:
-            thumb_url = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80"
-
-        now = time.time()
-        timestamps: Dict[str, int] = {}
-        if is_playing and duration > 0:
-            # Remaining time countdown
-            start_ts = int(now - max(0, position))
-            end_ts = int(start_ts + duration)
-            timestamps = {"start": start_ts, "end": end_ts}
-        elif is_playing:
-            timestamps = {"start": int(now)}
-
-        # Resolve album name for details line
+    def _build(self, track, is_playing, position, duration) -> Optional[Dict[str, Any]]:
+        if not track:
+            return None
+        title = (track.get("title") or "").strip()
+        artist = (track.get("artist") or "").strip()
         album = (track.get("album") or "").strip()
-        track_id = track.get("id") or ""
-        if not album and track_id in self._album_cache:
-            album = self._album_cache[track_id]
-        elif not album and artist and title:
+        tid = track.get("id") or ""
+        if not album and tid in self._album_cache:
+            album = self._album_cache[tid]
+        elif not album and artist and title and "{album}" in (self.cfg["large_text"] + self.cfg["details"] + self.cfg["state"]):
             try:
                 from ytmusicapi import YTMusic
-                ytm = YTMusic()
-                res = ytm.search(f"{artist} {title}", filter="songs", limit=1)
-                if res:
-                    alb = res[0].get("album")
-                    album_val = alb.get("name") if isinstance(alb, dict) else (alb or "")
-                    if album_val:
-                        album = str(album_val).strip()
-                        self._album_cache[track_id] = album
+                res = YTMusic().search(f"{artist} {title}", filter="songs", limit=1)
+                alb = res[0].get("album") if res else None
+                album = str((alb.get("name") if isinstance(alb, dict) else alb) or "").strip()
+                if album:
+                    self._album_cache[tid] = album
             except Exception:
                 pass
+        return build_activity(self.cfg, track, is_playing, position, duration, album=album, lyric=self._last_lyric)
 
-        if not album:
-            album = title
-
-        ICON_WAWAN_URL = "https://i.imgur.com/YIYlHqN.png"
-
-        import urllib.parse
-
-        track_id = track.get("id") or ""
-        song_url = f"https://music.youtube.com/watch?v={track_id}" if track_id else f"https://music.youtube.com/search?q={urllib.parse.quote(f'{artist} {title}')}"
-
-        buttons = []
-        button_urls = []
-        if self.button_enabled:
-            label = (self.button_label or "Listen To This Song")[:32]
-            buttons.append({"label": label, "url": song_url})
-            button_urls.append(song_url)
-
-        assets: Dict[str, Any] = {
-            "large_image": thumb_url,
-            "large_text": album[:128],  # Hover cover: nama album
-        }
-        if self.small_badge_enabled:
-            assets["small_image"] = ICON_WAWAN_URL
-            assets["small_text"] = "JoeeJu Music Player"
-
-        activity: Dict[str, Any] = {
-            "type": 2,  # 2 = Listening to
-            "name": artist[:128],  # Sets "Listening to {artist}"
-            "details": title[:128],  # Baris details: judul lagu
-            "state": artist[:128],  # Baris state: {artist}
-            "assets": assets,
-        }
-        if buttons:
-            activity["buttons"] = buttons
-            activity["metadata"] = {"button_urls": button_urls}
-
-        if timestamps:
-            activity["timestamps"] = timestamps
-
+    def _update_presence_locked(self, activity: Dict[str, Any], track: Dict[str, Any], is_playing: bool) -> bool:
+        now = time.time()
+        ipc_act = dict(activity)
+        if activity.get("buttons"):
+            ipc_act["metadata"] = {"button_urls": [b["url"] for b in activity["buttons"]]}
         frame = {
             "cmd": "SET_ACTIVITY",
             "args": {
                 "pid": os.getpid(),
-                "activity": activity,
+                "activity": ipc_act,
             },
             "nonce": str(uuid.uuid4()),
         }
@@ -567,15 +745,18 @@ class DiscordIPCClient:
                 self._ipc_active = False
             self._last_track_id = track.get("id")
             self._last_playing_state = is_playing
-            self._last_sync_time = now
+            self._last_sync_time = self._last_send = now
+            self.last_error, self._via = "", "gateway"
             return True
         resp = self._send(1, frame)
-        if resp:
+        if resp and (resp.get("evt") != "ERROR"):
             self._ipc_active = True
             self._last_track_id = track.get("id")
             self._last_playing_state = is_playing
-            self._last_sync_time = now
+            self._last_sync_time = self._last_send = now
+            self.last_error, self._via = "", "ipc"
             return True
+        self.last_error = ((resp or {}).get("data") or {}).get("message") or "Discord is not reachable (is the Discord desktop app running?)"
         return False
 
     def _gateway_bot(self):
@@ -629,7 +810,7 @@ class DiscordIPCClient:
                             assets.pop(key, None)
                 ts = activity.get("timestamps") or {}
                 act = discord.Activity(
-                    type=discord.ActivityType.listening,
+                    type=getattr(discord.ActivityType, self.cfg["activity_type"], discord.ActivityType.listening),
                     name=activity.get("name") or "MuHae",
                     details=activity.get("details"),
                     state=activity.get("state"),
@@ -672,10 +853,7 @@ class DiscordIPCClient:
     def set_enabled(self, enabled: bool) -> bool:
         with self._lock:
             self.enabled = enabled
-            if not enabled:
-                self._clear_presence_locked()
-            elif self._last_track_data and self._last_playing_state:
-                self._update_presence_locked(self._last_track_data, self._last_playing_state, self._last_position, self._last_duration)
+            self._resync_locked()
             return self.enabled
 
     def get_status(self) -> Dict[str, Any]:
@@ -702,9 +880,13 @@ class DiscordIPCClient:
                 "pipe": self.connected_pipe_path,
                 "target_user": self.target_user,
                 "target_user_id": self.target_user_id,
-                "button_enabled": self.button_enabled,
-                "button_label": self.button_label,
-                "small_badge_enabled": self.small_badge_enabled,
+                "button_enabled": self.cfg["buttons"][0]["enabled"],
+                "button_label": self.cfg["buttons"][0]["label"],
+                "small_badge_enabled": self.cfg["small_image"] != "none",
+                "last_error": self.last_error,
+                "via": self._via,
+                "reconnecting": bool(self.enabled and self.last_error and not self.pipe_file),
+                "lyric_min_interval": LYRIC_MIN_INTERVAL,
                 "last_track_id": self._last_track_id,
                 "is_playing": self._last_playing_state,
             }

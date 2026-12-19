@@ -10,26 +10,35 @@
     [['Library'], ['recent', 'Recently Played', 'clock'], ['artists', 'Artists', 'mic'], ['albums', 'Albums', 'disc'],
       ['songs', 'Songs', 'note'], ['mixes', 'Made for You', 'user'], ['downloads', 'Downloads', 'download']],
   ];
-  const navItem = ([r, label, icon]) => `<a class="nav" href="#/${r}" data-r="${esc(r)}" title="${esc(label)}">${ic(icon)}<span class="sb-text">${esc(label)}</span></a>`;
+  const navItem = ([r, label, icon], cover) => `<a class="nav" href="#/${r}" data-r="${esc(r)}" title="${esc(label)}">${cover || ic(icon)}<span class="sb-text">${esc(label)}</span></a>`;
 
   function renderSidebar() {
     const userPls = [...MH.pls.local.filter((p) => p.id !== 'fav-01'), ...MH.pls.google];
-    $('#sbNav').innerHTML = NAV.map((g) => `<div class="nav-group">${g.map((it) => (it.length === 1 ? `<div class="nav-label sb-text">${it[0]}</div>` : navItem(it))).join('')}</div>`).join('') +
-      `<div class="nav-group"><div class="nav-label sb-text">Playlists<button class="ib sm" data-act="newpl" aria-label="Create playlist">${ic('plus')}</button></div>
-        ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'])}
-        ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'])).join('')}</div>`;
-    ind.classList.remove('show', 'anim'); $('#sbNav').appendChild(ind);
-    markActive();
+    // playlists created / deleted / renamed: the rows below glide instead of jumping
+    MH.flip($('#sbNav'), '.nav', () => {
+      $('#sbNav').innerHTML = NAV.map((g) => `<div class="nav-group">${g.map((it) => (it.length === 1 ? `<div class="nav-label sb-text">${it[0]}</div>` : navItem(it))).join('')}</div>`).join('') +
+        `<div class="nav-group"><div class="nav-label sb-text">Playlists<button class="ib sm" data-act="newpl" aria-label="Create playlist">${ic('plus')}</button></div>
+          ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'], MH.plThumb && MH.plThumb(MH.plById('fav-01') || { id: 'fav-01' }))}
+          ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'], MH.plThumb && MH.plThumb(p))).join('')}</div>`;
+      ind.classList.remove('show', 'anim'); $('#sbNav').appendChild(ind);
+      markActive();
+    }, (el) => el.dataset.r);
     const u = MH.accountUser(), av = $('#sbAvatar');
     $('#sbName').textContent = u.name;
+    $('#sbName').title = av.title = u.warn ? 'Reconnecting to Google...' : '';
+    av.style.opacity = u.warn ? '.65' : '';
     av.innerHTML = u.avatar ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" data-l="${esc(u.name[0].toUpperCase())}" onerror="this.parentNode.textContent=this.dataset.l">` : esc(u.name[0].toUpperCase());
   }
   // Google account shown in the sidebar footer; field names vary by backend, so be lenient.
   MH.accountUser = () => {
-    const st = MH.pls.status || {}, u = st.user;
+    // Before the backend answers (startup) show the last known good account instead of flashing Guest.
+    let st = MH.pls.status;
+    if (!st) { try { st = JSON.parse(localStorage.getItem('mh.acct') || 'null'); } catch (e) { /* ignore */ } }
+    st = st || {};
+    const u = st.user;
     if (!st.logged_in && !u) return { name: 'Guest', avatar: '', in: false };
     const o = typeof u === 'string' ? { name: u } : u || {};
-    return { name: o.name || o.email || o.username || o.handle || 'Google Connected', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', handle: o.handle || '', in: true };
+    return { name: o.name || o.email || o.username || o.handle || 'Google Connected', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', handle: o.handle || '', in: true, warn: !!(st.degraded || st.reconnecting), state: st.state || '', verified: st.verified_at || 0 };
   };
   function routeKey() {
     const [name, ...rest] = (location.hash.slice(2) || 'home').split('?')[0].split('/');
@@ -65,7 +74,7 @@
 
   const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="selrow" ${attrs(lid, i, t)}>
     <span class="tr-n"><i>${n}</i><button class="tr-play" data-act="playrow" tabindex="-1" aria-label="Play">${ic('play', 'f')}</button></span>${MH.img(t.thumbnail, 96)}
-    <div class="tr-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div><span class="tr-al">${esc(t.album)}</span>
+    <div class="tr-t"><b>${esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : esc(t.artist)}</span></div><span class="tr-al">${MH.albumLink && t.album ? MH.albumLink(t) : esc(t.album)}</span>
     <span class="tr-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
     <button class="ib like ${MH.liked.has(t.id) ? 'on' : ''}" data-act="like" data-like-id="${esc(t.id)}" aria-label="Like">${ic('star')}</button>
     <button class="ib" data-act="more" aria-label="More options">${ic('more')}</button></div>`;
@@ -219,28 +228,46 @@
       MH.$$(sel, pg).slice(0, max).forEach((el, k) => { el.classList.add('stg'); el.style.setProperty('--i', k + 2); });
     });
   }
-  async function render() {
+  // The page being replaced fades out in place (fixed, clipped to the content area) while the new one enters: a crossfade instead of a hard cut.
+  function ghost(el, dx) {
+    if (!el || MH.lite()) return;
+    const r = el.getBoundingClientRect(), m = main.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    Object.assign(el.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: 5, pointerEvents: 'none',
+      clipPath: `inset(${Math.max(0, m.top - r.top)}px 0 ${Math.max(0, r.bottom - m.bottom)}px 0)` });
+    el.classList.remove('enter', 'push', 'pop'); el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx || 0}px)` }], { duration: dx ? 220 : 160, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+  }
+  // opts.soft: in-place refresh (rename, delete, undo): no skeleton, no enter animation, rows glide to their new spots.
+  async function render(opts) {
+    const soft = !!opts && opts.soft === true;
     const my = ++navToken, raw = location.hash.slice(2) || 'home', [path, q] = raw.split('?');
     const [name, ...rest] = path.split('/'), arg = decodeURIComponent(rest.join('/')), qs = new URLSearchParams(q || '');
     const fn = pages[name] || pages.home;
     MH.lists.clear(); markActive(); closeSidebar();
-    view.innerHTML = skel(); main.scrollTop = 0;
+    // keep the old page until data is ready; the skeleton only appears if loading takes longer than a beat (no flash on fast routes)
+    const late = soft ? 0 : setTimeout(() => { if (my === navToken) { ghost(view.firstElementChild); view.innerHTML = `<div class="sk-wrap">${skel()}</div>`; main.scrollTop = 0; } }, 140);
     let out;
     try { out = await fn(arg, qs); } catch (e) { out = errorState(e.message); }
+    clearTimeout(late);
     if (my !== navToken) return;
     const html = typeof out === 'string' ? out : out.html;
-    view.innerHTML = `<div class="page">${html}</div>`;
-    const pg = view.firstChild, depth = name === 'settings' ? (rest.length ? (rest[0] === 'glass' ? 3 : 2) : 1) : 0;
-    pg.classList.add('enter');
-    if (depth && lastDepth && depth !== lastDepth) pg.classList.add(depth > lastDepth ? 'push' : 'pop');
+    const depth = name === 'settings' ? (rest.length ? (rest[0] === 'glass' ? 3 : 2) : 1) : 0, dir = depth && lastDepth && depth !== lastDepth ? (depth > lastDepth ? 'push' : 'pop') : '';
     lastDepth = depth;
-    stagger(pg);
-    MH.$$('.car', pg).forEach(carState);
-    if (out.after) out.after();
+    const swap = () => {
+      if (!soft) ghost(view.firstElementChild, dir === 'push' ? -28 : dir === 'pop' ? 28 : 0);
+      view.innerHTML = `<div class="page">${html}</div>`;
+      const pg = view.firstChild;
+      if (!soft) { pg.classList.add('enter'); if (dir) pg.classList.add(dir); stagger(pg); main.scrollTop = 0; }
+      MH.$$('.car', pg).forEach(carState);
+      if (out.after) out.after();
+    };
+    if (soft) MH.flip(view, '.trow', swap); else swap();
   }
-  window.addEventListener('hashchange', render);
-  MH.refreshRoute = render;
-  MH.on('route-refresh', render);
+  window.addEventListener('hashchange', () => render());
+  MH.refreshRoute = () => render();
+  MH.on('route-refresh', () => render({ soft: true }));
   MH.focusSearch = () => {
     if (routeKey() !== 'search') { location.hash = '#/search'; setTimeout(() => $('#q') && $('#q').focus(), 60); } else $('#q') && $('#q').focus();
   };

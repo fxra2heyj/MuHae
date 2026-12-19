@@ -16,8 +16,12 @@
   ];
   const PAGES = {
     account: { title: 'Account & Integrations', items: [
-      { kind: 'google', title: 'Google / YouTube Music', sum: 'Sign in, disconnect, account' },
-      { kind: 'discord', title: 'Discord Rich Presence', sum: 'Show what you are listening to on Discord' }] },
+      { kind: 'group', title: 'YouTube Music account' },
+      { kind: 'google', title: 'Google / YouTube Music', sum: 'Sign in, sign out, account' },
+      { kind: 'group', title: 'Discord Rich Presence' },
+      { kind: 'discord' },
+      { kind: 'link', to: 'rpc', icon: 'discord', title: 'Customize Rich Presence', sum: 'Live preview, text, images, buttons and presets.' }] },
+    rpc: { title: 'Discord Rich Presence', raw: true, items: [{ kind: 'rpc' }] },
     downloads: { title: 'Downloads', items: [
       { kind: 'select', key: 'quality', icon: 'download', title: 'Download quality', sum: 'Same setting as audio quality. Applies to new downloads.', opts: QUALITIES },
       { kind: 'toggle', key: 'dlLyrics', icon: 'lyrics', title: 'Download lyrics with songs', sum: 'Keep the lyrics next to each offline song and use them without a connection.' },
@@ -72,7 +76,7 @@
   const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
-  const TINT = { user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
+  const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
   const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
   const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
@@ -88,6 +92,8 @@
     if (it.kind === 'dskmini') return `<div class="srow dsk">${left(it)}<div class="srow-c"><button class="btn" id="dskMini">Open</button></div></div>`;
     if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
     if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
+    if (it.kind === 'group') return `</div><div class="sgroup-l">${esc(it.title)}</div><div class="slist">`;
+    if (it.kind === 'rpc') return '<div id="rpcRoot" class="rp-root"></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
     if (it.kind === 'sliders') {
       const st = MH.glassState ? MH.glassState() : 'off';
@@ -112,10 +118,12 @@
     ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
 
   // ---- page ----
+  const RPC_KW = [['Activity type', 'Listening, playing, watching'], ['Presence buttons', 'Up to 2 buttons on Discord'], ['Lyrics as Discord status', 'Current lyric line'], ['Large image and badge', 'Cover, app logo, custom'], ['Presence presets', 'Default, minimal, lyrics, compact'], ['Hide when paused', 'Discord status'], ['Presence text templates', 'Details and state placeholders']];
   const index = () => {
     const out = [];
     GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
-    Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title).forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title && it.kind !== 'group').forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    RPC_KW.forEach(([t, sm]) => out.push({ page: 'rpc', icon: 'discord', title: t, sum: sm, where: 'Discord Rich Presence' }));
     (MH.SHORTCUTS || []).forEach((s) => out.push({ page: 'shortcuts', icon: 'keyboard', title: s.label, sum: s.keys.join(' '), where: 'Keyboard shortcuts' }));
     [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
     return out;
@@ -125,8 +133,8 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : '#/settings';
-      return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div><div class="slist">${page.items.map(itemHtml).join('')}</div></div>`, after: () => bindPage(arg) };
+      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
+      return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div>${page.raw ? page.items.map(itemHtml).join('') : `<div class="slist">${page.items.map(itemHtml).join('')}</div>`}</div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
     return { html: `<div class="set-page"><div class="set-title"><h1>Settings</h1></div>
@@ -171,6 +179,7 @@
     if (arg === 'about' || arg === 'storage') MH.care.bind(arg, root);
     if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
     if (arg === 'lyrics') MH.lyrics.bindSettings(root);
+    if (arg === 'rpc') MH.rpcUi.mount($('#rpcRoot'));
     if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
   }
 
@@ -220,9 +229,25 @@
 
   let acctRetry = 0;
   const acctIncomplete = () => { const st = MH.pls.status || {}, u = st.user; return !!st.logged_in && !(u && typeof u === 'object' && u.name && u.avatar); };
+  // Single writer of the account state; also persisted so the next launch shows the last known account at once.
+  MH.saveAcct = (st) => {
+    MH.pls.status = st;
+    try { st.logged_in ? localStorage.setItem('mh.acct', JSON.stringify(st)) : localStorage.removeItem('mh.acct'); } catch (e) { /* ignore */ }
+  };
+  // Desktop only: re-collect cookies from the WebView2 jar (source of truth); backend keeps them only if they validate.
+  let silentAt = 0;
+  const silentRefresh = async (force) => {
+    const a = window.pywebview && window.pywebview.api, st = MH.pls.status || {};
+    if (!a || !a.google_refresh_cookies || !st.configured || (!force && Date.now() - silentAt < 5 * 60e3)) return;
+    silentAt = Date.now();
+    try { const r = await a.google_refresh_cookies(); if (r && r.success) MH.refreshAccount(); } catch (e) { /* keep current state */ }
+  };
+  setTimeout(() => silentRefresh(true), 45e3);
+  setInterval(() => silentRefresh(true), 25 * 60e3);
   MH.refreshAccount = async (known) => {
     const j = known ? { status: known } : await MH.api('/api/muhae/google/status').catch(() => null);
-    if (j && j.status) MH.pls.status = j.status;
+    if (j && j.status) MH.saveAcct(j.status);
+    if (j && j.status && j.status.degraded) silentRefresh();
     await Promise.all([MH.loadPlaylists(), MH.loadLikes()]);
     MH.renderSidebar();
     if ($('#gCard')) renderGoogle();
@@ -251,13 +276,17 @@
   async function renderGoogle(msg = '') {
     const box = $('#gCard'); if (!box) return;
     const j = await MH.api('/api/muhae/google/status').catch(() => null);
-    const st = (j && j.status) || { logged_in: false };
-    MH.pls.status = st; MH.renderSidebar();
+    if (j && j.status) MH.saveAcct(j.status);          // a failed request keeps the last known state instead of showing Guest
+    const st = MH.pls.status || { logged_in: false }; MH.renderSidebar();
     const u = MH.accountUser();
-    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=MH.ic('google')">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) + (u.handle && u.handle !== u.name ? ' (' + esc(u.handle) + ')' : '') : 'Not signed in'}</span></div>
-      ${st.logged_in ? '<button class="btn" id="gOut">Disconnect</button>' : '<button class="btn primary" id="gAuth" data-gsign>Sign in with Google</button>'}</div><div class="int-note" id="gMsg">${msg}</div>`;
+    const ago = (t) => { if (!t) return 'not yet'; const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+    const sub = !st.logged_in ? 'Not signed in' : 'Signed in as ' + esc(u.name) + (u.handle && u.handle !== u.name ? ' (' + esc(u.handle) + ')' : '')
+      + `<br><small class="mut">${st.degraded ? 'Session needs attention - last verified ' + ago(st.verified_at) : st.reconnecting ? 'Reconnecting - last verified ' + ago(st.verified_at) : 'Verified ' + ago(st.verified_at)}</small>`;
+    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=MH.ic('google')">` : ic('google')}<div><b>Google / YouTube Music ${!st.logged_in ? '<span class="stc off"><i></i>Not connected</span>' : st.degraded ? '<span class="stc warn"><i></i>Needs attention</span>' : st.reconnecting ? '<span class="stc warn"><i></i>Reconnecting</span>' : '<span class="stc ok"><i></i>Connected</span>'}</b><span>${sub}</span></div>
+      ${st.logged_in ? `${st.degraded || st.reconnecting ? '<button class="btn primary" id="gRe" data-gsign>Reconnect</button>' : ''}<button class="btn" id="gOut">Sign out</button>` : '<button class="btn primary" id="gAuth" data-gsign>Sign in with Google</button>'}</div><div class="int-note" id="gMsg">${msg}</div>`;
     $('#gOut')?.addEventListener('click', MH.googleSignOut);
     $('#gAuth')?.addEventListener('click', MH.googleSignIn);
+    $('#gRe')?.addEventListener('click', MH.googleSignIn);
   }
 
   async function deviceFlow() {
@@ -285,12 +314,14 @@
   async function renderRpc() {
     const box = $('#dCard'); if (!box) return;
     const j = await MH.api('/api/muhae/rpc/status').catch(() => null), r = (j && j.rpc) || {};
+    if (!$('#dCard')) return;
     MH.rpc.enabled = !!r.enabled;
-    const ui = r.user_info || {}, name = ui.global_name || ui.username || (typeof r.user === 'string' ? r.user : (r.user && r.user.username)) || '';
-    const avatar = ui.avatar_url || (ui.id && ui.avatar ? `https://cdn.discordapp.com/avatars/${ui.id}/${ui.avatar}.png?size=64` : '');
-    const status = !r.enabled ? 'Off' : r.connected ? 'Connected' + (name ? ' as ' + name : '') : 'Waiting for Discord...';
-    box.innerHTML = `<div class="int-h">${avatar ? `<img class="av" src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : ic('discord')}<div><b>Discord Rich Presence</b><span>${esc(status)}</span></div>${sw('rpc', r.enabled, 'Discord Rich Presence')}</div>
-      <div class="int-note"><span class="mut">Shows what you are listening to on your Discord profile.</span></div>`;
+    const ui = r.user_info || {}, name = ui.global_name || ui.username || (typeof r.user === 'string' ? r.user : '') || '';
+    const avatar = r.connected && ui.avatar_url;
+    const hint = !r.enabled ? 'Turn this on to show the song you are playing on your Discord profile.'
+      : r.connected ? 'Your status updates while a song is playing.'
+      : 'Open the Discord desktop app. MuHae connects by itself.' + (r.last_error ? ` <span class="warn">${esc(r.last_error)}</span>` : '');
+    box.innerHTML = `<div class="int-h">${avatar ? `<img class="av" src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="tile t-indigo">${ic('discord')}</span>`}<div><b>Show on my Discord profile ${MH.rpcChip ? MH.rpcChip(r) : ''}</b><span>${hint}</span></div>${sw('rpc', r.enabled, 'Discord Rich Presence')}</div>`;
     $('[data-key=rpc]', box).addEventListener('click', async () => {
       const on = !MH.rpc.enabled;
       const t = await MH.api('/api/muhae/rpc/toggle', { enabled: on }).catch(() => null);
@@ -309,5 +340,5 @@
     0, 0, e.currentTarget);
   });
 
-  MH.initIntegrations = async () => { const j = await MH.api('/api/muhae/rpc/status').catch(() => null); MH.rpc.enabled = !!(j && j.rpc && j.rpc.enabled); };
+  MH.initIntegrations = async () => { const j = await MH.api('/api/muhae/rpc/settings').catch(() => null); if (!j) return; MH.rpc.enabled = !!(j.rpc && j.rpc.enabled); MH.rpc.lyrics = !!(j.settings && j.settings.lyrics_state); MH.rpc.tray = !j.settings || j.settings.show_in_tray !== false; };
 })();

@@ -286,8 +286,9 @@
   MH.rpc = { enabled: false };
   function rpcSync() {
     if (!MH.rpc.enabled || !P.cur) return;
-    MH.api('/api/muhae/rpc/sync', { track: P.cur, is_playing: !A.paused, position: A.currentTime || 0, duration: A.duration || P.cur.duration || 0 }).catch(() => {});
+    MH.api('/api/muhae/rpc/sync', { track: P.cur, is_playing: !A.paused, position: A.currentTime || 0, duration: A.duration || P.cur.duration || 0, lyric: MH.rpc.lyrics && MH.rpcLyric ? MH.rpcLyric() : '', hidden: document.hidden }).catch(() => {});
   }
+  MH.rpc.sync = rpcSync;
   setInterval(() => { if (!A.paused) rpcSync(); }, 15000);
 
   // ---- session persistence ----

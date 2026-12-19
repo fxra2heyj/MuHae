@@ -4,6 +4,7 @@ import re
 import time
 import threading
 import json
+import shutil
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 import requests
@@ -72,48 +73,37 @@ def get_ytmusic_client() -> Optional[Any]:
             return None
 
 
-def _check_ytmusic_authenticated(ytm: Any) -> Tuple[bool, Optional[str]]:
-    """Checks if YTMusic instance has a valid logged-in Google session."""
+def probe_google_auth(ytm: Any, path: Optional[str] = None) -> Tuple[str, str]:
+    """Live check. 'ok' | 'invalid' (YouTube answered: logged out / 401 / 403 / revoked grant) | 'error' (transient: offline, timeout, 5xx, 429)."""
     if not ytm:
-        return False, "YTMusic client tidak tersedia"
+        return "error", "YTMusic client tidak tersedia"
     try:
         import muhae_google_oauth
-        if muhae_google_oauth.is_oauth_file(GOOGLE_AUTH_FILE):  # OAuth: uji dengan permintaan terautentikasi
+        if muhae_google_oauth.is_oauth_file(path or GOOGLE_AUTH_FILE):  # OAuth: uji dengan permintaan terautentikasi
             ytm.get_library_playlists(limit=1)
-            return True, "Google Connected (OAuth)"
+            return "ok", "Google Connected (OAuth)"
         r = ytm._send_request("browse", {"browseId": "FEmusic_home"})
-        services = r.get("responseContext", {}).get("serviceTrackingParams", [])
-        for s in services:
+        for s in r.get("responseContext", {}).get("serviceTrackingParams", []):
             for p in s.get("params", []):
                 if p.get("key") in ("logged_in", "yt_li") and str(p.get("value")) == "1":
-                    return True, "Google Connected"
-        return False, "Sesi Google telah kedaluwarsa atau belum login. Pastikan akun YouTube Music aktif saat menyalin header."
+                    return "ok", "Google Connected"
+        return "invalid", "Sesi Google telah kedaluwarsa atau belum login."
     except Exception as e:
-        return False, f"Gagal memverifikasi sesi ke server YouTube: {e}"
+        msg = str(e)
+        if re.search(r"HTTP 40[13]\b|invalid_grant|Unauthorized|UNAUTHENTICATED", msg):
+            return "invalid", f"Sesi ditolak YouTube: {msg[:160]}"
+        return "error", f"Gagal memverifikasi sesi ke server YouTube: {msg[:160]}"
+
+
+def _check_ytmusic_authenticated(ytm: Any, path: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    verdict, msg = probe_google_auth(ytm, path)
+    return verdict == "ok", msg
 
 
 def get_google_account_status() -> Dict[str, Any]:
-    """Checks whether a valid Google account is linked to MuHae."""
-    has_file = os.path.isfile(GOOGLE_AUTH_FILE)
-    if not has_file:
-        return {"logged_in": False, "user": None}
-
-    try:
-        ytm = _open_authed(GOOGLE_AUTH_FILE)
-        is_ok, msg = _check_ytmusic_authenticated(ytm)
-        if is_ok:
-            return {
-                "logged_in": True,
-                "user": msg or "Google Connected",
-            }
-        return {
-            "logged_in": False,
-            "expired": True,
-            "error": msg or "Sesi Google telah kedaluwarsa. Silakan masukkan Cookie baru."
-        }
-    except Exception as e:
-        logger.warning(f"Error checking Google auth: {e}")
-        return {"logged_in": False, "error": str(e)}
+    """Cached/persisted status (see muhae_account): never flips to logged out on a single failed live check."""
+    import muhae_account
+    return muhae_account.status()
 
 
 def parse_raw_auth_input(raw: str) -> Dict[str, str]:
@@ -240,7 +230,7 @@ def save_google_auth_headers(headers_raw: str) -> Dict[str, Any]:
             raise RuntimeError("Library ytmusicapi tidak terpasang di server.")
 
         ytm_test = YTMusic(temp_file)
-        is_ok, msg = _check_ytmusic_authenticated(ytm_test)
+        is_ok, msg = _check_ytmusic_authenticated(ytm_test, temp_file)
         if not is_ok:
             if os.path.exists(temp_file):
                 try:
@@ -255,8 +245,8 @@ def save_google_auth_headers(headers_raw: str) -> Dict[str, Any]:
         # Validated! Move temp file to actual auth file
         if os.path.exists(temp_file):
             if os.path.exists(GOOGLE_AUTH_FILE):
-                os.remove(GOOGLE_AUTH_FILE)
-            os.rename(temp_file, GOOGLE_AUTH_FILE)
+                shutil.copyfile(GOOGLE_AUTH_FILE, GOOGLE_AUTH_FILE + ".bak")
+            os.replace(temp_file, GOOGLE_AUTH_FILE)      # atomic: never a moment without a valid auth file
 
         return {"success": True, "message": "Akun Google YouTube Music berhasil terhubung dan diverifikasi!"}
     except Exception as e:
@@ -270,15 +260,18 @@ def save_google_auth_headers(headers_raw: str) -> Dict[str, Any]:
 
 
 def logout_google_account() -> bool:
-    """Removes Google account auth file."""
-    if os.path.isfile(GOOGLE_AUTH_FILE):
+    """Explicit sign-out: the only path (besides replacing it with a validated file) that removes the auth file."""
+    ok = True
+    for p in (GOOGLE_AUTH_FILE, GOOGLE_AUTH_FILE + ".bak", GOOGLE_AUTH_FILE + ".tmp"):
         try:
-            os.remove(GOOGLE_AUTH_FILE)
-            return True
+            if os.path.isfile(p):
+                os.remove(p)
         except Exception as e:
             logger.error(f"Error removing auth file: {e}")
-            return False
-    return True
+            ok = False
+    import muhae_account
+    muhae_account.reset()
+    return ok
 
 
 def is_korean(text: str) -> bool:
@@ -961,22 +954,20 @@ def get_all_playlists() -> Dict[str, Any]:
     remote_pls = []
     google_status = get_google_account_status()
 
-    # Check Google library
-    if google_status.get("logged_in") and os.path.isfile(GOOGLE_AUTH_FILE):
+    # Check Google library (MUHAE_FAKE_PLAYLISTS=<json file of ytmusicapi-shaped library items> is a test fixture)
+    import muhae_meta
+    fake = os.environ.get("MUHAE_FAKE_PLAYLISTS")
+    if fake and os.path.isfile(fake):
+        try:
+            with open(fake, "r", encoding="utf-8") as f:
+                remote_pls = muhae_meta.google_playlists(None, json.load(f))
+        except Exception as e:
+            logger.warning(f"Bad MUHAE_FAKE_PLAYLISTS: {e}")
+    elif google_status.get("logged_in") and os.path.isfile(GOOGLE_AUTH_FILE):
         ytm = get_ytmusic_client()
         if ytm:
             try:
-                lib = ytm.get_library_playlists(limit=25)
-                for p in lib:
-                    p_id = p.get("playlistId") or p.get("browseId")
-                    thumbs = p.get("thumbnails", [])
-                    remote_pls.append({
-                        "id": p_id,
-                        "title": p.get("title"),
-                        "count": p.get("count") or "Playlist",
-                        "thumbnail": _extract_thumbnail(thumbs[-1] if thumbs else {}, p_id),
-                        "source": "google"
-                    })
+                remote_pls = muhae_meta.google_playlists(ytm, ytm.get_library_playlists(limit=25))
             except Exception as e:
                 logger.warning(f"Error fetching Google library playlists: {e}")
 
@@ -1081,10 +1072,12 @@ def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
                     "duration_str": t.get("duration") or "--:--",
                     "thumbnail": thumb
                 })
+            import muhae_meta
             return {
                 "success": True,
                 "title": pl_data.get("title") or "Playlist",
                 "tracks": tracks,
+                "thumbnail": muhae_meta.best_thumb(pl_data.get("thumbnails"), 544) or (tracks[0]["thumbnail"] if tracks else ""),
                 "source": "youtube"
             }
         except Exception as e:

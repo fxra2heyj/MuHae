@@ -274,6 +274,39 @@ class Api:
             pass
         return {"success": bool(result.get("success")), "error": result.get("error") or result.get("message") or ""}
 
+    def google_refresh_cookies(self):
+        """Silent: load music.youtube.com in a hidden window sharing the persistent WebView2 jar (the source of truth; the page itself
+        rotates the PSIDTS cookies), then hand the fresh cookies to the backend, which only keeps them if they validate."""
+        from urllib.parse import urlparse
+        import requests
+        if getattr(self, "_g_refreshing", False):
+            return {"success": False, "error": "busy"}
+        self._g_refreshing = True
+        win = None
+        try:
+            win = webview.create_window("MuHae", "https://music.youtube.com/", width=400, height=300, hidden=True)
+            deadline, pairs = time.time() + 40, {}
+            time.sleep(8)                                    # let the page load and rotate cookies
+            while time.time() < deadline:
+                if urlparse(win.get_current_url() or "").hostname == "music.youtube.com":
+                    pairs = {n: m.value for c in (win.get_cookies() or []) for n, m in c.items()}
+                    if any(k in pairs for k in ("__Secure-3PAPISID", "SAPISID")):
+                        break
+                time.sleep(2)
+            if not any(k in pairs for k in ("__Secure-3PAPISID", "SAPISID")):
+                return {"success": False, "error": "no session cookies in the WebView2 jar"}
+            header = "; ".join(f"{k}={v}" for k, v in pairs.items())
+            r = requests.post(URL + "api/muhae/google/connect", json={"headers_raw": "cookie: " + header + "\nx-goog-authuser: 0"}, timeout=60).json()
+            return {"success": bool(r.get("success")), "error": r.get("error") or ""}
+        except Exception as e:
+            return {"success": False, "error": str(e)[:160]}
+        finally:
+            self._g_refreshing = False
+            try:
+                win and win.destroy()
+            except Exception:
+                pass
+
     # --- ubah ukuran dengan handle JS (jendela tanpa bingkai tidak punya tepi sistem) ---
     def get_rect(self):
         r = ctypes.wintypes.RECT()
@@ -480,11 +513,12 @@ _popup: webview.Window | None = None
 _popup_shown_at = 0.0
 
 POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
-*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:14px -apple-system,'Segoe UI',Inter,system-ui,sans-serif;color:#f4f4f6}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:14px 'SF Pro Display',-apple-system,'Segoe UI',system-ui,sans-serif;color:#f4f4f6;-webkit-font-smoothing:antialiased}
 :root{--c1:40,40,46;--deep:12,12,15}
-.m{position:relative;height:100%;padding:12px;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transform-origin:50% 100%}
-.m.open{animation:pop .3s cubic-bezier(.22,1,.36,1) both}
-@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
+.m{position:relative;height:100%;padding:12px;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
+.m.open{animation:pop .24s cubic-bezier(.16,1,.3,1) both}
+.m.out{opacity:0;transform:translateY(6px) scale(.985);transition:opacity .11s ease-in,transform .11s ease-in}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 .bgimg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(30px) saturate(1.6);opacity:.5;transition:background-image .4s;z-index:0}
 .bgtint{position:absolute;inset:0;z-index:1;background:linear-gradient(165deg,rgba(var(--c1),.55) 0%,rgba(var(--deep),.9) 62%,rgba(var(--deep),.96) 100%);transition:background .6s}
 .m>*:not(.bgimg):not(.bgtint){position:relative;z-index:2}
@@ -492,7 +526,7 @@ POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
 .t{min-width:0;flex:1}.t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;font-size:13px;color:#9a9aa2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .eq{display:flex;gap:2px;align-items:flex-end;height:14px;opacity:.7}.eq i{width:3px;background:#8e8e93;border-radius:1px;height:5px}.on .eq i{animation:b 0.9s ease-in-out infinite}.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}@keyframes b{50%{height:14px}}
 .tr{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 10px}
-button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10px;color:#e8e8ec}button:hover{background:rgba(255,255,255,.1)}
+button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10px;color:#e8e8ec}button{transition:background .12s,transform .12s}button:active{transform:scale(.97)}button:hover{background:rgba(255,255,255,.1)}
 .tr button{width:38px;height:38px}.tr .pp{width:44px;height:44px;border-radius:50%;background:#fff;color:#000}.tr .pp:hover{background:#e4e4e8}.tr .act{color:#0a84ff}
 .sep{height:1px;background:rgba(255,255,255,.1);margin:4px 2px}
 .it{display:flex;align-items:center;gap:14px;padding:9px 10px;border-radius:9px;width:100%;box-sizing:border-box;font-size:14px}.it:hover{background:rgba(255,255,255,.14)}
@@ -528,7 +562,8 @@ async function tick(){try{const s=await A().now_playing();if(!s)return;
  if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);$('np').classList.toggle('on',!!s.playing);
  $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
  $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}}
-window.__open=()=>{const m=$('m');m.classList.remove('open');void m.offsetWidth;m.classList.add('open');tick()};
+window.__close=()=>{const m=$('m');m.classList.remove('open');m.classList.add('out')};
+window.__open=()=>{const m=$('m');m.classList.remove('open','out');void m.offsetWidth;m.classList.add('open');tick()};
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
@@ -594,12 +629,66 @@ class PopupApi:
         _exit()
 
 
-def _hide_popup() -> None:
-    if _popup:
-        try:
-            _popup.hide()
-        except Exception:
-            pass
+_popup_gen = 0
+
+
+def _hide_popup(fade: bool = True) -> None:
+    """Fade out (~110 ms), then hide; a re-show in between cancels the hide."""
+    global _popup_gen
+    if not _popup or not _popup_hwnd():
+        return
+    _popup_gen += 1
+    gen = _popup_gen
+
+    def run():
+        if fade:
+            try:
+                _popup.evaluate_js("window.__close&&window.__close()")
+            except Exception:
+                pass
+            time.sleep(0.12)
+        if gen == _popup_gen:
+            ctypes.windll.user32.ShowWindow(_popup_hwnd(), 0)       # SW_HIDE
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _cursor_monitor():
+    """Work area (px) and DPI scale of the monitor under the cursor."""
+    user32 = ctypes.windll.user32
+    pt = ctypes.wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(pt))
+    mon = user32.MonitorFromPoint(pt, 2)                            # MONITOR_DEFAULTTONEAREST
+
+    class MI(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_ulong), ("rc", ctypes.wintypes.RECT), ("wa", ctypes.wintypes.RECT), ("fl", ctypes.c_ulong)]
+    mi = MI(ctypes.sizeof(MI))
+    user32.GetMonitorInfoW(mon, ctypes.byref(mi))
+    dx, dy = ctypes.c_uint(96), ctypes.c_uint(96)
+    try:
+        ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dx), ctypes.byref(dy))
+    except Exception:
+        pass
+    return pt, mi.wa, dx.value / 96.0
+
+
+def _ensure_popup() -> None:
+    """Create the menu window off-screen and hidden (called at start so the first right-click is instant)."""
+    global _popup
+    user32 = ctypes.windll.user32
+    _popup = webview.create_window(
+        "MuHae Menu", html=POPUP_HTML, js_api=PopupApi(), width=POPUP_W, height=POPUP_H, x=-32000, y=-32000,
+        frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
+    )
+    for _ in range(60):
+        if _popup_hwnd():
+            break
+        time.sleep(0.1)
+    hw = _popup_hwnd()
+    ex = user32.GetWindowLongW(hw, -20)
+    user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # WS_EX_TOOLWINDOW: no taskbar button
+    _style(hw, shadow=False)                                  # DWM rounding, no shadow frame
+    time.sleep(0.5)                                          # let the menu page finish loading
+    _hide_popup(fade=False)
 
 
 def _toggle_popup() -> None:
@@ -609,37 +698,27 @@ def _toggle_popup() -> None:
     if time.time() - _popup_shown_at < 0.25:
         return
     if _popup is None:
-        # dibuat baru saat pertama diklik kanan (bukan saat start) dan langsung di luar layar, jadi tidak pernah berkedip
-        _popup = webview.create_window(
-            "MuHae Menu", html=POPUP_HTML, js_api=PopupApi(), width=POPUP_W, height=POPUP_H, x=-32000, y=-32000,
-            frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
-        )
-        for _ in range(60):
-            if _popup_hwnd():
-                break
-            time.sleep(0.1)
-        hw = _popup_hwnd()
-        ex = user32.GetWindowLongW(hw, -20)
-        user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # WS_EX_TOOLWINDOW: tanpa tombol taskbar
-        _style(hw, shadow=False)                                  # bulatkan lewat DWM, tanpa bingkai bayangan (sumber sudut aneh)
-        time.sleep(0.5)                                          # biarkan halaman menu selesai dimuat
+        _ensure_popup()
+    elif not _popup_hwnd():
+        return                                                  # still being prepared
     elif user32.IsWindowVisible(_popup_hwnd()):
         _hide_popup()
         return
-    pt = ctypes.wintypes.POINT()
-    user32.GetCursorPos(ctypes.byref(pt))
-    wa = ctypes.wintypes.RECT()
-    user32.SystemParametersInfoW(48, 0, ctypes.byref(wa), 0)            # SPI_GETWORKAREA
-    s = _scale()
+    global _popup_gen
+    pt, wa, s = _cursor_monitor()
     w, h = int(POPUP_W * s), int(POPUP_H * s)
     x = min(max(pt.x - w // 2, wa.left + 8), wa.right - w - 8)
     y = min(max(pt.y - h - 12, wa.top + 8), wa.bottom - h - 8)
-    _popup.resize(POPUP_W, POPUP_H)
-    _popup.move(int(x / s), int(y / s))
-    _popup.show()
+    _popup_gen += 1                                          # cancel a pending fade-out hide
+    hw = _popup_hwnd()
+    try:
+        _popup.evaluate_js("window.__close&&window.__close()")   # make sure it is transparent before it appears
+    except Exception:
+        pass
+    user32.SetWindowPos(ctypes.c_void_p(hw), ctypes.c_void_p(-1), int(x), int(y), w, h, 0x0040)     # HWND_TOPMOST, SWP_SHOWWINDOW: move+resize+show in one step
     _popup_shown_at = time.time()
     try:
-        _popup.evaluate_js("window.__open&&window.__open()")       # putar ulang animasi buka
+        _popup.evaluate_js("window.__open&&window.__open()")       # play the open animation
     except Exception:
         pass
     user32.SetForegroundWindow(_popup_hwnd())
@@ -657,7 +736,7 @@ def _watch_popup_focus() -> None:
         if user32.GetForegroundWindow() != _popup_hwnd():
             _hide_popup()
             return
-        time.sleep(0.15)
+        time.sleep(0.05)
 
 
 def _read_state() -> dict:
@@ -807,6 +886,7 @@ def _start_tray() -> None:
         img = Image.open(os.path.join(BASE, "static", "icons", "icon-192.png"))
         _tray = TrayIcon("joju", img, "MuHae")
         _tray.run_detached()
+        threading.Thread(target=lambda: (time.sleep(3), _ensure_popup() if _popup is None else None), daemon=True).start()
     except Exception as e:
         print("Tray not active:", e)
 

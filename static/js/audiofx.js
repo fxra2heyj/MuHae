@@ -89,8 +89,8 @@
     CF.forEach((n, i) => { n.gain.value = e.gains[i]; n.getFrequencyResponse(RF, m, ph); m.forEach((v, k) => { db[k] += 20 * Math.log10(v || 1e-6); }); });
     return db.map((v) => v + e.pre);
   }
-  function drawCurve(cv) {
-    const e = eq(), c = cv.getContext('2d'), W = cv.width, H = cv.height, y = (d) => H / 2 - (d / 15) * (H / 2);
+  function drawCurve(cv, over) {
+    const e = over || eq(), c = cv.getContext('2d'), W = cv.width, H = cv.height, y = (d) => H / 2 - (d / 15) * (H / 2);
     c.clearRect(0, 0, W, H);
     c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1;
     [-12, -6, 0, 6, 12].forEach((d) => { c.beginPath(); c.moveTo(0, y(d) + .5); c.lineTo(W, y(d) + .5); c.stroke(); });
@@ -114,24 +114,33 @@
       <label class="eq-pre"><span>Preamp</span><input type="range" data-pre min="-12" max="12" step="0.5" value="${e.pre}" aria-label="Preamp"><output>${sgn(e.pre)} dB</output></label>
     </div>`;
   };
-  function syncEq(root) {
-    const e = eq();
+  // glide: sliders + response curve ease to the new preset over ~260ms (display only; the audio is already set)
+  function syncEq(root, glide) {
+    const e = eq(), rs = MH.$$('.eq-r', root), p = $('[data-pre]', root), cv = $('.eq-curve', root);
     $('.eq', root).classList.toggle('off', !e.on);
     const s = $('[data-eq-on]', root); s.classList.toggle('on', e.on); s.setAttribute('aria-checked', e.on);
     $('.eq-preset', root).value = e.preset;
-    MH.$$('.eq-r', root).forEach((r) => { r.value = e.gains[+r.dataset.b]; r.previousElementSibling.textContent = sgn(e.gains[+r.dataset.b]); });
-    const p = $('[data-pre]', root); p.value = e.pre; p.nextElementSibling.textContent = sgn(e.pre) + ' dB';
-    drawCurve($('.eq-curve', root));
+    const paint = (g, pre) => { rs.forEach((r) => { const v = g[+r.dataset.b]; r.value = v; r.previousElementSibling.textContent = sgn(Math.round(v * 2) / 2); }); p.value = pre; p.nextElementSibling.textContent = sgn(Math.round(pre * 2) / 2) + ' dB'; };
+    cancelAnimationFrame(root._eqg);
+    if (!glide || MH.lite()) { paint(e.gains, e.pre); return drawCurve(cv); }
+    const g0 = e.gains.map((_, i) => { const r = rs.find((x) => +x.dataset.b === i); return r ? +r.value : e.gains[i]; }), pre0 = +p.value, t0 = performance.now(), g1 = e.gains.slice(), pre1 = e.pre;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 260), m = 1 - Math.pow(1 - k, 3);
+      const g = g1.map((v, i) => g0[i] + (v - g0[i]) * m), pre = pre0 + (pre1 - pre0) * m;
+      paint(g, pre); drawCurve(cv, { on: e.on, gains: g, pre });
+      if (k < 1) root._eqg = requestAnimationFrame(step); else { paint(g1, pre1); drawCurve(cv); }
+    };
+    root._eqg = requestAnimationFrame(step);
   }
   function bindEq(root) {
-    const e = eq(), change = () => { applyEq(); save(); syncEq(root); };
+    const e = eq(), change = (glide) => { applyEq(); save(); syncEq(root, glide === true); };
     const turnOn = () => { if (!e.on) { e.on = true; ensure(); resume(); } };
     $('.eq-preset', root).addEventListener('change', (ev) => {
       const n = ev.target.value; e.preset = n;
       if (PRESETS[n]) { e.gains = PRESETS[n][0].slice(); e.pre = PRESETS[n][1]; turnOn(); }
-      change();
+      change(true);
     });
-    $('.eq-reset', root).addEventListener('click', () => { e.preset = 'Flat'; e.gains = PRESETS.Flat[0].slice(); e.pre = 0; change(); });
+    $('.eq-reset', root).addEventListener('click', () => { e.preset = 'Flat'; e.gains = PRESETS.Flat[0].slice(); e.pre = 0; change(true); });
     $('[data-eq-on]', root).addEventListener('click', () => { e.on = !e.on; if (e.on) { ensure(); resume(); } change(); });
     root.addEventListener('input', (ev) => {
       const t = ev.target;

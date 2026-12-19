@@ -1,15 +1,37 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.4-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.5-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
   MH.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   MH.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   // Motion helpers (WAAPI; durations/eases mirror the CSS tokens). All are plain fades under data-fx=lite / reduced motion.
-  const EMPH = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.34,1.4,.64,1)';
+  const EMPH = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.32,1.22,.6,1)';
   const lite = () => !MH.settings.fx || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  MH.pop = (el) => { if (el && !lite()) el.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.18)', offset: .5 }, { transform: 'none' }], { duration: 420, easing: SPRING }); };
+  MH.pop = (el) => { if (el && !lite()) el.animate([{ transform: 'scale(.78)' }, { transform: 'scale(1.12)', offset: .5 }, { transform: 'none' }], { duration: 340, easing: SPRING }); };
+  // FLIP: run mutate() (a synchronous re-render of root's children) and glide the rows that survive from their old position to the new one.
+  // Rows are matched by keyOf (+ occurrence, so duplicate tracks work). Only transform is animated; off-screen rows are skipped.
+  MH.flip = (root, sel, mutate, keyOf = (el) => el.dataset.id) => {
+    if (!root || lite()) return mutate();
+    const read = (fn) => { const seen = {}; root.querySelectorAll(sel).forEach((el) => { const k0 = keyOf(el); if (k0 == null) return; fn(el, k0 + '#' + (seen[k0] = (seen[k0] || 0) + 1)); }); };
+    const first = new Map(); read((el, k) => first.set(k, el.getBoundingClientRect().top));
+    mutate();
+    const vh = innerHeight, fresh = []; let kept = 0;
+    read((el, k) => {
+      const f = first.get(k); if (f == null) return fresh.push(el);
+      kept++;
+      const dy = f - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1 || (f < -60 && f - dy < -60) || (f > vh + 60 && f - dy > vh + 60)) return;
+      el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: EMPH });
+    });
+    if (kept && fresh.length <= 12) fresh.forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60, easing: 'ease-out', fill: 'backwards' }));   // a re-added row (Undo) eases in
+  };
+  // Covers fade in once decoded instead of popping (CSS hides img.cv until .ld; see ANIM QoL v2).
+  const ld = (img) => img.classList.add('ld');
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') ld(e.target); }, true);
+  const sweep = () => document.querySelectorAll('img.cv').forEach((i) => { if (i.complete && i.naturalWidth) ld(i); });
+  sweep(); document.addEventListener('DOMContentLoaded', sweep);
   MH.fadeIn = (el) => { if (el) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: lite() ? 150 : 320, easing: 'ease-out' }); };
   MH.slideIn = (el, delay = 0) => { if (el) el.animate(lite() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: lite() ? 150 : 360, delay: lite() ? 0 : delay, easing: EMPH, fill: 'backwards' }); };
   MH.setIcon = (btn, name) => {
@@ -28,12 +50,13 @@
   MH.norm = (t) => ({
     id: t.id || t.videoId, title: t.title || '', artist: t.artist || '', album: t.album || '',
     thumbnail: t.thumbnail || '', duration: MH.durSec(t.duration),
+    ...(t.artists && t.artists.length ? { artists: t.artists } : {}), ...(t.albumId ? { albumId: t.albumId } : {}),
   });
   // Ask the CDN for a smaller image when the URL carries a size token.
   MH.thumb = (url, size) => (url || '')
     .replace(/=w\d+-h\d+/, `=w${size}-h${size}`).replace(/=s\d+/, `=s${size}`);
   MH.img = (url, size, cls = '') =>
-    `<img class="cv ${cls}" src="${MH.esc(MH.thumb(url, size))}"${(window.devicePixelRatio || 1) > 1 && MH.thumb(url, size * 2) !== MH.thumb(url, size) ? ` srcset="${MH.esc(MH.thumb(url, size * 2))} 2x"` : ''} alt="" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="if(!this.dataset.r){this.dataset.r=1;this.removeAttribute('srcset');this.src=this.src.replace(/=w\d+-h\d+/,'=w226-h226').replace(/=s\d+/,'=s226');}else if(!this.dataset.p){this.dataset.p=1;this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 fill=%27%232c2c2e%27/%3E%3Cpath d=%27M40 16v22a6 6 0 1 1-4-5.6V22l-12 3v18a6 6 0 1 1-4-5.6V20z%27 fill=%27%238e8e93%27/%3E%3C/svg%3E';}">`;
+    `<img class="cv ${cls}" src="${MH.esc(MH.thumb(url, size))}"${(window.devicePixelRatio || 1) > 1 && MH.thumb(url, size * 2) !== MH.thumb(url, size) ? ` srcset="${MH.esc(MH.thumb(url, size * 2))} 2x"` : ''} alt="" loading="lazy" decoding="async"${/i\.ytimg\.com\/pl_c\//.test(url || '') ? '' : ' crossorigin="anonymous"'} referrerpolicy="no-referrer" onerror="if(!this.dataset.r){this.dataset.r=1;this.removeAttribute('srcset');this.src=this.src.replace(/=w\d+-h\d+/,'=w226-h226').replace(/=s\d+/,'=s226');}else if(!this.dataset.p){this.dataset.p=1;this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 fill=%27%232c2c2e%27/%3E%3Cpath d=%27M40 16v22a6 6 0 1 1-4-5.6V22l-12 3v18a6 6 0 1 1-4-5.6V20z%27 fill=%27%238e8e93%27/%3E%3C/svg%3E';}">`;
 
   // Registry so rendered rows can find their track + list via data-list / data-i.
   let seq = 0;

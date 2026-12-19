@@ -1,0 +1,11 @@
+/* Typography. SF Pro Display is Apple-proprietary: referenced only through local() (the user's own install), never bundled.
+   Missing locally -> the bundled Inter (SIL OFL) in --font takes over. No Semibold file is installed, so 600 maps to Bold. */
+@font-face { font-family: "MuHae Sans"; font-weight: 400; font-style: normal; src: local("SF Pro Display"), local("SF Pro Display Regular"), local("SFProDisplay-Regular"); }
+@font-face { font-family: "MuHae Sans"; font-weight: 500; font-style: normal; src: local("SF Pro Display Medium"), local("SFProDisplay-Medium"); }
+@font-face { font-family: "MuHae Sans"; font-weight: 600; font-style: normal; src: local("SF Pro Display Semibold"), local("SFProDisplay-Semibold"), local("SF Pro Display Bold"), local("SFProDisplay-Bold"); }
+@font-face { font-family: "MuHae Sans"; font-weight: 700; font-style: normal; src: local("SF Pro Display Bold"), local("SFProDisplay-Bold"); }
+@font-face { font-family: "MuHae Sans"; font-weight: 400; font-style: italic; src: local("SF Pro Display Italic"), local("SFProDisplay-RegularItalic"); }
+:root { --font: "MuHae Sans", "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+html, body { font-family: var(--font); letter-spacing: 0; font-feature-settings: "kern", "liga", "calt"; font-variant-numeric: normal; font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, input, select, textarea { font-family: inherit; letter-spacing: inherit; }
+h1, h2, h3 { letter-spacing: -.015em; }

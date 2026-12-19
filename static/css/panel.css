@@ -13,9 +13,7 @@
 html[data-fx="lite"] .cv-fs .ic { transition: none; transform: none; }
 
 /* ---- layout: the page makes room for the panel; the mini bar re-centers over what is left ---- */
-@property --lp-sp { syntax: '<length>'; inherits: true; initial-value: 0px; }
-:root { --lp-sp: 0px; transition: --lp-sp var(--d4, .48s) var(--e-emph, cubic-bezier(.22, 1, .36, 1)); }
-html.lp-rs { transition: none; }
+:root { --lp-sp: 0px; }   /* tweened by panel.js */
 @media (min-width: 901px) {
   .app { grid-template-columns: var(--sb-w) minmax(0, 1fr) var(--lp-sp); }
   .mini { left: calc(var(--sb-w) + (100vw - var(--sb-w) - var(--lp-sp)) / 2); width: min(760px, calc(100vw - var(--sb-w) - var(--lp-sp) - 40px)); }

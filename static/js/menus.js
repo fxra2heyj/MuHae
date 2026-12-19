@@ -12,7 +12,7 @@
     const m = menuEl = document.createElement('div');
     m.className = 'menu'; m.setAttribute('role', 'menu');
     m.innerHTML = items.map((it, i) => (it === 'sep' ? '<hr>' : it.head ? `<div class="mhead">${MH.esc(it.head)}</div>` :
-      `<button role="menuitem" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
+      `<button role="menuitem" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.thumb !== undefined ? `<span class="mthumb">${it.thumb ? MH.img(it.thumb, 56) : MH.ic(it.icon || 'playlist')}</span>` : it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
     document.body.appendChild(m);
     if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - m.offsetWidth; y = r.bottom + 6; }
     // Keep inside the viewport; flip above when there is no room below.
@@ -83,7 +83,7 @@
       j.success === false ? MH.toast(j.error || 'Could not add', 'err') : MH.toast((tracks.length > 1 ? tracks.length + ' songs' : 'Song') + ' added to ' + title);
       MH.emit('playlists-dirty');
     };
-    const opts = MH.pls.local.filter((p) => p.id !== 'fav-01' && p.id !== 'history-01').map((p) => ({ label: p.title, icon: 'playlist', fn: () => add(p.id, p.title) }));
+    const opts = MH.pls.local.filter((p) => p.id !== 'fav-01' && p.id !== 'history-01').map((p) => ({ label: p.title, icon: 'playlist', thumb: MH.plThumbUrl ? MH.plThumbUrl(p) : '', fn: () => add(p.id, p.title) }));
     opts.unshift({ head: 'Add to playlist' });
     opts.push('sep', {
       label: 'New playlist...', icon: 'plus',
@@ -105,7 +105,8 @@
       { label: liked ? 'Remove from Liked Music' : 'Like', icon: 'star', fn: () => MH.toggleLike(track) },
       { label: dl ? 'Remove download' : 'Download', icon: 'download', fn: () => (dl ? MH.offline.remove(track.id) : MH.offline.add(track)) },
       'sep',
-      { label: 'Go to artist', icon: 'mic', fn: () => { MH.closeFS && MH.closeFS(); location.hash = '#/artist/' + encodeURIComponent((track.artist || '').split(',')[0].trim()); } },
+      { label: 'Go to artist', icon: 'mic', fn: () => { MH.closeFS && MH.closeFS(); const a = (track.artists || [])[0]; location.hash = '#/artist/' + encodeURIComponent(a ? a.id || a.name : (track.artist || '').split(',')[0].trim()); } },
+      { label: 'Go to album', icon: 'disc', fn: async () => { const m = track.albumId ? null : await MH.trackMeta(track.id); const id = track.albumId || (m && m.album && m.album.id); MH.closeFS && MH.closeFS(); location.hash = id ? '#/album/' + encodeURIComponent(id) : '#/search?q=' + encodeURIComponent(((track.album || track.title) + ' ' + (track.artist || '')).trim()); } },
     ];
     if (ctx.move) {
       items.push('sep');
@@ -120,16 +121,19 @@
   // Removes tracks from a local playlist (or un-likes them) and offers Undo.
   MH.removeFromPlaylist = async (plId, tracks) => {
     tracks = [].concat(tracks); const n = tracks.length, what = n === 1 ? '"' + tracks[0].title + '"' : n + ' songs';
+    // removed rows slide out first; the soft refresh then glides the rest up (MH.flip)
+    const gone0 = new Set(tracks.map((t) => t.id)), rows = MH.lite() ? [] : MH.$$('#view .trow').filter((r) => gone0.has(r.dataset.id));
+    const out = Promise.all(rows.map((r) => r.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }], { duration: 180, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.catch(() => 0)));
     if (plId === 'fav-01') {
       const gone = tracks.filter((t) => MH.liked.has(t.id));
       for (const t of gone) await MH.toggleLike(t, true);
       MH.toastUndo('Removed ' + what + ' from Liked Music', async () => { for (const t of gone) await MH.toggleLike(t, true); MH.emit('route-refresh'); });
-      return MH.emit('route-refresh');
+      await out; return MH.emit('route-refresh');
     }
     const snap = ((await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(plId))).tracks || []), ids = new Set(tracks.map((t) => t.id));
     const j = await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap.filter((t) => !ids.has(t.id)) });
-    if (j.success === false) return MH.toast(j.error || 'Could not remove', 'err');
+    if (j.success === false) { rows.forEach((r) => r.getAnimations().forEach((a) => a.cancel())); return MH.toast(j.error || 'Could not remove', 'err'); }
     MH.toastUndo('Removed ' + what, async () => { await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap }); MH.emit('route-refresh'); });
-    MH.emit('route-refresh');
+    await out; MH.emit('route-refresh');
   };
 })();

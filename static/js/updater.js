@@ -53,7 +53,7 @@
     document.body.appendChild(b);
     requestAnimationFrame(() => b.classList.add('in'));
   }
-  MH.on('update', () => { if (U.phase !== 'available') MH.$('#upBar')?.remove(); });
+  MH.on('update', () => { if (U.phase !== 'available') { const b = MH.$('#upBar'); if (b) { b.removeAttribute('id'); b.classList.remove('in'); setTimeout(() => b.remove(), 320); } } });
 
   // About card.
   const mb = (n) => (n / 1048576).toFixed(0) + ' MB';

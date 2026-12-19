@@ -13,12 +13,29 @@
   const mode = () => (innerWidth > 900 ? 'dock' : innerWidth > 600 ? 'over' : 'sheet');
   const remember = () => S().lpRemember !== false;
 
-  function layout() {
+  // The reserved column (--lp-sp) is tweened here, not by a CSS transition: a transition that stalls (throttled or hidden
+  // webview, interrupted style recalc) strands a half-open strip. The timer always lands the exact final value.
+  let spV = 0, spRaf = 0, spTimer = 0;
+  const putSp = (v) => { spV = v; root.style.setProperty('--lp-sp', v + 'px'); };
+  function setSp(to, instant) {
+    cancelAnimationFrame(spRaf); clearTimeout(spTimer);
+    const from = spV, d = instant || MH.lite() || from === to || document.hidden ? 0 : 440, t0 = performance.now();
+    if (!d) return putSp(to);
+    const step = (t) => { const k = Math.min(1, (t - t0) / d); putSp(Math.round((from + (to - from) * (1 - Math.pow(1 - k, 4))) * 10) / 10); if (k < 1) spRaf = requestAnimationFrame(step); };
+    spRaf = requestAnimationFrame(step); spTimer = setTimeout(() => { cancelAnimationFrame(spRaf); putSp(to); }, d + 60);
+  }
+  function layout(instant) {
     const m = mode(), w = wNow();
     lp.dataset.mode = m; lp.style.setProperty('--lp-w', w + 'px');
-    root.style.setProperty('--lp-sp', st.open && m === 'dock' ? w + 'px' : '0px');
+    setSp(st.open && m === 'dock' ? w : 0, instant);
     grip.setAttribute('aria-valuenow', w); grip.setAttribute('aria-valuemin', MIN); grip.setAttribute('aria-valuemax', maxW());
   }
+  // Same safety net for the panel's own slide / hand-over transitions: snap to the final pose if one stalls half-way.
+  let setT = 0;
+  const settle = () => {
+    clearTimeout(setT);
+    setT = setTimeout(() => { lp.style.transition = 'none'; void lp.offsetWidth; lp.style.transition = ''; layout(true); }, 620);
+  };
   const persist = () => { MH.store.set('lp', { open: remember() && st.open, tab: st.tab }); };
 
   // lyrics are only animated while their view is on screen
@@ -57,7 +74,7 @@
     if (v && !P.cur) return;
     st.open = v; lp.classList.toggle('open', v); lp.inert = !v;
     if (v) { head(); lp.classList.remove('fsx'); if (fs.hidden) place(); }
-    layout(); buttons(); persist();
+    layout(); buttons(); persist(); settle();
     if (fs.hidden) { MH.syncLy(); if (v && st.tab === 'queue') MH.queueEnter(); }
   }
   const inFs = () => !fs.hidden && MH.isFS();
@@ -77,7 +94,7 @@
   st.fsClosed = () => {
     if (!st.open) return;
     const s = fs.dataset.side; if (s === 'lyrics' || s === 'queue') st.tab = s;
-    place(); buttons(); MH.syncLy(); lp.classList.remove('fsx'); persist();
+    place(); buttons(); MH.syncLy(); lp.classList.remove('fsx'); persist(); settle();
     if (st.tab === 'queue') MH.renderQueue();
   };
   $('#lpFs').addEventListener('click', () => MH.openFS(st.tab));
@@ -97,11 +114,10 @@
   });
 
   // resize by dragging the left edge
-  let rt = 0;
   grip.addEventListener('pointerdown', (e) => {
     if (mode() !== 'dock') return;
     e.preventDefault(); grip.setPointerCapture(e.pointerId); root.classList.add('lp-rs'); lp.classList.add('rs');
-    const move = (ev) => { width = Math.max(MIN, Math.min(maxW(), innerWidth - ev.clientX)); layout(); };
+    const move = (ev) => { width = Math.max(MIN, Math.min(maxW(), innerWidth - ev.clientX)); layout(true); };
     const up = () => {
       grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
       root.classList.remove('lp-rs'); lp.classList.remove('rs'); MH.store.set('lpw', wNow());
@@ -110,10 +126,11 @@
   });
   grip.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0; if (!d) return;
-    e.preventDefault(); width = Math.max(MIN, Math.min(maxW(), wNow() + d)); layout(); MH.store.set('lpw', width);
+    e.preventDefault(); width = Math.max(MIN, Math.min(maxW(), wNow() + d)); layout(true); MH.store.set('lpw', width);
   });
-  grip.addEventListener('dblclick', () => { width = DEF; layout(); MH.store.set('lpw', DEF); });
-  addEventListener('resize', () => { root.classList.add('lp-rs'); layout(); clearTimeout(rt); rt = setTimeout(() => root.classList.remove('lp-rs'), 150); });
+  grip.addEventListener('dblclick', () => { width = DEF; layout(true); MH.store.set('lpw', DEF); });
+  addEventListener('resize', () => layout(true));
+  document.addEventListener('visibilitychange', () => layout(true));   // a hidden webview may have frozen the tween
 
   MH.on('track', head);
   MH.on('track', () => { if (restore) { const r = restore; restore = null; setOpen(true, r.tab); } });

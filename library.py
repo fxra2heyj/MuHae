@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
 import time
 from collections import OrderedDict
 from typing import Any, Dict, List
@@ -8,6 +10,8 @@ from typing import Any, Dict, List
 from flask import jsonify, request
 
 import muhae_engine
+import muhae_meta
+from muhae_meta import best_thumb
 
 logger = logging.getLogger("MuHae.library")
 
@@ -31,11 +35,20 @@ def _ytm_tracks(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def _artists(items) -> List[Dict[str, str]]:
+    return [{"id": x.get("id") or "", "name": x.get("name", "")} for x in (items or []) if isinstance(x, dict) and x.get("name")]
+
+
 def _logged_in() -> bool:
     try:
         return bool(muhae_engine.get_google_account_status().get("logged_in"))
     except Exception:
         return False
+
+
+album_cache = muhae_meta.Cache("album", 3600, cap=60, disk=False)
+artist_cache = muhae_meta.Cache("artist", 6 * 3600, cap=40)
+meta_cache = muhae_meta.Cache("trackmeta", 30 * 24 * 3600, cap=1500)
 
 
 def register(app) -> None:
@@ -98,19 +111,134 @@ def register(app) -> None:
 
     @app.route("/api/library/album/<browse_id>", methods=["GET"])
     def lib_album_tracks(browse_id: str):
+        hit = album_cache.get(browse_id)
+        if hit:
+            return jsonify(hit)
         try:
             a = muhae_engine.get_ytmusic_client().get_album(browse_id)
-            th = a.get("thumbnails") or []
-            cover = th[-1]["url"] if th else ""
+            cover = best_thumb(a.get("thumbnails"), 800)
+            alb_artists = _artists(a.get("artists"))
             tracks = []
             for t in a.get("tracks") or []:
                 if not t.get("videoId"):
                     continue
-                tracks.append({"id": t["videoId"], "title": t.get("title", ""), "artist": ", ".join(x.get("name", "") for x in t.get("artists") or []),
-                               "album": a.get("title", ""), "thumbnail": cover, "duration": t.get("duration", "")})
-            return jsonify({"success": True, "title": a.get("title", ""), "thumbnail": cover, "tracks": tracks})
+                arts = _artists(t.get("artists")) or alb_artists
+                tracks.append({"id": t["videoId"], "title": t.get("title", ""), "artist": ", ".join(x["name"] for x in arts),
+                               "artists": arts, "album": a.get("title", ""), "albumId": browse_id, "thumbnail": cover,
+                               "duration": t.get("duration", ""), "explicit": bool(t.get("isExplicit"))})
+            out = {"success": True, "id": browse_id, "title": a.get("title", ""), "thumbnail": cover, "tracks": tracks, "artists": alb_artists,
+                   "type": a.get("type", "Album"), "year": a.get("year", ""), "duration": a.get("duration", ""),
+                   "audioPlaylistId": a.get("audioPlaylistId", ""), "description": a.get("description") or ""}
+            album_cache.put(browse_id, out)
+            return jsonify(out)
         except Exception as e:
             return jsonify({"success": False, "error": str(e)}), 500
+
+    @app.route("/api/muhae/track-meta", methods=["GET"])
+    def track_meta():
+        """Album and artist browse ids for a videoId (search results often lack them). Cached; failure -> success False."""
+        vid = request.args.get("id", "").strip()
+        if not re.fullmatch(r"[\w-]{6,20}", vid):
+            return jsonify({"success": False}), 400
+        hit = meta_cache.get(vid)
+        if hit:
+            return jsonify(hit)
+        try:
+            wp = muhae_engine.get_ytmusic_client().get_watch_playlist(videoId=vid, limit=1) or {}
+            t = (wp.get("tracks") or [{}])[0]
+            alb = t.get("album") or {}
+            out = {"success": True, "id": vid, "album": {"id": alb.get("id") or "", "name": alb.get("name") or ""} if isinstance(alb, dict) else {"id": "", "name": ""},
+                   "artists": _artists(t.get("artists"))}
+            if out["album"]["id"] or out["artists"]:
+                meta_cache.put(vid, out)
+            return jsonify(out)
+        except Exception as e:
+            logger.warning("track-meta %s: %s", vid, e)
+            return jsonify({"success": False})
+
+    # ---- artist page ----
+    def _album_row(a: Dict[str, Any]) -> Dict[str, Any]:
+        return {"id": a.get("browseId") or "", "title": a.get("title", ""), "thumbnail": best_thumb(a.get("thumbnails"), 544),
+                "year": a.get("year", ""), "type": a.get("type", "") or "", "artist": ", ".join(x["name"] for x in _artists(a.get("artists")))}
+
+    def _rich_tracks(items) -> List[Dict[str, Any]]:
+        out = []
+        for it in items or []:
+            vid = it.get("videoId")
+            if not vid:
+                continue
+            arts = _artists(it.get("artists"))
+            alb = it.get("album") if isinstance(it.get("album"), dict) else {}
+            out.append({"id": vid, "title": it.get("title", ""), "artist": ", ".join(x["name"] for x in arts), "artists": arts,
+                        "album": (alb or {}).get("name", ""), "albumId": (alb or {}).get("id") or "",
+                        "thumbnail": best_thumb(it.get("thumbnails"), 400), "duration": it.get("duration", "") or "", "views": it.get("views", "")})
+        return out
+
+    def _build_artist(ytm, bid: str) -> Dict[str, Any]:
+        a = ytm.get_artist(bid)
+        name = a.get("name", "")
+        thumbs = [t for t in a.get("thumbnails") or [] if isinstance(t, dict) and t.get("url")]
+        wide = [t for t in thumbs if (t.get("width") or 0) > (t.get("height") or 1) * 1.3]
+        banner_raw = best_thumb(wide) if wide else ""
+        banner = muhae_meta.fit_width(banner_raw, 1920)
+        avatar = best_thumb(thumbs, 800) if thumbs else ""
+        songs_blk = a.get("songs") or {}
+        top = _rich_tracks(songs_blk.get("results"))
+        jobs = {}
+        with ThreadPoolExecutor(3) as ex:
+            if songs_blk.get("browseId"):
+                jobs["songs"] = ex.submit(lambda: ytm.get_playlist(songs_blk["browseId"], limit=20))
+            if name:
+                jobs["pls"] = ex.submit(lambda: ytm.search(name, filter="playlists", limit=12))
+                jobs["live"] = ex.submit(lambda: ytm.search(name + " live", filter="videos", limit=15))
+            res = {}
+            for k, f in jobs.items():
+                try:
+                    res[k] = f.result(timeout=15)
+                except Exception as e:
+                    logger.info("artist %s: %s failed: %s", k, bid, e)
+        if res.get("songs"):
+            full = _rich_tracks(res["songs"].get("tracks"))
+            if len(full) > len(top):
+                top = full[:20]
+        pls = []
+        for p in res.get("pls") or []:
+            if p.get("browseId"):
+                pls.append({"id": str(p["browseId"]).removeprefix("VL"), "title": p.get("title", ""), "author": p.get("author", ""), "thumbnail": best_thumb(p.get("thumbnails"), 544)})
+        live = [t for t in _rich_tracks(res.get("live")) if re.search(r"\blive\b|concert|performance|stage", t["title"], re.I)
+                and name.lower().split()[0] in (t["artist"] + " " + t["title"]).lower()][:10]
+        rel = [{"id": r.get("browseId") or "", "name": r.get("title", ""), "thumbnail": best_thumb(r.get("thumbnails"), 400), "subscribers": r.get("subscribers", "")}
+               for r in (a.get("related") or {}).get("results") or [] if r.get("browseId")]
+        albums = [_album_row(x) for x in (a.get("albums") or {}).get("results") or [] if x.get("browseId")]
+        singles = [_album_row(x) for x in (a.get("singles") or {}).get("results") or [] if x.get("browseId")]
+        newest = max(albums + singles, key=lambda x: str(x["year"] or "0"), default=None)
+        return {"success": True, "id": bid, "name": name, "description": a.get("description") or "", "subscribers": a.get("subscribers") or "",
+                "views": a.get("views") or "", "monthly": a.get("monthlyListeners") or "", "banner": banner, "bannerSmall": muhae_meta.fit_width(banner_raw, 320), "avatar": avatar,
+                "shuffleId": a.get("shuffleId") or "", "radioId": a.get("radioId") or "", "songs": top, "albums": albums, "singles": singles,
+                "videos": _rich_tracks((a.get("videos") or {}).get("results")), "related": rel, "playlists": pls, "live": live, "latest": newest}
+
+    @app.route("/api/muhae/artist/<path:key>", methods=["GET"])
+    def api_artist(key: str):
+        """key = channel/browse id (UC...) or an artist name (resolved by search, first exact-ish match)."""
+        hit = artist_cache.get(key)
+        if hit:
+            return jsonify(hit)
+        try:
+            ytm = muhae_engine.get_ytmusic_client()
+            bid = key
+            if not re.match(r"^(UC|MPLA)[\w-]{10,}$", key):
+                found = ytm.search(key, filter="artists", limit=5) or []
+                pick = next((x for x in found if (x.get("artist") or "").lower() == key.lower()), found[0] if found else None)
+                if not pick:
+                    return jsonify({"success": False, "error": f"No artist found for \"{key}\"."}), 404
+                bid = pick["browseId"]
+            out = artist_cache.get("id:" + bid) or _build_artist(ytm, bid)
+            artist_cache.put("id:" + bid, out)
+            artist_cache.put(key, out)
+            return jsonify(out)
+        except Exception as e:
+            logger.warning("artist %s: %s", key, e)
+            return jsonify({"success": False, "error": "Could not load this artist. Check your connection and retry."}), 500
 
     # ---- local playlist editing (rename / duplicate / reorder / bulk add / undo) ----
     def _edit(playlist_id: str, fn) -> Any:

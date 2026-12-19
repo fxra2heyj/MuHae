@@ -12,7 +12,7 @@ from flask import Response, jsonify, request
 
 import muhae_account
 import muhae_engine
-from muhae_discord_rpc import muhae_rpc
+from muhae_discord_rpc import muhae_rpc, DEFAULT_CFG, PRESETS, TEXT_LIMIT
 
 logger = logging.getLogger("MuHae.routes")
 
@@ -256,10 +256,8 @@ def register(app) -> None:
 
     @app.route("/api/muhae/google/status", methods=["GET"])
     def api_muhae_google_status():
-        st = muhae_engine.get_google_account_status()
-        if st.get("logged_in"):
-            st["user"] = muhae_account.get_profile() or {"name": ""}
-        return jsonify({"success": True, "status": st})
+        muhae_account.start_refresher()
+        return jsonify({"success": True, "status": muhae_account.status()})
 
     @app.route("/api/muhae/google/connect", methods=["POST"])
     def api_muhae_google_connect():
@@ -268,21 +266,24 @@ def register(app) -> None:
         if not headers_raw.strip():
             return jsonify({"success": False, "error": "Header kosong."}), 400
         res = muhae_engine.save_google_auth_headers(headers_raw)
-        muhae_account.invalidate()
-        if res.get("success"):          # fresh sign-in: fetch the profile now (with short retries) so the UI can show it at once
-            res["user"] = muhae_account.get_profile(force=True, retries=3) or {"name": ""}
+        if res.get("success"):          # only a validated replacement touches state; a failed attempt leaves the working login alone
+            muhae_account.invalidate()
+            st = muhae_account.check("connect")
+            u = st.get("user") or {}
+            res["user"] = u if u.get("avatar") else (muhae_account.get_profile(force=True, retries=3) or {"name": ""})
+            res["status"] = muhae_account.status(_no_check=True)
         return jsonify(res)
 
     @app.route("/api/muhae/google/logout", methods=["POST"])
     def api_muhae_google_logout():
         muhae_engine.logout_google_account()
-        muhae_account.invalidate()
         return jsonify({"success": True, "message": "Berhasil logout dari Google."})
 
     # ----- MuHae Discord Rich Presence (RPC) APIs -----
 
     @app.route("/api/muhae/rpc/status", methods=["GET"])
     def api_muhae_rpc_status():
+        muhae_rpc.probe()
         return jsonify({
             "success": True,
             "rpc": muhae_rpc.get_status(),
@@ -315,20 +316,31 @@ def register(app) -> None:
         ok = muhae_rpc.select_account(user_id=user_id, username=username)
         return jsonify({"success": ok, "rpc": muhae_rpc.get_status()})
 
+    @app.route("/api/muhae/rpc/settings", methods=["GET"])
+    def api_muhae_rpc_settings_get():
+        return jsonify({"success": True, "settings": muhae_rpc.cfg, "defaults": DEFAULT_CFG, "presets": list(PRESETS), "rpc": muhae_rpc.get_status()})
+
     @app.route("/api/muhae/rpc/settings", methods=["POST"])
     def api_muhae_rpc_settings():
         data = request.get_json(silent=True) or {}
         res = muhae_rpc.update_settings(data)
-        return jsonify({"success": True, "rpc": res})
+        return jsonify({"success": True, "rpc": res, "settings": muhae_rpc.cfg})
+
+    @app.route("/api/muhae/rpc/preview", methods=["POST"])
+    def api_muhae_rpc_preview():
+        d = request.get_json(silent=True) or {}
+        num = lambda k: max(0.0, min(float(d.get(k) or 0), 86400.0)) if str(d.get(k) or 0).replace(".", "", 1).isdigit() else 0.0
+        act = muhae_rpc.preview(d.get("settings"), d.get("track") or {}, d.get("is_playing", True), num("position"), num("duration"), str(d.get("lyric") or ""))
+        return jsonify({"success": True, "activity": act, "limit": TEXT_LIMIT})
 
     @app.route("/api/muhae/rpc/sync", methods=["POST"])
     def api_muhae_rpc_sync():
         data = request.get_json(silent=True) or {}
         track = data.get("track")
         is_playing = bool(data.get("is_playing", False))
-        position = float(data.get("position", 0))
-        duration = float(data.get("duration", 0))
-        ok = muhae_rpc.update_presence(track=track, is_playing=is_playing, position=position, duration=duration)
+        position = max(0.0, float(data.get("position") or 0))
+        duration = max(0.0, float(data.get("duration") or 0))
+        ok = muhae_rpc.update_presence(track=track, is_playing=is_playing, position=position, duration=duration, lyric=str(data.get("lyric") or ""), hidden=bool(data.get("hidden")))
         return jsonify({"success": ok, "rpc": muhae_rpc.get_status()})
 
     @app.route("/api/muhae/rpc/toggle", methods=["POST"])
