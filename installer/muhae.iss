@@ -1,6 +1,6 @@
 ; Inno Setup 6. Build: .\build.ps1 (setelah PyInstaller menghasilkan dist\MuHae)
 #define AppName "MuHae"
-#define AppVer "0.1.1-alpha"
+#define AppVer "0.1.2-alpha"
 
 [Setup]
 AppId={{6F1B7C0E-3D52-4B7A-9E0A-4D7C5A1E2B90}
@@ -20,7 +20,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=MuHae-Setup-{#AppVer}
 SetupIconFile=..\static\icons\app.ico
 UninstallDisplayIcon={app}\MuHae.exe
-VersionInfoVersion=0.1.1.0
+VersionInfoVersion=0.1.2.0
 VersionInfoCompany=JoeeJu
 VersionInfoDescription=MuHae Setup
 Compression=lzma2/max
@@ -28,6 +28,7 @@ SolidCompression=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
 CloseApplications=force
+RestartApplications=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -44,6 +45,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MuHae.exe"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\MuHae.exe"; Description: "Buka MuHae"; Flags: nowait postinstall skipifsilent
+; Pembaruan senyap dari dalam aplikasi: buka lagi MuHae setelah selesai (RestartApplications tidak andal untuk aplikasi tanpa Restart Manager).
+Filename: "{app}\MuHae.exe"; Flags: nowait; Check: WizardSilent
 
 [Code]
 function WebView2Installed(): Boolean;

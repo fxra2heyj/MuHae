@@ -38,6 +38,8 @@ def create_app() -> Flask:
     routes.register(app)
     import library
     library.register(app)
+    import updater
+    updater.register(app)
     return app
 
 

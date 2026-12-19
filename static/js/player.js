@@ -1,13 +1,23 @@
 (function () {
   'use strict';
-  const MH = window.MH, S = MH.settings, a = document.getElementById('audio');
+  const MH = window.MH, S = MH.settings, a = document.getElementById('audio'), b = new Audio();
   const P = MH.player = {
     queue: [], index: -1, cur: null, shuffle: false, repeat: 'off', muted: false,
     needsLoad: false, pendingSeek: 0, playing: false, buffering: false, offline: false,
   };
   MH.audio = a;
-  let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, autoBusy = false;
-  a.volume = S.vol;
+  // Two decks (a = the page's <audio>, b = spare) so tracks can crossfade. A = the deck the UI follows; `a` reads/writes proxy to it.
+  let A = a, xf = null, nextPick = null, warmed = '';
+  const other = () => (A === a ? b : a), fx = () => MH.fx;
+  b.preload = 'none';
+  for (const k of ['currentTime', 'duration', 'paused']) {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, k);
+    Object.defineProperty(a, k, { configurable: true, get() { return d.get.call(A); }, set: d.set && function (v) { d.set.call(A, v); } });
+  }
+  MH.decks = [a, b];
+  let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, autoBusy = false, fadeK = 1;
+  const applyVol = () => { a.volume = b.volume = S.vol * fadeK; };
+  applyVol();
 
   const streamUrl = (t, bust) => `/api/muhae/stream/${t.id}?quality=${S.quality}&q=${encodeURIComponent(t.title + ' ' + t.artist)}${bust ? '&r=' + Date.now() : ''}`;
 
@@ -34,33 +44,56 @@
     played = new Set(); MH.emit('queue');
   };
 
+  // Ends a running crossfade right away: the old deck is stopped, the new one is at full level.
+  function xfEnd() {
+    if (!xf) return;
+    const { out, inc, timer } = xf; xf = null; clearTimeout(timer);
+    out.pause(); fx() && fx().snap(out, inc);
+    out.removeAttribute('src'); delete out.dataset.vid; out.load();
+  }
+
   P.load = async (i, opts = {}) => {
     const play = opts.play !== false, token = ++loadToken;
+    const f = fx(), secs = opts.fade != null ? opts.fade : Math.min(S.crossfade || 0, 3);
+    const fade = play && secs > 0 && f && f.ready() && !A.paused && A.currentTime > 0.5 && !P.needsLoad;
+    xfEnd(); nextPick = null;
     P.index = i; P.cur = P.queue[i]; P.needsLoad = false; retries = 0;
     if (play) { played.add(P.cur.id); history.push(i); }
     MH.emit('track'); MH.emit('queue');
     const off = await MH.offline.url(P.cur.id).catch(() => null);
     if (token !== loadToken) return;
     P.offline = !!off;
-    a.src = off || streamUrl(P.cur);
-    a.dataset.vid = P.cur.id;                                // which videoId this src was requested for
-    if (opts.seek) a.addEventListener('loadedmetadata', () => { a.currentTime = opts.seek; }, { once: true });
+    const out = A, inc = fade ? other() : A;
+    if (fade) { f.gain(inc, 0); A = inc; xf = { out, inc, timer: 0 }; }
+    inc.src = off || streamUrl(P.cur);
+    inc.dataset.vid = P.cur.id;                              // which videoId this src was requested for
+    if (opts.seek) inc.addEventListener('loadedmetadata', () => { inc.currentTime = opts.seek; }, { once: true });
     if (play) {
-      a.play().catch(() => {});
+      inc.play().catch(() => {});
       MH.api('/api/muhae/taste/record', { track: P.cur }).catch(() => {});
+    }
+    if (fade) {
+      const mine = xf, start = () => {
+        if (xf !== mine) return;
+        clearTimeout(mine.timer); f.fade(out, inc, secs); mine.timer = setTimeout(() => xf === mine && xfEnd(), secs * 1000 + 80);
+      };
+      inc.addEventListener('playing', start, { once: true });
+      mine.timer = setTimeout(() => { inc.removeEventListener('playing', start); if (xf === mine) xfEnd(); }, 10000);   // new track never started: drop the old one
     }
   };
 
   P.toggle = () => {
     if (!P.cur) return;
     if (P.needsLoad) return P.load(P.index, { seek: P.pendingSeek });
-    a.paused ? a.play().catch(() => {}) : a.pause();
+    xfEnd();
+    A.paused ? A.play().catch(() => {}) : A.pause();
   };
 
   P.seek = (t) => {
     if (!P.cur) return;
     if (P.needsLoad) { P.pendingSeek = t; return P.toggle(); }
-    a.currentTime = Math.max(0, Math.min(t, a.duration || t));
+    xfEnd();
+    A.currentTime = Math.max(0, Math.min(t, A.duration || t));
   };
 
   const pickNext = (auto) => {
@@ -79,55 +112,76 @@
     const i = pickNext(auto);
     if (i >= 0) return P.load(i);
     if (autoBusy) return;
-    if (!S.autoplay) { a.pause(); return MH.toast('Autoplay is off'); }
+    if (!S.autoplay) { A.pause(); return MH.toast('Autoplay is off'); }
     autoBusy = true;                                         // queue exhausted: smart autoplay
     try {
       const j = await MH.api('/api/muhae/algorithm/next', { current_track: P.cur, excluded_ids: P.queue.slice(-100).map((t) => t.id) });
       if (j.success && j.track && j.track.id) { P.queue.push(MH.norm(j.track)); await P.load(P.queue.length - 1); }
-      else { a.pause(); MH.toast('No more songs to play'); }
-    } catch (_) { a.pause(); } finally { autoBusy = false; }
+      else { A.pause(); MH.toast('No more songs to play'); }
+    } catch (_) { A.pause(); } finally { autoBusy = false; }
   };
 
   P.prev = () => {
     if (!P.cur) return;
-    if (a.currentTime > 3 || history.length < 2) { a.currentTime = 0; return; }
+    if (A.currentTime > 3 || history.length < 2) { xfEnd(); A.currentTime = 0; return; }
     history.pop(); P.load(history.pop());
   };
 
   P.setShuffle = (v) => { P.shuffle = v; played = new Set(P.cur ? [P.cur.id] : []); MH.emit('mode'); };
   P.cycleRepeat = () => { P.repeat = { off: 'all', all: 'one', one: 'off' }[P.repeat]; MH.emit('mode'); };
-  P.setVolume = (v) => { S.vol = v; a.volume = v; MH.saveSettings(); P.setMuted(false); MH.emit('mode'); };
-  P.setMuted = (m) => { P.muted = m; a.muted = m; MH.emit('mode'); };
+  P.setVolume = (v) => { S.vol = v; applyVol(); MH.saveSettings(); P.setMuted(false); MH.emit('mode'); };
+  P.setMuted = (m) => { P.muted = m; a.muted = b.muted = m; MH.emit('mode'); };
+  P.setFade = (k) => { fadeK = k; applyVol(); };               // 0..1 master fade (sleep timer)
+  P.pause = () => { xfEnd(); A.pause(); };
+  P.deck = () => A;
 
-  // ---- audio events ----
-  const state = () => { P.playing = !a.paused; MH.emit('state'); };
-  a.addEventListener('play', () => { state(); rpcSync(); });
-  a.addEventListener('pause', () => { state(); rpcSync(); });
-  a.addEventListener('playing', () => { P.buffering = false; fails = 0; state(); });
-  a.addEventListener('waiting', () => { P.buffering = true; MH.emit('state'); });
-  a.addEventListener('timeupdate', () => MH.emit('time'));
-  a.addEventListener('durationchange', () => MH.emit('time'));
-  a.addEventListener('seeked', () => { updatePos(); rpcSync(); });
-  a.addEventListener('loadedmetadata', () => {
-    updatePos();
-    const d = P.cur && P.cur.duration;                       // sanity check: loaded audio length vs requested track
-    if (d > 0 && isFinite(a.duration) && Math.abs(a.duration - d) > 8) console.warn('[MuHae] duration mismatch for', P.cur.id, P.cur.title, a.duration, 'vs', d);
-  });
-  a.addEventListener('ended', () => {
-    if (P.repeat === 'one') { a.currentTime = 0; a.play(); } else P.next(true);
-  });
-  a.addEventListener('error', () => {
-    if (!P.cur || !a.src || P.needsLoad) return;
-    if (P.offline) { P.offline = false; a.src = streamUrl(P.cur); a.play().catch(() => {}); return; }
-    if (retries++ < 1) { a.src = streamUrl(P.cur, true); a.play().catch(() => {}); return; }
-    if (++fails >= 3) { P.buffering = false; MH.emit('state'); return MH.toast('Playback failed. Check your connection.', 'err'); }
-    MH.toast('Could not play this track, skipping', 'err'); P.next(true);
-  });
+  // ---- audio events (only the active deck counts; deck b's events are mirrored onto `a` for the other scripts) ----
+  const state = () => { P.playing = !A.paused; MH.emit('state'); };
+  function maybeFade() {
+    const xs = S.crossfade | 0, f = fx();
+    if (!xs || xf || autoBusy || A.paused || P.repeat === 'one' || !isFinite(A.duration) || !f || !f.ready()) return;
+    const rem = A.duration - A.currentTime;
+    if (rem > xs + 25) return;
+    if (nextPick == null) nextPick = pickNext(true);
+    if (nextPick < 0 || f.sleepTrack()) return;
+    const t = P.queue[nextPick];
+    if (warmed !== t.id) { warmed = t.id; fetch(streamUrl(t), { headers: { Range: 'bytes=0-1' } }).then((r) => r.body && r.body.cancel()).catch(() => {}); }   // warm the server-side stream lookup
+    const secs = Math.min(xs, A.duration / 2);
+    if (rem <= secs + 0.3 && rem > 0.4) { const i = nextPick; P.load(i, { fade: Math.min(secs, rem) }); }
+  }
+  const H = {
+    play() { state(); rpcSync(); }, pause() { state(); rpcSync(); },
+    playing() { P.buffering = false; fails = 0; state(); },
+    waiting() { P.buffering = true; MH.emit('state'); },
+    timeupdate() { MH.emit('time'); maybeFade(); }, durationchange() { MH.emit('time'); },
+    seeked() { updatePos(); rpcSync(); },
+    loadedmetadata() {
+      updatePos();
+      const d = P.cur && P.cur.duration;                     // sanity check: loaded audio length vs requested track
+      if (d > 0 && isFinite(A.duration) && Math.abs(A.duration - d) > 8) console.warn('[MuHae] duration mismatch for', P.cur.id, P.cur.title, A.duration, 'vs', d);
+    },
+    ended() {
+      if (P.repeat === 'one') { A.currentTime = 0; A.play(); } else if (!(fx() && fx().trackEnded())) P.next(true);
+    },
+    error() {
+      if (!P.cur || !A.src || P.needsLoad) return;
+      if (P.offline) { P.offline = false; A.src = streamUrl(P.cur); A.play().catch(() => {}); return; }
+      if (retries++ < 1) { A.src = streamUrl(P.cur, true); A.play().catch(() => {}); return; }
+      if (++fails >= 3) { P.buffering = false; MH.emit('state'); return MH.toast('Playback failed. Check your connection.', 'err'); }
+      MH.toast('Could not play this track, skipping', 'err'); P.next(true);
+    },
+  };
+  [a, b].forEach((el) => Object.keys(H).forEach((ev) => el.addEventListener(ev, () => {
+    if (el !== A) return;
+    H[ev]();
+    if (el === b) a.dispatchEvent(new Event(ev));
+  })));
+  MH.on('queue', () => { nextPick = null; });
 
   // ---- media session + title ----
   function updatePos() {
-    if (!('mediaSession' in navigator) || !isFinite(a.duration)) return;
-    try { navigator.mediaSession.setPositionState({ duration: a.duration, position: Math.min(a.currentTime, a.duration), playbackRate: 1 }); } catch (_) { /* ignore */ }
+    if (!('mediaSession' in navigator) || !isFinite(A.duration)) return;
+    try { navigator.mediaSession.setPositionState({ duration: A.duration, position: Math.min(A.currentTime, A.duration), playbackRate: 1 }); } catch (_) { /* ignore */ }
   }
   MH.on('track', () => {
     const t = P.cur; if (!t) return;
@@ -141,7 +195,7 @@
     rpcSync();
   });
   MH.on('state', () => {
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = a.paused ? 'paused' : 'playing';
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = A.paused ? 'paused' : 'playing';
     if (!P.cur) return;
     MH.titleNow();
   });
@@ -150,22 +204,22 @@
     set('play', P.toggle); set('pause', P.toggle);
     set('previoustrack', P.prev); set('nexttrack', () => P.next());
     set('seekto', (d) => P.seek(d.seekTime));
-    set('seekbackward', () => P.seek(a.currentTime - 10)); set('seekforward', () => P.seek(a.currentTime + 10));
+    set('seekbackward', () => P.seek(A.currentTime - 10)); set('seekforward', () => P.seek(A.currentTime + 10));
   }
 
   // ---- Discord RPC sync ----
   MH.rpc = { enabled: false };
   function rpcSync() {
     if (!MH.rpc.enabled || !P.cur) return;
-    MH.api('/api/muhae/rpc/sync', { track: P.cur, is_playing: !a.paused, position: a.currentTime || 0, duration: a.duration || P.cur.duration || 0 }).catch(() => {});
+    MH.api('/api/muhae/rpc/sync', { track: P.cur, is_playing: !A.paused, position: A.currentTime || 0, duration: A.duration || P.cur.duration || 0 }).catch(() => {});
   }
-  setInterval(() => { if (!a.paused) rpcSync(); }, 15000);
+  setInterval(() => { if (!A.paused) rpcSync(); }, 15000);
 
   // ---- session persistence ----
   function save() {
     if (!P.cur) return;
     MH.store.set('session', {
-      queue: P.queue.slice(0, 200), index: Math.min(P.index, 199), pos: P.needsLoad ? P.pendingSeek : a.currentTime,
+      queue: P.queue.slice(0, 200), index: Math.min(P.index, 199), pos: P.needsLoad ? P.pendingSeek : A.currentTime,
       shuffle: P.shuffle, repeat: P.repeat,
     });
   }
@@ -188,8 +242,8 @@
     else if (k === ' ' && !el.closest('button,[role=button],a,[role=slider]')) { e.preventDefault(); P.toggle(); }
     else if (k === 'ArrowRight' && e.shiftKey) P.next();
     else if (k === 'ArrowLeft' && e.shiftKey) P.prev();
-    else if (k === 'ArrowRight' && !el.closest('[role=slider]')) P.seek(a.currentTime + 5);
-    else if (k === 'ArrowLeft' && !el.closest('[role=slider]')) P.seek(a.currentTime - 5);
+    else if (k === 'ArrowRight' && !el.closest('[role=slider]')) P.seek(A.currentTime + 5);
+    else if (k === 'ArrowLeft' && !el.closest('[role=slider]')) P.seek(A.currentTime - 5);
     else if (k === 'm' || k === 'M') P.setMuted(!P.muted);
     else if (k === 'l' || k === 'L') MH.toggleLike(P.cur);
   });
@@ -200,7 +254,7 @@
   window.MuHae = {
     state: safe(() => ({
       title: P.cur ? P.cur.title : '', artist: P.cur ? P.cur.artist : '', cover: P.cur ? P.cur.thumbnail : '',
-      playing: !a.paused, muted: P.muted, shuffle: P.shuffle, repeat: P.repeat,
+      playing: !A.paused, muted: P.muted, shuffle: P.shuffle, repeat: P.repeat,
       c1: (MH.palette && MH.palette.rgb) || '', deep: (MH.palette && MH.palette.deep) || '',
     })),
     playPause: safe(() => P.toggle()), prev: safe(() => P.prev()), next: safe(() => P.next()),

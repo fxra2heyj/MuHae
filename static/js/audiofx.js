@@ -1,0 +1,221 @@
+(function () {
+  'use strict';
+  const MH = window.MH, P = MH.player, S = MH.settings, $ = MH.$, esc = MH.esc;
+  const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], LABELS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+  const PRESETS = {
+    'Flat': [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0],
+    'Bass Boost': [[6, 5, 4, 2.5, 1, 0, 0, 0, 0, 0], -4],
+    'Treble Boost': [[0, 0, 0, 0, 0, 1, 2.5, 4, 5, 6], -4],
+    'Vocal': [[-2, -2, -1, 1, 3, 4, 3, 1, 0, -1], -3],
+    'Rock': [[5, 4, 3, 1, -1, -1, 1, 3, 4, 5], -4],
+    'Pop': [[-1, 1, 3, 4, 3, 0, -1, -1, 1, 2], -3],
+    'Electronic': [[5, 4, 1, 0, -2, 2, 1, 2, 4, 5], -4],
+    'Hip-Hop': [[5, 4, 2, 3, -1, -1, 2, 0, 2, 3], -3],
+    'Acoustic': [[4, 4, 3, 1, 2, 2, 3, 3, 3, 2], -3],
+    'Loudness': [[6, 4, 0, 0, -1, -1, 0, 3, 5, 2], -4],
+  };
+  const fx = MH.fx = {};
+  const eq = () => {
+    let e = S.eq;
+    if (!e || !Array.isArray(e.gains) || e.gains.length !== 10) e = S.eq = { on: false, preset: 'Flat', gains: PRESETS.Flat[0].slice(), pre: 0 };
+    return e;
+  };
+  const save = () => { MH.saveSettings(); MH.emit('eq'); };
+  const ftype = (i) => (i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking');
+  const sgn = (v) => (v > 0 ? '+' : '') + (+v).toFixed(1).replace(/\.0$/, '');
+
+  // ---- Web Audio graph: deck gain -> preamp -> 10 biquads -> speakers (created once, only when EQ or crossfade is used) ----
+  let G = null;
+  const needGraph = () => eq().on || (S.crossfade | 0) > 0;
+  function ensure() {
+    if (G !== null) return G;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+      const pre = ctx.createGain(), f = FREQS.map((hz, i) => Object.assign(ctx.createBiquadFilter(), { type: ftype(i) }));
+      f.forEach((n, i) => { n.frequency.value = FREQS[i]; n.Q.value = 1.1; n.gain.value = 0; });
+      pre.connect(f[0]); f.reduce((x, y) => (x.connect(y), y)).connect(ctx.destination);
+      const g = new Map();
+      MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); });
+      G = { ctx, pre, f, g };
+      applyEq(true);
+    } catch (err) { console.warn('[MuHae] Web Audio unavailable', err); G = false; }
+    return G;
+  }
+  const resume = () => { if (G && G.ctx.state === 'suspended') G.ctx.resume().catch(() => {}); };
+  function applyEq(fast) {
+    if (!G) return;
+    const e = eq(), t = G.ctx.currentTime, tc = fast ? 0.005 : 0.04;
+    G.f.forEach((n, i) => n.gain.setTargetAtTime(e.on ? e.gains[i] : 0, t, tc));
+    G.pre.gain.setTargetAtTime(e.on ? Math.pow(10, e.pre / 20) : 1, t, tc);
+  }
+  MH.decks.forEach((el) => el.addEventListener('play', () => { if (needGraph()) ensure(); resume(); }));
+  ['pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { if (needGraph()) ensure(); resume(); }, true));
+  MH.on('settings', () => { if (needGraph()) ensure(); });
+
+  // ---- crossfade helpers used by player.js ----
+  const curve = (up) => Float32Array.from({ length: 64 }, (_, i) => { const x = i / 63 * Math.PI / 2; return up ? Math.sin(x) : Math.cos(x); });
+  const UP = curve(true), DN = curve(false);   // equal power: sin^2 + cos^2 = 1
+  const node = (el) => G && G.g.get(el).gain;
+  fx.ready = () => !!G;
+  fx.debug = () => G && { state: G.ctx.state, gains: G.f.map((n) => +n.gain.value.toFixed(2)), pre: +G.pre.gain.value.toFixed(3), decks: MH.decks.map((el) => +node(el).value.toFixed(3)) };
+  fx.gain = (el, v) => { const g = node(el); if (!g) return; const t = G.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(v, t); };
+  fx.fade = (out, inc, secs) => {
+    const t = G.ctx.currentTime + 0.02;
+    [[out, DN], [inc, UP]].forEach(([el, c]) => { const g = node(el); g.cancelScheduledValues(t - 0.02); g.setValueAtTime(c === DN ? 1 : 0, t - 0.02); g.setValueCurveAtTime(c, t, secs); });
+  };
+  fx.snap = (out, inc) => {
+    if (!G) return; const t = G.ctx.currentTime;
+    node(out).cancelScheduledValues(t); node(out).setValueAtTime(1, t);
+    node(inc).cancelScheduledValues(t); node(inc).setValueAtTime(node(inc).value, t); node(inc).setTargetAtTime(1, t, 0.015);
+  };
+
+  // ---- response curve (math only: an offline context, no audio) ----
+  let CF = null;
+  const RF = Float32Array.from({ length: 140 }, (_, i) => 20 * Math.pow(1000, i / 139));
+  function response(e) {
+    if (!CF) { const oc = new OfflineAudioContext(1, 1, 48000); CF = FREQS.map((hz, i) => Object.assign(oc.createBiquadFilter(), { type: ftype(i) })); CF.forEach((n, i) => { n.frequency.value = FREQS[i]; n.Q.value = 1.1; }); }
+    const db = new Float32Array(RF.length), m = new Float32Array(RF.length), ph = new Float32Array(RF.length);
+    CF.forEach((n, i) => { n.gain.value = e.gains[i]; n.getFrequencyResponse(RF, m, ph); m.forEach((v, k) => { db[k] += 20 * Math.log10(v || 1e-6); }); });
+    return db.map((v) => v + e.pre);
+  }
+  function drawCurve(cv) {
+    const e = eq(), c = cv.getContext('2d'), W = cv.width, H = cv.height, y = (d) => H / 2 - (d / 15) * (H / 2);
+    c.clearRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1;
+    [-12, -6, 0, 6, 12].forEach((d) => { c.beginPath(); c.moveTo(0, y(d) + .5); c.lineTo(W, y(d) + .5); c.stroke(); });
+    const db = response(e), px = (i) => i / (RF.length - 1) * W;
+    c.beginPath(); db.forEach((v, i) => (i ? c.lineTo(px(i), y(v)) : c.moveTo(px(i), y(v))));
+    c.lineTo(W, y(0)); c.lineTo(0, y(0)); c.closePath();
+    c.fillStyle = e.on ? 'rgba(250,45,72,.18)' : 'rgba(255,255,255,.06)'; c.fill();
+    c.beginPath(); db.forEach((v, i) => (i ? c.lineTo(px(i), y(v)) : c.moveTo(px(i), y(v))));
+    c.strokeStyle = e.on ? '#fa2d48' : 'rgba(255,255,255,.45)'; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke();
+  }
+
+  // ---- equalizer UI (used by the settings page and the player popover) ----
+  const sw = (on) => `<button class="switch ${on ? 'on' : ''}" data-eq-on role="switch" aria-checked="${!!on}" aria-label="Equalizer"><i></i></button>`;
+  const eqHtml = (compact) => {
+    const e = eq();
+    return `<div class="eq ${compact ? 'compact' : ''} ${e.on ? '' : 'off'}">
+      <div class="eq-bar"><select class="sel eq-preset" aria-label="Preset">${Object.keys(PRESETS).concat('Custom').map((n) => `<option ${n === e.preset ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <button class="btn ghost eq-reset">Reset</button>${sw(e.on)}</div>
+      <canvas class="eq-curve" width="640" height="${compact ? 90 : 120}" aria-hidden="true"></canvas>
+      <div class="eq-bands">${FREQS.map((_, i) => `<label class="eq-b"><output>${sgn(e.gains[i])}</output><input type="range" class="eq-r" data-b="${i}" min="-12" max="12" step="0.5" value="${e.gains[i]}" aria-label="${LABELS[i]} Hz"><span>${LABELS[i]}</span></label>`).join('')}</div>
+      <label class="eq-pre"><span>Preamp</span><input type="range" data-pre min="-12" max="12" step="0.5" value="${e.pre}" aria-label="Preamp"><output>${sgn(e.pre)} dB</output></label>
+    </div>`;
+  };
+  function syncEq(root) {
+    const e = eq();
+    $('.eq', root).classList.toggle('off', !e.on);
+    const s = $('[data-eq-on]', root); s.classList.toggle('on', e.on); s.setAttribute('aria-checked', e.on);
+    $('.eq-preset', root).value = e.preset;
+    MH.$$('.eq-r', root).forEach((r) => { r.value = e.gains[+r.dataset.b]; r.previousElementSibling.textContent = sgn(e.gains[+r.dataset.b]); });
+    const p = $('[data-pre]', root); p.value = e.pre; p.nextElementSibling.textContent = sgn(e.pre) + ' dB';
+    drawCurve($('.eq-curve', root));
+  }
+  function bindEq(root) {
+    const e = eq(), change = () => { applyEq(); save(); syncEq(root); };
+    const turnOn = () => { if (!e.on) { e.on = true; ensure(); resume(); } };
+    $('.eq-preset', root).addEventListener('change', (ev) => {
+      const n = ev.target.value; e.preset = n;
+      if (PRESETS[n]) { e.gains = PRESETS[n][0].slice(); e.pre = PRESETS[n][1]; turnOn(); }
+      change();
+    });
+    $('.eq-reset', root).addEventListener('click', () => { e.preset = 'Flat'; e.gains = PRESETS.Flat[0].slice(); e.pre = 0; change(); });
+    $('[data-eq-on]', root).addEventListener('click', () => { e.on = !e.on; if (e.on) { ensure(); resume(); } change(); });
+    root.addEventListener('input', (ev) => {
+      const t = ev.target;
+      if (t.matches('.eq-r')) e.gains[+t.dataset.b] = +t.value; else if (t.matches('[data-pre]')) e.pre = +t.value; else return;
+      e.preset = 'Custom'; turnOn(); change();
+    });
+    drawCurve($('.eq-curve', root));
+  }
+  let pop = null;
+  const closePop = () => { if (!pop) return; const p = pop; pop = null; p.classList.add('out'); setTimeout(() => p.remove(), 160); };
+  function openPop(anchor) {
+    if (pop) return closePop();
+    const p = pop = document.createElement('div'); p.className = 'eq-pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Equalizer');
+    p.innerHTML = `<div class="eq-pop-h"><b>Equalizer</b><button class="ib sm" aria-label="Close">${MH.ic('close')}</button></div>${eqHtml(true)}`;
+    document.body.appendChild(p);
+    const r = anchor.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px';
+    p.style.bottom = (innerHeight - r.top + 10) + 'px';
+    bindEq(p); $('.ib', p).addEventListener('click', closePop);
+  }
+  document.addEventListener('pointerdown', (ev) => { if (pop && !pop.contains(ev.target) && !ev.target.closest('#fEq')) closePop(); }, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && pop) { ev.stopPropagation(); closePop(); } }, true);
+
+  // ---- sleep timer (runs in memory: survives hiding to the tray, not a restart) ----
+  const SL = { on: false, track: false, end: 0, total: 0 };
+  let slTick = 0;
+  const left = () => (SL.track ? (isFinite(P.deck().duration) ? (P.deck().duration - P.deck().currentTime) * 1000 : Infinity) : SL.end - Date.now());
+  const label = () => (!SL.on ? '' : SL.track ? 'End of track' : MH.fmt(Math.ceil(left() / 1000)));
+  function slStop(quiet) {
+    clearInterval(slTick); slTick = 0; const was = SL.on; SL.on = false; P.setFade(1);
+    if (was && !quiet) MH.toast('Sleep timer off');
+    MH.emit('sleep');
+  }
+  function slFinish() { clearInterval(slTick); slTick = 0; SL.on = false; P.pause(); P.setFade(1); MH.toast('Sleep timer finished. Playback paused.'); MH.emit('sleep'); }
+  function run() {
+    clearInterval(slTick);
+    slTick = setInterval(() => {
+      const ms = left(), win = SL.track ? 8000 : Math.min(20000, SL.total / 2), k = isFinite(ms) ? Math.max(0, Math.min(1, ms / win)) : 1;
+      if (!SL.track && ms <= 0) return slFinish();
+      P.setFade(k * k); MH.emit('sleep');
+    }, 100);
+    MH.emit('sleep');
+  }
+  const sleepStart = (min) => {
+    slStop(true); Object.assign(SL, { on: true, track: false, total: min * 60000, end: Date.now() + min * 60000 }); run();
+    MH.toast(`Sleep timer set for ${min >= 1 ? Math.round(min) + ' min' : Math.round(min * 60) + ' s'}`);
+  };
+  const sleepTrack = () => { slStop(true); Object.assign(SL, { on: true, track: true, total: 0, end: 0 }); run(); MH.toast('Playback will pause after this song'); };
+  fx.sleep = { start: sleepStart, track: sleepTrack, cancel: () => slStop(false), label, active: () => SL.on };
+  fx.sleepTrack = () => SL.on && SL.track;
+  fx.trackEnded = () => { if (SL.on && SL.track) { slFinish(); return true; } return false; };
+
+  async function sleepCustom() {
+    const done = MH.modal(`<h3>Sleep timer</h3><input type="number" class="field" min="1" max="720" step="1" placeholder="Minutes" aria-label="Minutes">
+      <div class="modal-act"><button class="btn" data-v="">Cancel</button><button class="btn primary" data-v="ok">Start</button></div>`);
+    const o = MH._modal, inp = $('input', o), fin = (ok) => o.done(ok ? +inp.value : null);
+    o.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) fin(b.dataset.v === 'ok'); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(true); });
+    const m = await done; if (m >= 1 && m <= 720) sleepStart(m); else if (m != null) MH.toast('Enter 1 to 720 minutes', 'err');
+  }
+  function sleepMenu(anchor) {
+    const items = [{ head: SL.on ? 'Sleep timer: ' + label() : 'Sleep timer' }]
+      .concat([5, 10, 15, 30, 45, 60].map((m) => ({ label: m + ' minutes', icon: 'moon', fn: () => sleepStart(m) })),
+        [{ label: 'End of this song', icon: 'moon', fn: sleepTrack }, { label: 'Custom...', icon: 'sliders', fn: sleepCustom }]);
+    if (SL.on) items.push('sep', { label: 'Turn off timer', icon: 'close', danger: true, fn: () => slStop(false) });
+    MH.menu(items, 0, 0, anchor);
+  }
+
+  // ---- settings pages (rendered by settings.js) ----
+  const PRESET_MIN = [5, 10, 15, 30, 45, 60];
+  fx.html = (page) => {
+    if (page === 'eq') return `<div class="srow card eq-card">${eqHtml(false)}</div>`;
+    return `<div class="srow card sl-card"><div class="sl-stat" id="slStat"></div>
+      <div class="sl-grid">${PRESET_MIN.map((m) => `<button class="chip" data-sl="${m}">${m} min</button>`).join('')}<button class="chip" data-sl="track">End of this song</button></div>
+      <div class="sl-custom"><input type="number" class="field sm" id="slMin" min="1" max="720" placeholder="Minutes" aria-label="Custom minutes"><button class="btn" id="slGo">Start</button><button class="btn ghost" id="slOff">Turn off</button></div></div>`;
+  };
+  fx.bind = (page, root) => {
+    if (page === 'eq') return bindEq($('.eq-card', root));
+    const stat = () => { const s = $('#slStat'); if (!s) return; s.textContent = SL.on ? (SL.track ? 'Pausing at the end of this song' : 'Pausing in ' + label()) : 'Timer is off. Pick a time to pause playback.'; $('#slOff').hidden = !SL.on; };
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sl]');
+      if (b) return b.dataset.sl === 'track' ? sleepTrack() : sleepStart(+b.dataset.sl);
+      if (e.target.closest('#slGo')) { const m = +$('#slMin').value; return m >= 1 && m <= 720 ? sleepStart(m) : MH.toast('Enter 1 to 720 minutes', 'err'); }
+      if (e.target.closest('#slOff')) slStop(false);
+    });
+    stat();
+    MH.on('sleep', stat);
+  };
+  fx.eqSummary = () => (eq().on ? eq().preset : 'Off');
+  fx.sleepSummary = () => (SL.on ? label() + ' left' : 'Off');
+
+  // ---- player buttons + chips ----
+  const chips = ['mSleepChip', 'fSleepChip'].map((id) => $('#' + id)).filter(Boolean);
+  MH.on('sleep', () => chips.forEach((c) => { c.hidden = !SL.on; if (SL.on) c.textContent = (SL.track ? 'End of song' : label()); c.setAttribute('aria-label', 'Sleep timer, ' + label()); }));
+  chips.forEach((c) => c.addEventListener('click', () => sleepMenu(c)));
+  $('#fSleep') && $('#fSleep').addEventListener('click', (e) => sleepMenu(e.currentTarget));
+  $('#fEq') && $('#fEq').addEventListener('click', (e) => openPop(e.currentTarget));
+})();

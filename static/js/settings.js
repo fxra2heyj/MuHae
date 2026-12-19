@@ -8,9 +8,10 @@
     { label: 'Accounts', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
-      { id: 'playback', icon: 'play', title: 'Playback', sum: 'Autoplay, audio quality' },
+      { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, sleep timer' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
-      { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'System tray' }] },
+      { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'System tray' },
+      { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
     { label: '', rows: [{ id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
   ];
   const PAGES = {
@@ -23,19 +24,27 @@
       { kind: 'toggle', key: 'dlArt', icon: 'image', title: 'Download animated song art', sum: 'Preference only for now: animated art is not downloaded yet.' }] },
     playback: { title: 'Playback', items: [
       { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
-      { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' }] },
+      { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
+      { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
+      { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
+      { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
+    eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
+    sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
     appearance: { title: 'Appearance', items: [
       { kind: 'select', key: 'theme', icon: 'moon', title: 'Theme', sum: 'Gray matches Apple Music. Black saves power on OLED screens.', opts: [['gray', 'Gray (default)'], ['black', 'Black (OLED)']] },
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
       { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
       { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
+      { kind: 'toggle', key: 'motion', icon: 'image', title: 'Animated album cover', sum: 'Play the looping animated cover (when the album has one) in the full-screen player. Needs Full visuals.' },
+      { kind: 'toggle', key: 'motionMini', icon: 'image', title: 'Also animate the mini player cover', sum: 'Animate the small cover in the bottom bar too. Uses a little more data.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Romanized lyrics by default', sum: 'Show romanization under the original lyrics when available.' },
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
     desktop: { title: 'Desktop', items: [
       { kind: 'info', icon: 'monitor', title: 'Closing the window hides to tray', sum: 'MuHae keeps playing from the system tray. Use the tray menu to quit.', val: 'Always on' }] },
+    shortcuts: { title: 'Keyboard shortcuts', items: [{ kind: 'keys' }] },
     about: { title: 'About', items: [{ kind: 'about' }] },
   };
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
@@ -43,13 +52,16 @@
   const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
-  const TINT = { user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink' };
+  const TINT = { user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
   const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
   const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
 
   function itemHtml(it) {
     if (it.kind === 'about') return aboutHtml();
+    if (it.kind === 'fx') return MH.fx.html(it.page);
+    if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
+    if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
     if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
     if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
@@ -70,7 +82,8 @@
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
   const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
   const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
-    <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates</b><span>Opens the releases page on GitHub</span></div><a class="srow-sum" href="https://github.com/fxra2heyj/MuHae/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="srow card"><div class="int" id="upCard"></div></div>
+    <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates automatically</b><span>Looks for a new version once a day. MuHae never installs without your OK.</span></div><div class="srow-c">${sw('autoUpdate', S.autoUpdate !== false, 'Check for updates automatically')}</div></div>
     <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>Interface typeface: SF Pro Display &copy; Apple Inc. Install it from developer.apple.com/fonts for the full Apple Music look.</span></div></div>
     ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
 
@@ -79,6 +92,7 @@
     const out = [];
     GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
     Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title).forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    (MH.SHORTCUTS || []).forEach((s) => out.push({ page: 'shortcuts', icon: 'keyboard', title: s.label, sum: s.keys.join(' '), where: 'Keyboard shortcuts' }));
     [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
     return out;
   };
@@ -87,7 +101,7 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' ? '#/settings/appearance' : '#/settings';
+      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' ? '#/settings/playback' : '#/settings';
       return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div><div class="slist">${page.items.map(itemHtml).join('')}</div></div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
@@ -114,6 +128,9 @@
     root.addEventListener('change', (e) => { if (e.target.matches('select[data-key]')) set(e.target.dataset.key, e.target.value); });
     root.addEventListener('input', (e) => {
       if (e.target.matches('input[data-key]')) set(e.target.dataset.key, e.target.value.slice(0, 24));
+      if (e.target.matches('input[data-num]')) {
+        const v = +e.target.value; set(e.target.dataset.num, v); e.target.nextElementSibling.textContent = v ? v + 's' : 'Off';
+      }
       if (e.target.matches('input[data-g]')) {
         S.glass = Object.assign({}, S.glass, { [e.target.dataset.g]: +e.target.value }); MH.saveSettings();
         e.target.nextElementSibling.textContent = e.target.value; MH.emit('glass');
@@ -125,6 +142,8 @@
       f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
       $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
     }
+    if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
+    if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
     if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
   }
 

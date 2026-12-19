@@ -29,7 +29,7 @@
     const st = MH.pls.status || {}, u = st.user;
     if (!st.logged_in && !u) return { name: 'Guest', avatar: '', in: false };
     const o = typeof u === 'string' ? { name: u } : u || {};
-    return { name: o.name || o.email || o.username || o.handle || 'Google Connected', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', in: true };
+    return { name: o.name || o.email || o.username || o.handle || 'Google Connected', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', handle: o.handle || '', in: true };
   };
   function routeKey() {
     const [name, ...rest] = (location.hash.slice(2) || 'home').split('?')[0].split('/');

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.1-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.2-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -69,7 +69,7 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 3200);
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', autoplay: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, glass: {} };
+  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', autoplay: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, motion: true, motionMini: false, glass: {} };
   MH.settings = Object.assign({}, DEFAULTS, MH.store.get('settings', {}));
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
   MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx ? 'full' : 'lite'; };

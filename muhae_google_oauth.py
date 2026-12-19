@@ -90,4 +90,9 @@ def register_routes(app) -> None:
             logger.error("Gagal menyimpan token OAuth: %s", e)
             return jsonify({"success": False, "error": f"Gagal menyimpan token: {e}"})
         _pending.clear()
-        return jsonify({"success": True, "done": True, "status": muhae_engine.get_google_account_status()})
+        import muhae_account
+        muhae_account.invalidate()
+        st = muhae_engine.get_google_account_status()
+        if st.get("logged_in"):
+            st["user"] = muhae_account.get_profile(force=True, retries=3) or {"name": ""}
+        return jsonify({"success": True, "done": True, "status": st})

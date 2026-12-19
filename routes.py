@@ -10,33 +10,11 @@ from urllib.parse import urlparse
 import requests
 from flask import Response, jsonify, request
 
+import muhae_account
 import muhae_engine
 from muhae_discord_rpc import muhae_rpc
 
 logger = logging.getLogger("MuHae.routes")
-
-
-_profile_cache = {"key": None, "at": 0.0, "val": None}
-
-
-def _google_profile():
-    """Signed-in account name/photo via ytmusicapi; cached 10 min per auth file version, never raises."""
-    try:
-        key = os.path.getmtime(muhae_engine.GOOGLE_AUTH_FILE)
-    except OSError:
-        return None
-    c = _profile_cache
-    if c["key"] == key and (c["val"] or time.time() - c["at"] < 60) and time.time() - c["at"] < 600:
-        return c["val"]
-    val = None
-    try:
-        info = muhae_engine._open_authed(muhae_engine.GOOGLE_AUTH_FILE).get_account_info() or {}
-        val = {"name": info.get("accountName") or "", "handle": info.get("channelHandle") or "",
-               "avatar": info.get("accountPhotoUrl") or ""}
-    except Exception as e:
-        logging.getLogger(__name__).warning("google profile: %s", e)
-    c.update(key=key, at=time.time(), val=val)
-    return val
 
 
 def register(app) -> None:
@@ -275,7 +253,7 @@ def register(app) -> None:
     def api_muhae_google_status():
         st = muhae_engine.get_google_account_status()
         if st.get("logged_in"):
-            st["user"] = _google_profile() or {"name": ""}
+            st["user"] = muhae_account.get_profile() or {"name": ""}
         return jsonify({"success": True, "status": st})
 
     @app.route("/api/muhae/google/connect", methods=["POST"])
@@ -285,11 +263,15 @@ def register(app) -> None:
         if not headers_raw.strip():
             return jsonify({"success": False, "error": "Header kosong."}), 400
         res = muhae_engine.save_google_auth_headers(headers_raw)
+        muhae_account.invalidate()
+        if res.get("success"):          # fresh sign-in: fetch the profile now (with short retries) so the UI can show it at once
+            res["user"] = muhae_account.get_profile(force=True, retries=3) or {"name": ""}
         return jsonify(res)
 
     @app.route("/api/muhae/google/logout", methods=["POST"])
     def api_muhae_google_logout():
         muhae_engine.logout_google_account()
+        muhae_account.invalidate()
         return jsonify({"success": True, "message": "Berhasil logout dari Google."})
 
     # ----- MuHae Discord Rich Presence (RPC) APIs -----

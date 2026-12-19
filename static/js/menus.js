@@ -34,7 +34,7 @@
   document.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
   window.addEventListener('blur', closeMenu);
-  document.addEventListener('scroll', closeMenu, true);
+  document.addEventListener('scroll', (e) => { if (!(e.target.closest && e.target.closest('#fs'))) closeMenu(); }, true);   // lyrics auto-scroll must not close menus
 
   // ---- modal ----
   MH.modal = (html) => new Promise((resolve) => {

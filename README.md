@@ -33,7 +33,7 @@
 <table>
 <tr>
 <td width="60" align="center"><b>1</b></td>
-<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.1-alpha.exe</code>.</td>
+<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.2-alpha.exe</code>.</td>
 </tr>
 <tr>
 <td align="center"><b>2</b></td>
