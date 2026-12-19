@@ -68,10 +68,10 @@
   }
 
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
-  const CREDITS = [['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
+  const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
   const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
     <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates</b><span>Opens the releases page on GitHub</span></div><a class="srow-sum" href="https://github.com/fxra2heyj/MuHae/releases" target="_blank" rel="noopener">Releases</a></div>
-    <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>SF Pro Display is used when it is installed on your computer. Otherwise MuHae uses the bundled Inter font.</span></div></div>
+    <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>Interface typeface: SF Pro Display &copy; Apple Inc. Install it from developer.apple.com/fonts for the full Apple Music look.</span></div></div>
     ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
 
   // ---- page ----
@@ -153,19 +153,26 @@
   // ---- Google ----
   const desktopLogin = () => window.pywebview && window.pywebview.api && window.pywebview.api.google_login;
 
-  MH.refreshAccount = async () => {
-    const j = await MH.api('/api/muhae/google/status').catch(() => null);
+  let acctRetry = 0;
+  const acctIncomplete = () => { const st = MH.pls.status || {}, u = st.user; return !!st.logged_in && !(u && typeof u === 'object' && u.name && u.avatar); };
+  MH.refreshAccount = async (known) => {
+    const j = known ? { status: known } : await MH.api('/api/muhae/google/status').catch(() => null);
     if (j && j.status) MH.pls.status = j.status;
     await Promise.all([MH.loadPlaylists(), MH.loadLikes()]);
     MH.renderSidebar();
     if ($('#gCard')) renderGoogle();
     if (!location.hash.startsWith('#/settings')) MH.render();
+    // Right after sign-in YouTube can answer a moment late: re-check a few times until name + photo show up.
+    clearTimeout(acctRetry);
+    if (acctIncomplete()) { const n = (MH.refreshAccount.n = (MH.refreshAccount.n || 0) + 1); if (n <= 4) acctRetry = setTimeout(() => MH.refreshAccount(), [1500, 3000, 6000, 12000][n - 1]); } else MH.refreshAccount.n = 0;
   };
+  window.addEventListener('focus', () => { if (acctIncomplete()) { MH.refreshAccount.n = 0; MH.refreshAccount(); } });
 
   // Desktop app: Google's own sign-in window. Browser: device-flow OAuth fallback on the account page.
   MH.googleSignIn = async () => {
     if (desktopLogin()) {
       MH.$$('[data-gsign]').forEach((b) => { b.disabled = true; b.textContent = 'Waiting for sign-in...'; });
+      MH.refreshAccount.n = 0;
       try {
         const r = await window.pywebview.api.google_login();
         r && r.success ? MH.toast('Signed in with Google') : MH.toast((r && r.error) || 'Sign-in was cancelled', 'err');
@@ -182,7 +189,7 @@
     const st = (j && j.status) || { logged_in: false };
     MH.pls.status = st; MH.renderSidebar();
     const u = MH.accountUser();
-    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=MH.ic('google')">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) : 'Not signed in'}</span></div>
+    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=MH.ic('google')">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) + (u.handle && u.handle !== u.name ? ' (' + esc(u.handle) + ')' : '') : 'Not signed in'}</span></div>
       ${st.logged_in ? '<button class="btn" id="gOut">Disconnect</button>' : '<button class="btn primary" id="gAuth" data-gsign>Sign in with Google</button>'}</div><div class="int-note" id="gMsg">${msg}</div>`;
     $('#gOut')?.addEventListener('click', MH.googleSignOut);
     $('#gAuth')?.addEventListener('click', MH.googleSignIn);
@@ -204,7 +211,7 @@
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       const p = await MH.api('/api/muhae/google/oauth/poll', {}).catch(() => ({}));
-      if (p.done || (p.success === true && !p.pending)) { clearInterval(pollTimer); MH.toast('Google connected'); MH.refreshAccount(); }
+      if (p.done || (p.success === true && !p.pending)) { clearInterval(pollTimer); MH.toast('Google connected'); MH.refreshAccount(p.status); }
       else if (p.error || Date.now() > end) { clearInterval(pollTimer); renderGoogle(`<p class="warn">${esc(p.error || 'Login timed out. Try again.')}</p>`); }
     }, Math.max(2, j.interval || 5) * 1000);
   }

@@ -1,95 +1,95 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,14,30&height=200&section=header&text=MuHae&fontSize=68&fontColor=ffffff&fontAlignY=36&desc=YouTube%20Music%20untuk%20desktop%2C%20dengan%20rasa%20Apple%20Music&descAlignY=58&descSize=18" alt="MuHae">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,14,30&height=200&section=header&text=MuHae&fontSize=68&fontColor=ffffff&fontAlignY=36&desc=YouTube%20Music%20for%20desktop%2C%20with%20an%20Apple%20Music%20feel&descAlignY=58&descSize=18" alt="MuHae">
 
-<img src="static/icons/icon-512.png" alt="Logo MuHae" width="104" height="104">
+<img src="static/icons/icon-512.png" alt="MuHae logo" width="104" height="104">
 
 <br>
 
-[![Rilis](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=for-the-badge&label=rilis&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
-[![Unduhan](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=for-the-badge&label=unduhan&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
+[![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=for-the-badge&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=for-the-badge&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2c2c2e?style=for-the-badge&logo=windows&logoColor=fa2d48&labelColor=1c1c1e)
-[![Lisensi](https://img.shields.io/badge/lisensi-MIT-2c2c2e?style=for-the-badge&labelColor=1c1c1e)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-2c2c2e?style=for-the-badge&labelColor=1c1c1e)](LICENSE)
 
 <br>
 
-**[Unduh](#-unduh-dan-pasang)** &nbsp;·&nbsp; **[Fitur](#-fitur)** &nbsp;·&nbsp; **[Tampilan](#-tampilan)** &nbsp;·&nbsp; **[Tanya jawab](#-tanya-jawab)** &nbsp;·&nbsp; **[Pengembang](#-untuk-pengembang)**
+**[Download](#-download-and-install)** &nbsp;·&nbsp; **[Features](#-features)** &nbsp;·&nbsp; **[Screenshots](#-screenshots)** &nbsp;·&nbsp; **[FAQ](#-faq)** &nbsp;·&nbsp; **[Development](#-development)**
 
 <br>
 
-<img src="docs/screenshots/player.jpg" alt="Pemutar layar penuh MuHae memutar UP oleh ATEEZ dengan lirik tersinkron" width="880">
+<img src="docs/screenshots/player.jpg" alt="MuHae full-screen player playing UP by ATEEZ with synced lyrics" width="880">
 
-<sub>Pemutar layar penuh dengan lirik tersinkron per baris. Lagu: UP, ATEEZ.</sub>
+<sub>The full-screen player with line-synced lyrics. Track: UP, ATEEZ.</sub>
 
 </div>
 
 <br>
 
 > [!NOTE]
-> MuHae masih **v0.1-alpha**. Sudah bisa dipakai sehari-hari, tetapi beberapa bagian masih kasar dan bisa berubah.
+> MuHae is still **alpha**. It is usable day to day, but some parts are rough and may change.
 
-## ⬇️ Unduh dan pasang
+## ⬇️ Download and install
 
 <table>
 <tr>
 <td width="60" align="center"><b>1</b></td>
-<td>Buka halaman <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> lalu unduh <code>MuHae-Setup-0.1.1-alpha.exe</code>.</td>
+<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.1-alpha.exe</code>.</td>
 </tr>
 <tr>
 <td align="center"><b>2</b></td>
-<td>Jalankan penginstal. Tidak perlu admin dan tidak perlu memasang Python.</td>
+<td>Run the installer. No admin rights and no Python needed.</td>
 </tr>
 <tr>
 <td align="center"><b>3</b></td>
-<td>Buka <b>MuHae</b> dari Start Menu atau ikon desktop, lalu putar lagu pertama Anda.</td>
+<td>Open <b>MuHae</b> from the Start Menu or desktop shortcut and play your first song.</td>
 </tr>
 </table>
 
 > [!TIP]
-> Windows SmartScreen mungkin menampilkan peringatan karena penginstal belum ditandatangani. Pilih **More info**, lalu **Run anyway**. MuHae memakai Microsoft Edge WebView2 yang sudah ada di Windows 11, dan penginstal akan memeriksanya di Windows 10.
+> Windows SmartScreen may show a warning because the installer is not code-signed yet. Choose **More info**, then **Run anyway**. MuHae uses Microsoft Edge WebView2, which ships with Windows 11. The installer checks for it on Windows 10.
 
-## ✨ Fitur
+## ✨ Features
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-#### 🎧 Pemutar
-Bar mini melayang dan layar penuh dengan latar blur yang mengikuti warna sampul album. Acak, ulang, antrean, dan autoplay.
+#### 🎧 Player
+A floating mini bar and a full-screen player whose blurred background follows the album's colors. Shuffle, repeat, queue and autoplay.
 
 </td>
 <td width="50%" valign="top">
 
-#### 🎤 Lirik tersinkron
-Lirik bergerak per baris dan per kata, dengan romanisasi untuk lagu Korea dan Jepang. Ukuran huruf bisa diubah.
+#### 🎤 Synced lyrics
+Lyrics that move line by line and word by word, with romanization for Korean and Japanese songs. Adjustable text size.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-#### 🫧 Liquid Glass live
-Kaca cair dengan refraksi dan aberasi kromatik yang selalu mengikuti isi di bawahnya. Semua parameter bisa diatur lewat slider.
+#### 🫧 Live Liquid Glass
+Liquid glass with refraction and chromatic aberration that always follows what is underneath. Every parameter has a slider.
 
 </td>
 <td valign="top">
 
-#### 🎨 Tema ala Apple Music
-Abu-abu **Gray** atau hitam **OLED**, font SF Pro Display bila terpasang (cadangan Inter), dan animasi yang halus.
+#### 🎨 Apple Music style
+A **Gray** or **OLED black** theme, the SF Pro Display typeface, and smooth animations throughout.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-#### 👤 Akun Google
-Masuk dari dalam aplikasi untuk playlist dan perpustakaan akun. Foto dan nama profil YouTube tampil di sidebar.
+#### 👤 Google account
+Sign in inside the app for your playlists and library. Your YouTube profile photo and name show in the sidebar.
 
 </td>
 <td valign="top">
 
 #### 💾 Offline
-Simpan lagu ke Downloads dan putar tanpa internet.
+Save songs to Downloads and play them without internet.
 
 </td>
 </tr>
@@ -97,76 +97,70 @@ Simpan lagu ke Downloads dan putar tanpa internet.
 <td valign="top">
 
 #### 🎮 Discord Rich Presence
-Tampilkan "Listening to" di profil Discord Anda.
+Show "Listening to" on your Discord profile.
 
 </td>
 <td valign="top">
 
-#### 🖥️ Aplikasi desktop sungguhan
-Jendela tanpa bingkai dengan tombol sendiri, ikon tray, serta nama dan logo yang bisa Anda ubah.
+#### 🖥️ A real desktop app
+A frameless window with its own controls, a tray icon, and a name and logo you can change.
 
 </td>
 </tr>
 </table>
 
-## 🖼️ Tampilan
+## 🖼️ Screenshots
 
 <div align="center">
 
-<img src="docs/screenshots/home.jpg" alt="Halaman Home MuHae" width="880">
+<img src="docs/screenshots/home.jpg" alt="MuHae Home" width="880">
 
-<sub><b>Home</b> dengan Recently Played, rekomendasi, dan bar mini kaca cair.</sub>
+<sub><b>Home</b> with Recently Played, recommendations and the liquid glass mini bar.</sub>
 
 <br><br>
 
-<img src="docs/screenshots/appearance.jpg" alt="Pengaturan Appearance MuHae" width="880">
+<img src="docs/screenshots/appearance.jpg" alt="MuHae Appearance settings" width="880">
 
-<sub><b>Settings</b> dengan ikon yang rapi, pilihan tema, dan pengaturan Liquid Glass.</sub>
+<sub><b>Settings</b> with tidy icons, theme options and Liquid Glass controls.</sub>
 
 </div>
 
-## 🚀 Mulai cepat
+## 🚀 Quick start
 
-1. **Cari lagu** lewat Search, atau mulai dari rekomendasi di Home.
-2. **Klik sampul bar mini** untuk membuka pemutar layar penuh dan lirik.
-3. **Masuk dengan Google** di *Settings → Account & Integrations* untuk membawa playlist Anda.
-4. **Ubah tampilan** di *Settings → Appearance*: tema, nama dan logo aplikasi, serta Liquid Glass.
+1. **Find a song** with Search, or start from the recommendations on Home.
+2. **Click the mini bar cover** to open the full-screen player and lyrics.
+3. **Sign in with Google** in *Settings → Account & Integrations* to bring your playlists.
+4. **Make it yours** in *Settings → Appearance*: theme, app name and logo, and Liquid Glass.
 
-## ❓ Tanya jawab
+## ❓ FAQ
 
 <details>
-<summary><b>Apakah MuHae gratis?</b></summary>
+<summary><b>Is MuHae free?</b></summary>
 
-Ya. MuHae gratis dan bersumber terbuka dengan lisensi MIT. Aplikasi ini memutar musik dari YouTube Music dan tidak menjual apa pun.
+Yes. MuHae is free and open source under the MIT license. It plays music from YouTube Music and sells nothing.
 </details>
 
 <details>
-<summary><b>Kenapa Windows memperingatkan saat memasang?</b></summary>
+<summary><b>Why does Windows warn me during install?</b></summary>
 
-Penginstal belum ditandatangani dengan sertifikat berbayar. Pilih **More info → Run anyway**. Kode sumber lengkap ada di repo ini untuk diperiksa.
+The installer is not signed with a paid certificate yet. Choose **More info → Run anyway**. The full source code is in this repository so you can inspect it.
 </details>
 
 <details>
-<summary><b>Di mana data saya disimpan?</b></summary>
+<summary><b>Where is my data stored?</b></summary>
 
-Pengaturan, sesi login, dan cache ada di `%LOCALAPPDATA%\MuHae` di komputer Anda. Tidak ada yang dikirim ke server MuHae.
+Settings, your login session and caches live in `%LOCALAPPDATA%\MuHae` on your computer. Nothing is sent to a MuHae server.
 </details>
 
 <details>
-<summary><b>Kenapa font-nya bukan SF Pro?</b></summary>
+<summary><b>A song fails to play. What can I do?</b></summary>
 
-SF Pro adalah font milik Apple dan tidak boleh disertakan. MuHae memakainya jika sudah terpasang di komputer Anda, dan memakai Inter sebagai cadangan.
+MuHae plays exactly the song you click. If YouTube changes how it serves audio, playback can fail until a new release is out. Check the [Releases](https://github.com/fxra2heyj/MuHae/releases) page for updates.
 </details>
 
-<details>
-<summary><b>Lagu gagal diputar, bagaimana?</b></summary>
+## 🛠️ Development
 
-MuHae memutar persis lagu yang Anda klik. Jika YouTube mengubah sistemnya, pemutaran bisa gagal sampai ada rilis baru. Cek halaman [Releases](https://github.com/fxra2heyj/MuHae/releases) untuk pembaruan.
-</details>
-
-## 🛠️ Untuk pengembang
-
-Butuh Python 3.10+ dan [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Requires Python 3.10+ and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ```powershell
 git clone https://github.com/fxra2heyj/MuHae.git
@@ -174,47 +168,48 @@ cd MuHae
 .\muhae_app.bat
 ```
 
-Dependensi dipasang otomatis pada peluncuran pertama. Tanpa jendela desktop: `python server.py`, lalu buka `http://127.0.0.1:5001`. Cara membuat penginstal ada di [RELEASING.md](RELEASING.md).
+Dependencies are installed automatically on first launch. Without the desktop window: `python server.py`, then open `http://127.0.0.1:5001`. See [RELEASING.md](RELEASING.md) to build the installer.
 
 <details>
-<summary>Struktur proyek</summary>
+<summary>Project structure</summary>
 
 ```
-server.py            # Flask: halaman dan API
-routes.py            # /api/muhae/*: pencarian, stream, lirik, playlist, RPC
+server.py            # Flask: pages and API
+routes.py            # /api/muhae/*: search, stream, lyrics, playlists, RPC
 library.py           # /api/library/*: Recently Played, Artists, Albums, New
-muhae_engine.py      # mesin YouTube Music (yt-dlp, ytmusicapi, lirik, romanisasi)
+muhae_engine.py      # YouTube Music engine (yt-dlp, ytmusicapi, lyrics, romanization)
 muhae_discord_rpc.py # Discord Rich Presence
-webview_app.py       # jendela desktop, tray, dan menu tray
-templates/ static/   # antarmuka (HTML, CSS, JS)
+webview_app.py       # desktop window, tray and tray menu
+templates/ static/   # interface (HTML, CSS, JS)
 ```
 </details>
 
-## 🙏 Ucapan terima kasih
+## 🙏 Credits
 
-| Proyek | Dipakai untuk | Lisensi |
+| Project | Used for | License |
 |---|---|---|
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Streaming audio | Unlicense |
-| [ytmusicapi](https://github.com/sigma67/ytmusicapi) | Katalog dan akun YouTube Music | MIT |
-| [ybouane/liquidglass](https://github.com/ybouane/liquidglass) | Mesin kaca cair opsional | MIT |
-| [am-lyrics](https://github.com/uimaxbai/am-lyrics) | Tampilan lirik | MPL-2.0 |
-| [hls.js](https://github.com/video-dev/hls.js) | Pemutaran HLS | Apache-2.0 |
-| [Inter](https://rsms.me/inter/) | Font cadangan | SIL OFL |
+| [SF Pro Display](https://developer.apple.com/fonts/) | Interface typeface | © Apple Inc. |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Audio streaming | Unlicense |
+| [ytmusicapi](https://github.com/sigma67/ytmusicapi) | YouTube Music catalog and account | MIT |
+| [ybouane/liquidglass](https://github.com/ybouane/liquidglass) | Optional liquid glass engine | MIT |
+| [am-lyrics](https://github.com/uimaxbai/am-lyrics) | Lyrics view | MPL-2.0 |
+| [hls.js](https://github.com/video-dev/hls.js) | HLS playback | Apache-2.0 |
+| [Inter](https://rsms.me/inter/) | Fallback typeface | SIL OFL |
 
-<sub>MuHae tidak berafiliasi dengan YouTube, Google, Apple, atau Discord. Gunakan sesuai ketentuan layanan masing-masing.</sub>
+<sub>MuHae is not affiliated with YouTube, Google, Apple or Discord. Use it in line with each service's terms.</sub>
 
-## 👥 Kontributor
+## 👥 Contributors
 
 <div align="center">
 <table>
 <tr>
 <td align="center" valign="middle" width="190">
 <a href="https://github.com/fxra2heyj"><img src="docs/contributors/fxra2heyj.png" width="96" height="96" alt="fxra2heyj"></a><br>
-<a href="https://github.com/fxra2heyj"><b>JoeeJu</b></a><br><sub>Pemilik dan pengembang</sub>
+<a href="https://github.com/fxra2heyj"><b>JoeeJu</b></a><br><sub>Owner and developer</sub>
 </td>
 <td align="center" valign="middle" width="190">
 <a href="https://github.com/claude"><img src="docs/contributors/claude.png" width="96" height="96" alt="Claude"></a><br>
-<a href="https://github.com/claude"><b>Claude</b></a><br><sub>Pair programmer AI (Anthropic)</sub>
+<a href="https://github.com/claude"><b>Claude</b></a><br><sub>AI pair programmer (Anthropic)</sub>
 </td>
 </tr>
 </table>
@@ -224,9 +219,9 @@ templates/ static/   # antarmuka (HTML, CSS, JS)
 
 <div align="center">
 
-[![Riwayat bintang](https://api.star-history.com/svg?repos=fxra2heyj/MuHae&type=Date&theme=dark)](https://star-history.com/#fxra2heyj/MuHae&Date)
+[![Star history](https://api.star-history.com/svg?repos=fxra2heyj/MuHae&type=Date&theme=dark)](https://star-history.com/#fxra2heyj/MuHae&Date)
 
-Dibuat dengan ♥ oleh [JoeeJu](https://github.com/fxra2heyj) · [MIT](LICENSE)
+Made with ♥ by [JoeeJu](https://github.com/fxra2heyj) · [MIT](LICENSE)
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,14,30&height=110&section=footer" alt="">
 
