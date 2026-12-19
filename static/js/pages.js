@@ -23,14 +23,14 @@
     markActive();
     const u = MH.accountUser(), av = $('#sbAvatar');
     $('#sbName').textContent = u.name;
-    av.innerHTML = u.avatar ? `<img src="${esc(u.avatar)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : esc(u.name[0].toUpperCase());
+    av.innerHTML = u.avatar ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" data-l="${esc(u.name[0].toUpperCase())}" onerror="this.parentNode.textContent=this.dataset.l">` : esc(u.name[0].toUpperCase());
   }
   // Google account shown in the sidebar footer; field names vary by backend, so be lenient.
   MH.accountUser = () => {
     const st = MH.pls.status || {}, u = st.user;
     if (!st.logged_in && !u) return { name: 'Guest', avatar: '', in: false };
     const o = typeof u === 'string' ? { name: u } : u || {};
-    return { name: o.name || o.email || o.username || 'Google account', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', in: true };
+    return { name: o.name || o.email || o.username || o.handle || 'Google Connected', avatar: o.avatar || o.picture || o.thumbnail || o.photo || '', in: true };
   };
   function routeKey() {
     const [name, ...rest] = (location.hash.slice(2) || 'home').split('?')[0].split('/');

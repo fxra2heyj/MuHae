@@ -548,6 +548,34 @@ def invalidate_stream(video_id: str) -> None:
         STREAM_CACHE.pop(k, None)
 
 
+
+def _norm_text(t: str) -> str:
+    return re.sub(r"[^\w]+", " ", (t or "").lower()).strip()
+
+
+def _strict_search_fallback(video_id: str, query: str, extract) -> Optional[Dict[str, Any]]:
+    """Last resort when the videoId cannot be extracted: accept a search hit only if its title
+    equals the requested title (after cleanup) and it is not a different version. Otherwise None."""
+    try:
+        ytm = get_ytmusic_client()
+        hits = ytm.search(query, filter="songs", limit=5) if ytm else []
+    except Exception as e:
+        logger.debug(f"fallback search failed: {e}")
+        return None
+    want = _norm_text(query)
+    for h in hits:
+        vid, title = h.get("videoId"), _norm_text(_clean_track_title(h.get("title", "")))
+        if vid and title and want.startswith(title + " ") and vid != video_id:
+            # the query is "<title> <artist>"; title must match exactly, artist must be in the remainder
+            artist = " ".join(_norm_text(a.get("name", "")) for a in (h.get("artists") or []))
+            if artist and _norm_text(artist) in want:
+                info = extract(f"https://music.youtube.com/watch?v={vid}")
+                if info:
+                    logger.warning(f"stream fallback: {video_id} -> {vid} ({title})")
+                    return info
+    logger.warning(f"stream fallback rejected for {video_id}: no exact title+artist match for {query!r}")
+    return None
+
 _STREAM_LOCKS: Dict[str, threading.Lock] = {}
 _STREAM_LOCKS_GUARD = threading.Lock()
 
@@ -572,20 +600,9 @@ def _get_stream_info_impl(video_id: str, fallback_query: str = "", quality: str 
     if cached and cached.get("expires", 0) > now:
         return cached
 
-    # Resolve official audio videoId if fallback query provided
+    # The requested videoId is authoritative: never swap it for a text-search result (that played the wrong song).
     target_id = video_id
-    if fallback_query and not video_id.startswith("http"):
-        try:
-            ytm = get_ytmusic_client()
-            if ytm:
-                official_songs = ytm.search(fallback_query, filter="songs", limit=1)
-                if official_songs and official_songs[0].get("videoId"):
-                    target_id = official_songs[0]["videoId"]
-        except Exception as e:
-            logger.debug(f"Official song resolution fallback skipped: {e}")
-
-    url = f"https://music.youtube.com/watch?v={target_id}"
-    ydl_opts = {
+    base_opts = {
         "format": STREAM_QUALITY_FORMATS[quality],
         "quiet": True,
         "no_warnings": True,
@@ -596,29 +613,35 @@ def _get_stream_info_impl(video_id: str, fallback_query: str = "", quality: str 
         "extractor_retries": 2,
     }
 
-    info = None
-    try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-    except Exception as e:
-        logger.warning(f"Music.youtube.com stream extract failed for {target_id}: {e}")
-        # Try standard youtube watch url
+    def _extract(url: str, clients: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+        opts = dict(base_opts)
+        if clients:
+            opts["extractor_args"] = {"youtube": {"player_client": clients}}
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={target_id}", download=False)
-        except Exception:
-            pass
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                return ydl.extract_info(url, download=False)
+        except Exception as e:
+            logger.warning(f"Stream extract failed for {video_id} ({url}, clients={clients}): {e}")
+            return None
 
-        # Try fallback query if provided
-        if not info and fallback_query:
-            try:
-                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                    f_info = ydl.extract_info(f"ytsearch1:{fallback_query} official audio", download=False)
-                    entries = f_info.get("entries", [])
-                    if entries:
-                        info = entries[0]
-            except Exception as e2:
-                logger.error(f"Fallback search also failed: {e2}")
+    # Same videoId, different URL / yt-dlp client; only then consider a strictly matched search.
+    info = None
+    for url, clients in (
+        (f"https://music.youtube.com/watch?v={target_id}", None),
+        (f"https://www.youtube.com/watch?v={target_id}", None),
+        (f"https://www.youtube.com/watch?v={target_id}", ["android_vr"]),
+        (f"https://www.youtube.com/watch?v={target_id}", ["tv"]),
+        (f"https://www.youtube.com/watch?v={target_id}", ["ios"]),
+    ):
+        info = _extract(url, clients)
+        if info and info.get("id") == video_id:
+            break
+        info = None
+
+    if not info and fallback_query:
+        info = _strict_search_fallback(video_id, fallback_query, _extract)
+        if info:
+            target_id = info.get("id") or target_id
 
     if not info:
         return None

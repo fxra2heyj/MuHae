@@ -16,6 +16,29 @@ from muhae_discord_rpc import muhae_rpc
 logger = logging.getLogger("MuHae.routes")
 
 
+_profile_cache = {"key": None, "at": 0.0, "val": None}
+
+
+def _google_profile():
+    """Signed-in account name/photo via ytmusicapi; cached 10 min per auth file version, never raises."""
+    try:
+        key = os.path.getmtime(muhae_engine.GOOGLE_AUTH_FILE)
+    except OSError:
+        return None
+    c = _profile_cache
+    if c["key"] == key and (c["val"] or time.time() - c["at"] < 60) and time.time() - c["at"] < 600:
+        return c["val"]
+    val = None
+    try:
+        info = muhae_engine._open_authed(muhae_engine.GOOGLE_AUTH_FILE).get_account_info() or {}
+        val = {"name": info.get("accountName") or "", "handle": info.get("channelHandle") or "",
+               "avatar": info.get("accountPhotoUrl") or ""}
+    except Exception as e:
+        logging.getLogger(__name__).warning("google profile: %s", e)
+    c.update(key=key, at=time.time(), val=val)
+    return val
+
+
 def register(app) -> None:
     # ----- MuHae: YouTube Music Player with Romanized Lyrics APIs -----
 
@@ -251,6 +274,8 @@ def register(app) -> None:
     @app.route("/api/muhae/google/status", methods=["GET"])
     def api_muhae_google_status():
         st = muhae_engine.get_google_account_status()
+        if st.get("logged_in"):
+            st["user"] = _google_profile() or {"name": ""}
         return jsonify({"success": True, "status": st})
 
     @app.route("/api/muhae/google/connect", methods=["POST"])

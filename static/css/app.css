@@ -16,7 +16,7 @@ a { color: inherit; text-decoration: none; }
 b { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; border-radius: 8px; }
 ::selection { background: rgba(255, 55, 95, .35); }
-* { scrollbar-width: thin; scrollbar-color: #2c2c31 transparent; }
+* { scrollbar-width: none; scrollbar-gutter: auto; } *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pywebview-drag-region { -webkit-app-region: drag; app-region: drag; }
 .pywebview-drag-region button, .pywebview-drag-region a, .pywebview-drag-region input { -webkit-app-region: no-drag; app-region: no-drag; }
 
@@ -208,7 +208,7 @@ html[data-fx="full"] body.is-playing:not(.fs-morph) .bg-layer { animation-play-s
 .fs-ctl .ib.on::after { content: ""; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translateY(15px); }
 .fs-side { min-width: 0; overflow: hidden; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .35s .1s; padding: 0 28px 56px 0; }
 .fs[data-side="lyrics"] .fs-side, .fs[data-side="queue"] .fs-side { opacity: 1; pointer-events: auto; }
-.side-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 10px 8px; flex: none; }
+.side-head { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px 0 10px 8px; flex: none; }
 .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .1); }
 .seg button { height: 28px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .65); }
 .seg button[aria-selected="true"], .seg button[aria-checked="true"] { background: rgba(255, 255, 255, .92); color: #000; }
@@ -532,3 +532,13 @@ html[data-fx="lite"] .card:hover, html[data-fx="lite"] .card:hover .card-img .cv
   .fs[data-side="lyrics"] .fs-ctl .ib.play, .fs[data-side="queue"] .fs-ctl .ib.play { width: 56px; height: 56px; }
   .ly { padding-top: 14vh; padding-bottom: 20vh; }
 }
+
+/* ---- Blurred glass popovers (pure CSS, no LGLive) ---- */
+.menu, .modal-card, .drawer, .toast { background: rgba(24, 26, 34, .55); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 24px 70px rgba(0, 0, 0, .55); }
+.menu { border-radius: 16px; }
+.modal-card { border-radius: 20px; }
+.menu button { transition: background var(--d1), transform var(--d1); }
+.menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, .12); }
+.menu button:active { transform: scale(.98); }
+.modal { background: rgba(0, 0, 0, .4); }
+html[data-fx="lite"] .menu, html[data-fx="lite"] .modal-card, html[data-fx="lite"] .drawer, html[data-fx="lite"] .toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1d1e25; }

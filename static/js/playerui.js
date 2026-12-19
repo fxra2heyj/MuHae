@@ -133,7 +133,6 @@
   function setSide(s) {
     fs.dataset.side = s || '';
     $('#fLyrics').classList.toggle('on', s === 'lyrics'); $('#fQueue').classList.toggle('on', s === 'queue');
-    $('#tabLyrics').setAttribute('aria-selected', s === 'lyrics'); $('#tabQueue').setAttribute('aria-selected', s === 'queue');
     MH.lyrics.setVisible(!fs.hidden && s === 'lyrics');
     if (s === 'queue') { qEnter = true; renderQueue(); setTimeout(() => { qEnter = false; $('#qBox').classList.remove('q-enter'); }, 700); }
     MH.store.set('side', s || '');
@@ -200,7 +199,7 @@
     if (!fs.hidden && target === 1) { if (side !== undefined) setSide(side); return; }
     if (fs.hidden) { lastFocus = document.activeElement; prog = 0; vel = 0; fs.hidden = false; document.body.classList.add('fs-open'); }
     document.body.classList.add('fs-morph');   // no grid/bg transitions or drift while flying: layout is final immediately
-    setSide(side !== undefined ? side : MH.store.get('side', ''));
+    setSide(side !== undefined ? side : MH.store.get('side', 'lyrics'));
     renderTime(); renderQueue();
     go(1);
     $('#fsClose').focus({ preventScroll: true });
@@ -221,7 +220,6 @@
   $('#mQueue').addEventListener('click', () => MH.openFS('queue'));
   $('#fLyrics').addEventListener('click', () => toggleSide('lyrics'));
   $('#fQueue').addEventListener('click', () => toggleSide('queue'));
-  MH.$$('[data-side]', fs).forEach((b) => b.addEventListener('click', () => setSide(b.dataset.side)));
   [['mPlay', P.toggle], ['fPlay', P.toggle], ['mPrev', P.prev], ['fPrev', P.prev], ['mNext', () => P.next()], ['fNext', () => P.next()],
     ['mShuffle', () => P.setShuffle(!P.shuffle)], ['fShuffle', () => P.setShuffle(!P.shuffle)],
     ['mRepeat', P.cycleRepeat], ['fRepeat', P.cycleRepeat], ['mLike', () => MH.toggleLike(P.cur)], ['fsLike', () => MH.toggleLike(P.cur)],

@@ -44,6 +44,7 @@
     if (token !== loadToken) return;
     P.offline = !!off;
     a.src = off || streamUrl(P.cur);
+    a.dataset.vid = P.cur.id;                                // which videoId this src was requested for
     if (opts.seek) a.addEventListener('loadedmetadata', () => { a.currentTime = opts.seek; }, { once: true });
     if (play) {
       a.play().catch(() => {});
@@ -108,7 +109,11 @@
   a.addEventListener('timeupdate', () => MH.emit('time'));
   a.addEventListener('durationchange', () => MH.emit('time'));
   a.addEventListener('seeked', () => { updatePos(); rpcSync(); });
-  a.addEventListener('loadedmetadata', updatePos);
+  a.addEventListener('loadedmetadata', () => {
+    updatePos();
+    const d = P.cur && P.cur.duration;                       // sanity check: loaded audio length vs requested track
+    if (d > 0 && isFinite(a.duration) && Math.abs(a.duration - d) > 8) console.warn('[MuHae] duration mismatch for', P.cur.id, P.cur.title, a.duration, 'vs', d);
+  });
   a.addEventListener('ended', () => {
     if (P.repeat === 'one') { a.currentTime = 0; a.play(); } else P.next(true);
   });

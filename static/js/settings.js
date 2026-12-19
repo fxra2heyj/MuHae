@@ -169,7 +169,7 @@
     const st = (j && j.status) || { logged_in: false };
     MH.pls.status = st; MH.renderSidebar();
     const u = MH.accountUser();
-    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) : 'Not signed in'}</span></div>
+    box.innerHTML = `<div class="int-h">${u.in && u.avatar ? `<img class="av" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=MH.ic('google')">` : ic('google')}<div><b>Google / YouTube Music</b><span>${st.logged_in ? 'Signed in as ' + esc(u.name) : 'Not signed in'}</span></div>
       ${st.logged_in ? '<button class="btn" id="gOut">Disconnect</button>' : '<button class="btn primary" id="gAuth" data-gsign>Sign in with Google</button>'}</div><div class="int-note" id="gMsg">${msg}</div>`;
     $('#gOut')?.addEventListener('click', MH.googleSignOut);
     $('#gAuth')?.addEventListener('click', MH.googleSignIn);
