@@ -11,7 +11,7 @@ a = Analysis(
     datas=[("templates", "templates"), ("static", "static")]
     + sum((collect_data_files(m) for m in ("ytmusicapi", "pykakasi", "kroman", "webview", "yt_dlp", "certifi")), []),
     hiddenimports=hidden + ["server", "routes", "library", "muhae_engine", "muhae_google_oauth",
-                            "muhae_discord_rpc", "muhae_lyrics_ttml", "muhae_motion", "ytdlp_compat", "muhae_paths"],
+                            "muhae_discord_rpc", "muhae_lyrics_ttml", "muhae_lyrics_hub", "muhae_account", "updater", "muhae_motion", "ytdlp_compat", "muhae_paths"],
     excludes=["tkinter", "test", "unittest", "pytest", "numpy", "matplotlib", "discord", "web_dashboard", "IPython"],
     noarchive=False,   # bytecode di PYZ, tanpa .py
 )

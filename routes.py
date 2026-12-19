@@ -72,7 +72,7 @@ def register(app) -> None:
         except Exception as e:
             return jsonify({"error": f"Gagal streaming audio: {str(e)}"}), 500
 
-    for _mod in ("muhae_lyrics_ttml", "muhae_motion", "muhae_google_oauth"):          # lirik per kata (am-lyrics) dan sampul bergerak
+    for _mod in ("muhae_lyrics_ttml", "muhae_lyrics_hub", "muhae_motion", "muhae_google_oauth"):          # lirik per kata (am-lyrics) dan sampul bergerak
         try:
             __import__(_mod).register_routes(app)
         except Exception as _e:                                  # modul opsional: dashboard tetap jalan tanpanya
@@ -154,12 +154,17 @@ def register(app) -> None:
         data = request.get_json(silent=True) or {}
         title = (data.get("title") or "").strip()
         artist = (data.get("artist") or "").strip()
-        duration = int(data.get("duration") or 0)
+        try:
+            duration = float(data.get("duration") or 0)
+        except (TypeError, ValueError):
+            duration = 0
         video_id = (data.get("id") or data.get("videoId") or "").strip()
         if not title:
             return jsonify({"success": False, "error": "Title wajib diisi."}), 400
-        lyrics_data = muhae_engine.get_lyrics_with_romanization(title, artist, duration, video_id=video_id)
-        return jsonify({"success": True, "lyrics": lyrics_data})
+        import muhae_lyrics_hub as hub
+        q = hub.make_query(title, artist, duration, video_id, data.get("album") or "")
+        payload = hub.lookup(q, data.get("providers") if isinstance(data.get("providers"), list) else None)
+        return jsonify(hub.response(payload, bool(data.get("include_ttml"))))
 
     @app.route("/api/muhae/romanize", methods=["POST"])
     def api_muhae_romanize():

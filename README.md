@@ -33,7 +33,7 @@
 <table>
 <tr>
 <td width="60" align="center"><b>1</b></td>
-<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.2-alpha.exe</code>.</td>
+<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.3-alpha.exe</code>.</td>
 </tr>
 <tr>
 <td align="center"><b>2</b></td>
@@ -61,7 +61,7 @@ A floating mini bar and a full-screen player whose blurred background follows th
 <td width="50%" valign="top">
 
 #### 🎤 Synced lyrics
-Lyrics that move line by line and word by word, with romanization for Korean and Japanese songs. Adjustable text size.
+Apple Music style lyrics that fill syllable by syllable, ready the moment a song starts. Pick and order from 14 providers in Settings, Playback, Lyrics. Romanization for Korean and Japanese songs.
 
 </td>
 </tr>

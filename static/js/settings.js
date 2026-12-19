@@ -26,8 +26,17 @@
       { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
+      { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
       { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
+    lyrics: { title: 'Lyrics', items: [
+      { kind: 'lypreset', icon: 'lyrics', title: 'Lyrics presets', sum: 'Best quality, Fastest, Synced only' },
+      { kind: 'lyprov', icon: 'lyrics', title: 'Lyrics providers', sum: 'Turn sources on or off and set their priority. Providers are tried from the top.' },
+      { kind: 'toggle', key: 'lyPrefer', icon: 'lyrics', title: 'Prefer synced lyrics', sum: 'Pick lyrics that scroll with the song over plain text.' },
+      { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Show romanization', sum: 'Show romanization under the original lyrics when available.' },
+      { kind: 'toggle', key: 'lyTr', icon: 'lyrics', title: 'Show translation', sum: 'Show a translation under each line when the provider has one.' },
+      { kind: 'toggle', key: 'lyPreload', icon: 'lyrics', title: 'Preload lyrics for next song', sum: 'Fetch the next song lyrics ahead of time so they appear instantly.' },
+      { kind: 'lyclear', icon: 'trash', title: 'Clear lyrics cache', sum: 'Forget lyrics held in memory.' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
     sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
     appearance: { title: 'Appearance', items: [
@@ -39,7 +48,6 @@
       { kind: 'toggle', key: 'motion', icon: 'image', title: 'Animated album cover', sum: 'Play the looping animated cover (when the album has one) in the full-screen player. Needs Full visuals.' },
       { kind: 'toggle', key: 'motionMini', icon: 'image', title: 'Also animate the mini player cover', sum: 'Animate the small cover in the bottom bar too. Uses a little more data.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
-      { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Romanized lyrics by default', sum: 'Show romanization under the original lyrics when available.' },
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
     desktop: { title: 'Desktop', items: [
@@ -61,6 +69,7 @@
     if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'fx') return MH.fx.html(it.page);
     if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
+    if (it.kind === 'lyprov' || it.kind === 'lypreset' || it.kind === 'lyclear') return MH.lyrics.html(it.kind);
     if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
     if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
     if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
@@ -101,7 +110,7 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' ? '#/settings/playback' : '#/settings';
+      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : '#/settings';
       return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div><div class="slist">${page.items.map(itemHtml).join('')}</div></div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
@@ -121,7 +130,7 @@
   function bindPage(arg) {
     const root = $('.set-page');
     root.addEventListener('click', (e) => {
-      const b = e.target.closest('.switch'); if (!b || b.dataset.key === 'rpc') return;
+      const b = e.target.closest('.switch'); if (!b || !b.dataset.key || b.dataset.key === 'rpc') return;
       const on = !S[b.dataset.key]; set(b.dataset.key, on);
       b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
     });
@@ -144,6 +153,7 @@
     }
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
     if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
+    if (arg === 'lyrics') MH.lyrics.bindSettings(root);
     if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
   }
 
@@ -152,6 +162,7 @@
     if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
     MH.saveSettings();
     if (key === 'fx') MH.applyFx();
+    if (key === 'lyPrefer') MH.lyrics.providersChanged();
     if (key === 'theme') MH.applyTheme();
     if (key === 'appName' || key === 'appLogo') MH.applyBrand();
     MH.emit('settings');
