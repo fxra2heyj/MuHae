@@ -52,6 +52,7 @@
     appearance: { title: 'Appearance', items: [
       { kind: 'select', key: 'theme', icon: 'moon', title: 'Theme', sum: 'Gray matches Apple Music. Black saves power on OLED screens.', opts: [['gray', 'Gray (default)'], ['black', 'Black (OLED)']] },
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
+      { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Switch to lighter visuals automatically while on battery. Hidden windows always idle.' },
       { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
       { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
@@ -205,7 +206,7 @@
     S[key] = v;
     if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
     MH.saveSettings();
-    if (key === 'fx') MH.applyFx();
+    if (key === 'fx' || key === 'eco') MH.applyFx();
     if (key === 'lyPrefer') MH.lyrics.providersChanged();
     if (key === 'theme') MH.applyTheme();
     if (key === 'appName' || key === 'appLogo') MH.applyBrand();

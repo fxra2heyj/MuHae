@@ -468,7 +468,7 @@ body.is-playing .trow.now .tr-n::before, body.is-playing .q-row.now .q-t::before
 
 /* scrubbers + volume: smooth fill, thumb grows */
 .scrub { transition: height var(--d2) var(--e-emph); }
-.scrub .fill { transition: transform .26s linear; }
+.scrub .fill { transition: none; }   /* a 0.26s linear tween keeps the compositor (and the backdrop blurs under it) redrawing ~100% of the time while playing; the 4 Hz steps are sub-pixel */
 .scrub.drag .fill { transition: none; }
 input[type=range] { background: linear-gradient(#fff, #fff) 0 / var(--v, 0%) 100% no-repeat, rgba(255, 255, 255, .22); transition: height var(--d2); }
 input[type=range]:hover { height: 6px; }

@@ -12,6 +12,7 @@ import muhae_paths
 BASE = muhae_paths.RES_DIR
 load_dotenv(os.path.join(muhae_paths.DATA_DIR, ".env"))
 logging.basicConfig(level=logging.INFO, handlers=[logging.FileHandler(os.path.join(muhae_paths.LOG_DIR, "muhae.log"), encoding="utf-8")] if muhae_paths.FROZEN else None, format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s")
+logging.getLogger("werkzeug").setLevel(logging.WARNING)   # one log line per request (stream/health polls) is pure disk I/O
 logger = logging.getLogger("MuHae")
 PORT = int(os.environ.get("MUHAE_PORT", "5001"))
 

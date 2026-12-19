@@ -201,6 +201,7 @@
 
   function tick(now) {
     raf = visible ? requestAnimationFrame(tick) : 0;
+    if (now - last < 15.5) return;   // cap at ~50-60 fps: the word wipe re-rasterises every frame, so 144/165 Hz panels cost 2-3x for no visible gain
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     const ct = a.currentTime, playing = !a.paused && !a.ended;
     // Smooth the coarse media clock: advance with real time, pull gently toward the reported time.

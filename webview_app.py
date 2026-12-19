@@ -353,8 +353,38 @@ def _repaint() -> None:
         pass
 
 
+_wv_vis: dict = {}
+
+
+def _wv_visible(win, on: bool) -> None:
+    """ShowWindow(SW_HIDE) and minimize leave WebView2 'visible' (rAF, CSS animations and compositing keep burning a core).
+    CoreWebView2Controller.IsVisible=False makes the page hidden (document.hidden), so Chromium stops painting and throttles timers.
+    The WinForms control keeps its controller in a private field (no public accessor in this SDK)."""
+    try:
+        if win is None or not win.native or _wv_vis.get(id(win)) == on:
+            return
+        _wv_vis[id(win)] = on
+        from System import Action
+        from System.Reflection import BindingFlags
+        wv = win.native.webview
+
+        def apply():
+            c = wv.GetType().GetField("_coreWebView2Controller", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(wv)
+            if c is not None:
+                c.IsVisible = on
+        win.native.Invoke(Action(apply))
+    except Exception as e:
+        _wv_vis.pop(id(win), None)
+        print("webview visibility not applied:", e)
+
+
+def _win_shown(hwnd: int) -> bool:
+    u = ctypes.windll.user32
+    return bool(hwnd) and bool(u.IsWindowVisible(hwnd)) and not u.IsIconic(hwnd)
+
+
 def _watch_restore() -> None:
-    """Deteksi keluar dari keadaan minimize (restore dari taskbar/tray) lalu gambar ulang."""
+    """Deteksi keluar dari keadaan minimize (restore dari taskbar/tray) lalu gambar ulang; sinkronkan visibilitas WebView2 semua jendela."""
     user32 = ctypes.windll.user32
     was_min = False
     while True:
@@ -365,9 +395,13 @@ def _watch_restore() -> None:
                 continue
             now_min = bool(user32.IsIconic(hwnd))
             if was_min and not now_min:
+                _wv_visible(_window, True)
                 time.sleep(0.12)
                 _repaint()
             was_min = now_min
+            for w, h in ((_window, hwnd), (_popup, _popup_hwnd()), (_mini, _mini_hwnd())):
+                if w is not None and h:
+                    _wv_visible(w, _win_shown(h))
         except Exception:
             pass
 
@@ -469,6 +503,7 @@ def _apply_on_top() -> None:
 
 def _show() -> None:
     if _window:
+        _wv_visible(_window, True)
         _window.show()
         _window.restore()
         threading.Thread(target=lambda: (time.sleep(0.2), _repaint()), daemon=True).start()
@@ -711,6 +746,7 @@ def _toggle_popup() -> None:
     y = min(max(pt.y - h - 12, wa.top + 8), wa.bottom - h - 8)
     _popup_gen += 1                                          # cancel a pending fade-out hide
     hw = _popup_hwnd()
+    _wv_visible(_popup, True)
     try:
         _popup.evaluate_js("window.__close&&window.__close()")   # make sure it is transparent before it appears
     except Exception:
@@ -751,7 +787,7 @@ def _watch_state() -> None:
     global _state, _state_at
     last_key, ticks = None, 0
     while not _quitting:
-        time.sleep(1.0)
+        time.sleep(1.0 if _win_shown(_hwnd()) else 3.0)    # tray-hidden: the tooltip/toast only need a slow refresh
         ticks += 1
         if not _window or not _hwnd() or _server_error:
             continue
@@ -855,6 +891,7 @@ def _toggle_mini() -> None:
         s = _scale()
         _mini.resize(MINI_W, MINI_H)
         _mini.move(int(wa.right / s - MINI_W - 16), int(wa.bottom / s - MINI_H - 16))
+    _wv_visible(_mini, True)
     _mini.show()
 
 
@@ -1028,6 +1065,9 @@ def main() -> None:
     threading.Thread(target=_watch_backend, daemon=True).start()
     threading.Thread(target=_boot, daemon=True).start()
     os.makedirs(DATA, exist_ok=True)
+    # appended to pywebview's own flags (last --disable-features wins, so ElasticOverscroll is repeated); no autofill/translate/SmartScreen/sync work for a music app
+    extra = "--disable-features=ElasticOverscroll,Translate,msSmartScreenProtection,AutofillServerCommunication,msEdgeSync --disable-sync --no-pings"
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "") + " " + extra).strip()
     webview.start(debug=bool(os.environ.get("JOJU_DEBUG")), private_mode=False, storage_path=DATA)
 
 

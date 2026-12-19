@@ -31,6 +31,7 @@ html[data-fx="lite"] .cv-fs .ic { transition: none; transform: none; }
 .lp.fsx { opacity: 0; transform: translateX(28px); pointer-events: none; }
 .lp.neutral { background: linear-gradient(180deg, rgba(var(--pal), .1), transparent 55%), rgba(var(--deep), .76); }
 .lp.rs { transition: none; user-select: none; }
+.lp[data-mode="dock"] { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* docked: it has its own column, nothing scrolls behind it, so the live blur only costs GPU */
 html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--deep)); }
 .lp-grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 4; cursor: ew-resize; touch-action: none; }
 .lp-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .5); opacity: 0; transition: opacity var(--d2, .2s); }

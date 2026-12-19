@@ -40,7 +40,7 @@
   const applyConfig = () => { mini.dataset.config = JSON.stringify(config()); };
   const webgl = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (_) { return false; } };
   const visible = () => mini.getClientRects().length > 0;
-  const wanted = () => S.glassOn && S.fx && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wanted = () => S.glassOn && document.documentElement.dataset.fx !== 'lite' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   MH.glassState = () => (inst || live ? 'on' : 'off');
   MH.glassStateText = () => (inst || live ? 'Liquid glass is active.' : !S.glassOn ? 'Liquid glass is turned off.' : !S.fx ? 'Turn on Full visuals to use liquid glass.' : reason ? 'Unavailable (' + reason + '), using standard blur.' : 'Starting...');

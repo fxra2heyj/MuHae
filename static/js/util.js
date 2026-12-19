@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.6-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.7-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -8,7 +8,7 @@
   MH.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   // Motion helpers (WAAPI; durations/eases mirror the CSS tokens). All are plain fades under data-fx=lite / reduced motion.
   const EMPH = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.32,1.22,.6,1)';
-  const lite = () => !MH.settings.fx || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lite = () => document.documentElement.dataset.fx === 'lite' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   MH.pop = (el) => { if (el && !lite()) el.animate([{ transform: 'scale(.78)' }, { transform: 'scale(1.12)', offset: .5 }, { transform: 'none' }], { duration: 340, easing: SPRING }); };
   // FLIP: run mutate() (a synchronous re-render of root's children) and glide the rows that survive from their old position to the new one.
   // Rows are matched by keyOf (+ occurrence, so duplicate tracks work). Only transform is animated; off-screen rows are skipped.
@@ -139,7 +139,7 @@
     setTimeout(hide, opts.ms || (opts.action ? 5500 : 3200));
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, onboarded: false };
+  const DEFAULTS = { quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, onboarded: false };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
   MH.SETTINGS_V = 2;
   MH.DEFAULTS = DEFAULTS;
@@ -155,8 +155,13 @@
   };
   MH.settings = Object.assign({}, DEFAULTS, MH.migrateSettings(MH.store.get('settings', {})));
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
-  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx ? 'full' : 'lite'; };
+  let onBattery = false;   // Efficiency mode: lighter visuals while unplugged (no-op where the Battery API is missing)
+  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx && !(MH.settings.eco && onBattery) ? 'full' : 'lite'; };
   MH.applyFx();
+  if (navigator.getBattery) navigator.getBattery().then((b) => {
+    const sync = () => { const v = !b.charging; if (v === onBattery) return; onBattery = v; MH.applyFx(); MH.emit && MH.emit('settings'); };
+    onBattery = !b.charging; MH.applyFx(); b.addEventListener('chargingchange', sync);
+  }).catch(() => {});
   MH.applyTheme = () => { const t = MH.settings.theme === 'black' ? 'black' : 'gray'; document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'black' ? '#000000' : '#1c1c1e'; };
   MH.applyTheme();
   // Custom app name/logo: sidebar, full-screen header, favicon, idle title.
@@ -172,7 +177,7 @@
     const p = MH.player, n = MH.brandName();
     document.title = p && p.cur ? `${p.cur.title} - ${p.cur.artist}` : n;
   };
-  MH.lite = () => !MH.settings.fx || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  MH.lite = () => document.documentElement.dataset.fx === 'lite' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   MH.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 })();
