@@ -11,7 +11,7 @@
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Autoplay, audio quality' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
       { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'System tray' }] },
-    { label: '', rows: [{ id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION.replace('0.1.0-', '0.1-') }] },
+    { label: '', rows: [{ id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
   ];
   const PAGES = {
     account: { title: 'Account & Integrations', items: [
@@ -69,7 +69,7 @@
 
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
   const CREDITS = [['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
-  const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION.replace('0.1.0-', '0.1-'))}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
+  const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
     <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates</b><span>Opens the releases page on GitHub</span></div><a class="srow-sum" href="https://github.com/fxra2heyj/MuHae/releases" target="_blank" rel="noopener">Releases</a></div>
     <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>SF Pro Display is used when it is installed on your computer. Otherwise MuHae uses the bundled Inter font.</span></div></div>
     ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
