@@ -13,7 +13,7 @@
 
 <br>
 
-**[Download](#-download-and-install)** &nbsp;·&nbsp; **[Features](#-features)** &nbsp;·&nbsp; **[Screenshots](#-screenshots)** &nbsp;·&nbsp; **[FAQ](#-faq)** &nbsp;·&nbsp; **[Development](#-development)**
+**[Download](#-⬇️-Download-and-install)** &nbsp;·&nbsp; **[Features](#-✨-Features)** &nbsp;·&nbsp; **[Screenshots](#-🎬-Highlights)** &nbsp;·&nbsp; **[FAQ](#-faq)** &nbsp;·&nbsp; **[Development](#-🛠️-Development)**
 
 <br>
 
