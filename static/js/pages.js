@@ -87,13 +87,29 @@
   }
   const more = (href) => `<a class="sec-more" href="${href}">Show all${ic('right')}</a>`;
   function section(title, inner, extra = '', href = '') { return `<section class="sec"><div class="sec-h">${href ? `<a class="sec-t" href="${href}"><h2>${title}</h2>${ic('right')}</a>` : `<h2>${title}</h2>`}${extra}</div>${inner}</section>`; }
-  function carousel(inner) {
-    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="car">${inner}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`;
+  function carousel(inner, attr = '') {
+    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="car"${attr}>${inner}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`;
   }
-  const trackCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return carousel(l.map((t, i) => card(t, lid, i)).join('')); };
+  // Carousels paint their first screenful at once; the remaining cards are appended in idle chunks (fillCars), so Home builds ~60% less DOM in the first task.
+  const lazyCars = new Map(); let lazySeq = 0;
+  const lazyHead = (l, first, fn) => { if (l.length <= first + 4) return { html: l.map(fn).join(''), attr: '' }; const k = ++lazySeq; lazyCars.set(k, { l, fn, at: first }); if (lazyCars.size > 40) lazyCars.delete(lazyCars.keys().next().value); return { html: l.slice(0, first).map(fn).join(''), attr: ` data-lazy="${k}"` }; };
+  function fillCars(pg) {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 40));
+    MH.$$('.car[data-lazy]', pg).forEach((c) => {
+      const st = lazyCars.get(+c.dataset.lazy); if (!st) return;
+      const step = () => {
+        if (!c.isConnected) return lazyCars.delete(+c.dataset.lazy);
+        c.insertAdjacentHTML('beforeend', st.l.slice(st.at, st.at + 8).map((t, k) => st.fn(t, st.at + k)).join('')); st.at += 8;
+        if (st.at < st.l.length) idle(step); else { lazyCars.delete(+c.dataset.lazy); c.removeAttribute('data-lazy'); }
+        carState(c);
+      };
+      idle(step);
+    });
+  }
+  const trackCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l), h = lazyHead(l, 14, (t, i) => card(t, lid, i)); return carousel(h.html, h.attr); };
   // Reference-style "Song mixes": compact rows laid out in 4-row columns that scroll sideways.
-  const miniCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l);
-    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="cmp-grid g4 car" style="grid-template-rows:repeat(${Math.min(4, l.length)}, 56px)">${l.map((t, i) => compact(t, lid, i)).join('')}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`; };
+  const miniCarousel = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l), h = lazyHead(l, 24, (t, i) => compact(t, lid, i));
+    return `<div class="car-wrap"><button class="car-btn l" data-act="carprev" aria-label="Scroll left">${ic('left')}</button><div class="cmp-grid g4 car"${h.attr} style="grid-template-rows:repeat(${Math.min(4, l.length)}, 56px)">${h.html}</div><button class="car-btn r" data-act="carnext" aria-label="Scroll right">${ic('right')}</button></div>`; };
   const compactGrid = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<div class="cmp-grid g2">${l.map((t, i) => compact(t, lid, i)).join('')}</div>`; };
   const playAll = (tracks) => { const l = tracks.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<span class="hero-act"><button class="btn primary" data-act="playall" data-list="${lid}">${ic('play', 'f')}Play</button><button class="btn" data-act="shuffleall" data-list="${lid}">${ic('shuffle')}Shuffle</button></span>`; };
   const title = (t, sub = '') => `<div class="page-h"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
@@ -222,6 +238,7 @@
   let lastDepth = 0;
   // Cards/rows rise in one after another (first screenful only); CSS reads --i.
   function stagger(pg) {
+    if (MH.lite()) return;   // lite: no entrance animation (CSS) so skip the ~60 querySelector/setProperty calls too
     let i = 0;
     MH.$$(':scope > *', pg).forEach((el) => { el.classList.add('stg'); el.style.setProperty('--i', Math.min(i++, 6)); });
     [['.tlist > .trow', 16], ['.grid-art > .card', 18], ['.car > .card', 8], ['.cmp-grid > .cmp', 16], ['.slist > .srow', 10]].forEach(([sel, max]) => {
@@ -261,6 +278,7 @@
       const pg = view.firstChild;
       if (!soft) { pg.classList.add('enter'); if (dir) pg.classList.add(dir); stagger(pg); main.scrollTop = 0; }
       MH.$$('.car', pg).forEach(carState);
+      fillCars(pg);
       if (out.after) out.after();
     };
     if (soft) MH.flip(view, '.trow', swap); else swap();

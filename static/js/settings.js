@@ -12,7 +12,7 @@
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
       { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'Startup, tray, mini player' },
       { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
-    { label: '', rows: [{ id: 'storage', icon: 'layers', title: 'Storage & backup', sum: 'Cache, export, import, reset' }, { id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
+    { label: '', rows: [{ id: 'storage', icon: 'layers', title: 'Storage & backup', sum: 'Cache, export, import, reset' }, { id: 'recovery', icon: 'refresh', title: 'Recovery', sum: 'Safe mode, reset, restore from backup' }, { id: 'about', icon: 'info', title: 'About', sum: 'v' + MH.VERSION }] },
   ];
   const PAGES = {
     account: { title: 'Account & Integrations', items: [
@@ -58,6 +58,14 @@
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
       { kind: 'toggle', key: 'motion', icon: 'image', title: 'Animated album cover', sum: 'Play the looping animated cover (when the album has one) in the full-screen player. Needs Full visuals.' },
       { kind: 'toggle', key: 'motionMini', icon: 'image', title: 'Also animate the mini player cover', sum: 'Animate the small cover in the bottom bar too. Uses a little more data.' },
+      { kind: 'select', key: 'perfMode', icon: 'spark', title: 'Performance mode', sum: 'Auto picks Full, Balanced or Lite for this device and lowers it if the app stutters. Balanced and Lite use fewer blur and glow effects.', opts: [['auto', 'Auto (recommended)'], ['full', 'Full'], ['balanced', 'Balanced'], ['lite', 'Lite']] },
+      { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Animation smoothness. Auto follows your display' + (MH.perf ? ' (detected ' + MH.perf.hz + ' Hz)' : '') + '. Higher frame rates use more CPU and GPU. Balanced is capped at 60, Lite at 30.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
+      { kind: 'toggle', key: 'viz', icon: 'eq', title: 'Audio visualizer', sum: 'A spectrum that moves with the music around the album cover in the full-screen player. Spectrum, equalizer, waveform.' },
+      { kind: 'select', key: 'vizStyle', icon: 'eq', title: 'Visualizer style', sum: 'Aura is a soft layered glow. Bars ring, Smooth wave ring and Glow pulse are simpler.', opts: [['aura', 'Aura (blob)'], ['bars', 'Bars ring'], ['wave', 'Smooth wave ring'], ['pulse', 'Glow pulse']] },
+      { kind: 'range', key: 'vizSens', icon: 'eq', title: 'Visualizer sensitivity', sum: 'How strongly the visualizer reacts to the music.', min: 20, max: 140, step: 5, unit: '%' },
+      { kind: 'select', key: 'vizBars', icon: 'eq', title: 'Visualizer detail', sum: 'Number of bars or points for the Bars and Wave styles. Auto adapts to your device.', opts: [['auto', 'Auto'], ['24', '24'], ['48', '48'], ['72', '72']] },
+      { kind: 'toggle', key: 'vizSpin', icon: 'eq', title: 'Rotate visualizer slowly', sum: 'Slowly turn the spectrum around the cover instead of keeping it mirrored left to right.' },
+      { kind: 'toggle', key: 'vizReduce', icon: 'eq', title: 'Reduce visualizer on low-end devices', sum: 'Use fewer points at 30 fps on Balanced and turn the visualizer off in Lite.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
@@ -70,6 +78,7 @@
       { kind: 'dskmini', icon: 'monitor', title: 'Mini player window', sum: 'A small always-on-top player with cover and controls. Also in the tray menu.' }] },
     shortcuts: { title: 'Keyboard shortcuts', items: [{ kind: 'keys' }] },
     storage: { title: 'Storage & backup', items: [{ kind: 'care', page: 'storage' }] },
+    recovery: { title: 'Recovery', get items() { return MH.recovery.items(); } },
     about: { title: 'About', items: [{ kind: 'about' }, { kind: 'care', page: 'about' }] },
   };
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
@@ -85,6 +94,7 @@
   function itemHtml(it) {
     if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'care') return MH.care.html(it.page);
+    if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
     if (it.kind === 'fx') return MH.fx.html(it.page);
     if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}" data-unit="${it.unit}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
     if (it.kind === 'lyprov' || it.kind === 'lypreset' || it.kind === 'lyclear') return MH.lyrics.html(it.kind);
@@ -176,6 +186,7 @@
       $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
     }
     if (arg === 'desktop') bindDesktop(root);
+    if (arg === 'recovery') MH.recovery.bind(root);
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
     if (arg === 'about' || arg === 'storage') MH.care.bind(arg, root);
     if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
@@ -207,6 +218,7 @@
     if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
     MH.saveSettings();
     if (key === 'fx' || key === 'eco') MH.applyFx();
+    if (key === 'perfMode' && v === 'auto' && MH.perf) MH.perf.reset();
     if (key === 'lyPrefer') MH.lyrics.providersChanged();
     if (key === 'theme') MH.applyTheme();
     if (key === 'appName' || key === 'appLogo') MH.applyBrand();

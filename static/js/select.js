@@ -118,7 +118,8 @@
   document.addEventListener('scroll', (e) => { if (cur && !cur.list.contains(e.target)) close(); }, true);
   addEventListener('resize', () => close()); addEventListener('blur', () => close()); addEventListener('hashchange', () => close());
 
-  const scan = (root) => { if (root.nodeType !== 1) return; if (root.matches('select')) enhance(root); root.querySelectorAll('select').forEach(enhance); };
+  const scan = (root) => { if (root.nodeType !== 1 || root.matches('.trow,.card,.cmp,.arow,.q-row,.srow,.ly-line,.toast,.sk,.sk-wrap')) return;   // list rows never hold a <select>: skip the subtree query
+    if (root.matches('select')) enhance(root); root.querySelectorAll('select').forEach(enhance); };
   new MutationObserver((ms) => {
     ms.forEach((m) => m.addedNodes.forEach(scan));
     if (cur && !cur.s.isConnected) close(true);

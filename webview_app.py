@@ -10,6 +10,8 @@ import time
 import urllib.request
 
 import muhae_paths
+import muhae_recovery
+import muhae_watchdog
 
 FROZEN = muhae_paths.FROZEN
 if FROZEN:   # exe tanpa konsol: stdout/stderr kosong; arahkan ke log agar print/yt-dlp tidak crash
@@ -49,6 +51,8 @@ _state: dict = {}            # last MuHae.state() snapshot, refreshed by _watch_
 _state_at = 0.0
 _server_error = False        # True while the error page is shown (pauses the watchdog)
 START_MIN = "--minimized" in sys.argv
+FORCE_SAFE = "--safe" in sys.argv or os.environ.get("MUHAE_SAFE") == "1"
+os.environ["MUHAE_SHELL"] = "1"      # the backend (own process or in-process) knows a shell does the crash-loop bookkeeping
 
 # ---- desktop preferences (read by Python at startup, so they live in DATA_DIR and not in localStorage) ----
 PREFS_FILE = os.path.join(muhae_paths.DATA_DIR, "desktop.json")
@@ -179,6 +183,12 @@ def _stop_backend() -> None:
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
+def _open_recovery() -> None:
+    _show()
+    _window.load_url(URL + "recovery")
+    _wd.note_load(True)
+
+
 def _hwnd() -> int:
     return int(_window.native.Handle.ToInt32()) if _window and _window.native else 0
 
@@ -235,6 +245,12 @@ class Api:
 
     def retry(self):
         threading.Thread(target=_boot, daemon=True).start()
+
+    def restart(self, safe=False):
+        threading.Thread(target=_restart, args=(bool(safe),), daemon=True).start()
+
+    def open_recovery(self):
+        _open_recovery()
 
     def quit(self):
         _exit()
@@ -463,7 +479,11 @@ def _save_geometry() -> None:
 
 def _restore_geometry() -> None:
     try:
-        entry = _load_json(GEOM_FILE).get(_setup_key(_monitors()))
+        data = _load_json(GEOM_FILE)
+        fixed = muhae_recovery.fix_geometry(data, _monitors())     # unreadable or (almost) off-screen rects are dropped: default centered placement
+        if fixed != data:
+            _save_json(GEOM_FILE, fixed)
+        entry = fixed.get(_setup_key(_monitors()))
         if not entry or "rect" not in entry:
             return                                   # new monitor layout: keep the default placement
         x, y, w, h = entry["rect"]
@@ -511,11 +531,16 @@ def _show() -> None:
 
 def _flush_state() -> None:
     """Simpan sesi musik/tema sekarang dan beri WebView2 waktu menulisnya ke disk."""
-    try:
-        _window.evaluate_js("try{window.MuHae&&MuHae.save&&MuHae.save()}catch(e){}")
+    def go():
+        try:
+            _window.evaluate_js("try{window.MuHae&&MuHae.save&&MuHae.save();window.MHRecovery&&MHRecovery.snapshot()}catch(e){}")
+        except Exception:
+            pass
+    t = threading.Thread(target=go, daemon=True)     # a frozen page never answers: never let that block quitting
+    t.start()
+    t.join(1.5)
+    if not t.is_alive():
         time.sleep(0.5)
-    except Exception:
-        pass
 
 
 def _exit() -> None:
@@ -535,6 +560,10 @@ def _exit() -> None:
             _tray.stop()
     except Exception:
         pass
+    try:
+        muhae_recovery.mark_clean()
+    except Exception:
+        pass
     _stop_backend()
     try:
         _window.destroy()
@@ -543,7 +572,68 @@ def _exit() -> None:
     os._exit(0)
 
 
-POPUP_W, POPUP_H = 300, 548
+def _restart(safe: bool) -> None:
+    """Start a fresh MuHae process and quit this one without touching the page (it may be frozen)."""
+    global _quitting
+    if _quitting:
+        return
+    _quitting = True
+    try:
+        if safe:
+            muhae_recovery.update(lambda s: s.update(safe=True, why=s.get("why") or "restart"))
+        muhae_recovery.mark_clean()
+        _save_geometry()
+        args = ([sys.executable] if FROZEN else [sys.executable, os.path.abspath(__file__)]) + [a for a in sys.argv[1:] if a not in ("--safe", "--minimized")]
+        subprocess.Popen(args, cwd=BASE, env={**os.environ, "MUHAE_RESTART_PID": str(os.getpid())}, close_fds=True,
+                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 8) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    except Exception as e:
+        print("restart failed:", e)
+        _quitting = False
+        return
+    try:
+        if _tray:
+            _tray.stop()
+    except Exception:
+        pass
+    _stop_backend()
+    os._exit(0)
+
+
+def _wait_prev_instance() -> None:
+    """A restarted MuHae waits (max 10 s) for the process that started it to be gone, so the single-instance lock is free."""
+    pid = int(os.environ.get("MUHAE_RESTART_PID") or 0)
+    if not pid:
+        return
+    h = ctypes.windll.kernel32.OpenProcess(0x100000, False, pid)      # SYNCHRONIZE
+    if h:
+        ctypes.windll.kernel32.WaitForSingleObject(h, 10000)
+        ctypes.windll.kernel32.CloseHandle(h)
+
+
+class _Host:
+    """What the watchdog needs from this shell."""
+
+    @property
+    def base(self):
+        return URL
+
+    visible = staticmethod(lambda: _win_shown(_hwnd()))
+    quitting = staticmethod(lambda: _quitting)
+    restart = staticmethod(lambda safe: _restart(safe))
+
+    @staticmethod
+    def navigate(url):
+        _window.load_url(url)
+
+    @staticmethod
+    def kill_renderers():
+        muhae_watchdog.kill_pids(muhae_watchdog.renderer_pids(DATA))
+
+
+_wd = muhae_watchdog.Watchdog(_Host())
+
+
+POPUP_W, POPUP_H = 300, 628
 _popup: webview.Window | None = None
 _popup_shown_at = 0.0
 
@@ -586,6 +676,9 @@ button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10
 <div class="sep"></div>
 <button class="it" id="mu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span id="mut">Mute</span></button>
 <div class="sep"></div>
+<button class="it" id="rc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Recovery...</button>
+<button class="it" id="sf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 7.7 8 9 4.8-1.3 8-4.5 8-9V6z"/></svg>Restart in safe mode</button>
+<div class="sep"></div>
 <button class="it q" id="qt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Quit MuHae</button>
 </div>
 <script>
@@ -602,7 +695,7 @@ window.__open=()=>{const m=$('m');m.classList.remove('open','out');void m.offset
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
- const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',lk:'like',mn:'toggle_mini',qt:'quit'};
+ const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',lk:'like',mn:'toggle_mini',rc:'recovery',sf:'safe_restart',qt:'quit'};
  if(map[id]){A()[map[id]]();if(['pp','sh','rp','mu','pv','nx'].includes(id))setTimeout(tick,250);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')A().close_popup()});
 </script>"""
@@ -652,6 +745,14 @@ class PopupApi:
         _hide_popup()
         _show()
         _window.evaluate_js("location.hash='#/settings/about'" if tab == "updates" else "window.MuHae&&MuHae.go(%r)" % tab)
+
+    def recovery(self):
+        _hide_popup()
+        _open_recovery()
+
+    def safe_restart(self):
+        _hide_popup()
+        _restart(True)
 
     def hide_main(self):
         _hide_popup()
@@ -951,6 +1052,7 @@ def _boot() -> None:
     while time.time() < deadline:
         if _up():
             _window.load_url(URL)
+            _wd.note_load()
             _server_error = False
             return
         if _backend is not None and _backend.poll() is not None:
@@ -1039,6 +1141,7 @@ def _webview2_ok() -> bool:
 
 def main() -> None:
     global _window
+    _wait_prev_instance()
     if FROZEN:
         if not _single_instance():
             return
@@ -1049,6 +1152,11 @@ def main() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MuHae.App")
     except Exception:
         pass
+    try:   # crash-loop bookkeeping and queued recovery actions must never be able to stop the app from opening
+        muhae_recovery.begin_start(FORCE_SAFE)
+        muhae_recovery.apply_shell_pending(DATA)
+    except Exception:
+        traceback.print_exc()
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
     _window = webview.create_window(
         "MuHae", html=_splash("Starting MuHae", "starting the backend..."), js_api=Api(),
@@ -1063,6 +1171,7 @@ def main() -> None:
     threading.Thread(target=_watch_restore, daemon=True).start()
     threading.Thread(target=_watch_state, daemon=True).start()
     threading.Thread(target=_watch_backend, daemon=True).start()
+    threading.Thread(target=_wd.run, daemon=True).start()
     threading.Thread(target=_boot, daemon=True).start()
     os.makedirs(DATA, exist_ok=True)
     # appended to pywebview's own flags (last --disable-features wins, so ElasticOverscroll is repeated); no autofill/translate/SmartScreen/sync work for a music app

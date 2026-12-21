@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.7-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.8-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -139,7 +139,8 @@
     setTimeout(hide, opts.ms || (opts.action ? 5500 : 3200));
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, onboarded: false };
+  const DEFAULTS = { quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, onboarded: false,
+    perfMode: 'auto', fps: 'auto', viz: true, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
   MH.SETTINGS_V = 2;
   MH.DEFAULTS = DEFAULTS;
@@ -155,8 +156,9 @@
   };
   MH.settings = Object.assign({}, DEFAULTS, MH.migrateSettings(MH.store.get('settings', {})));
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
+  if (window.MHRecovery && MHRecovery.safe) MHRecovery.applySafe(MH);   // safe mode: heavy features off in memory only
   let onBattery = false;   // Efficiency mode: lighter visuals while unplugged (no-op where the Battery API is missing)
-  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx && !(MH.settings.eco && onBattery) ? 'full' : 'lite'; };
+  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx && !(MH.settings.eco && onBattery) && !(MH.perf && MH.perf.tier() === 'lite') ? 'full' : 'lite'; };
   MH.applyFx();
   if (navigator.getBattery) navigator.getBattery().then((b) => {
     const sync = () => { const v = !b.charging; if (v === onBattery) return; onBattery = v; MH.applyFx(); MH.emit && MH.emit('settings'); };

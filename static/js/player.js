@@ -119,7 +119,7 @@
     A.currentTime = Math.max(0, Math.min(t, A.duration || t));
   };
 
-  const bad = (i) => { const t = failed.get(P.queue[i].id); return !!t && Date.now() - t < 60000; };   // a track that just failed is never picked again
+  const bad = (i) => { const id = P.queue[i].id, t = failed.get(id); return (!!t && Date.now() - t < 60000) || (window.MHRecovery && MHRecovery.bad.includes(id)); };   // a track that just failed is never picked again
   const pickNext = (auto) => {
     const n = P.queue.length, all = P.queue.map((_, i) => i);
     if (P.shuffle) {
@@ -285,7 +285,7 @@
   // ---- Discord RPC sync ----
   MH.rpc = { enabled: false };
   function rpcSync() {
-    if (!MH.rpc.enabled || !P.cur) return;
+    if (!MH.rpc.enabled || !P.cur || (window.MHRecovery && MHRecovery.safe)) return;
     MH.api('/api/muhae/rpc/sync', { track: P.cur, is_playing: !A.paused, position: A.currentTime || 0, duration: A.duration || P.cur.duration || 0, lyric: MH.rpc.lyrics && MH.rpcLyric ? MH.rpcLyric() : '', hidden: document.hidden }).catch(() => {});
   }
   MH.rpc.sync = rpcSync;
@@ -303,6 +303,7 @@
   P.restore = () => {
     const s = MH.store.get('session', null);
     if (S.resume === false || !s || !s.queue || !s.queue[s.index]) return;   // "Resume where I left off" (Settings > Playback)
+    if (window.MHRecovery) MHRecovery.onRestore(s.queue[s.index]);           // lets the shell know which song was being restored if this step hangs
     Object.assign(P, { queue: s.queue, index: s.index, cur: s.queue[s.index], shuffle: !!s.shuffle, repeat: s.repeat || 'off', needsLoad: true, pendingSeek: s.pos || 0 });
     if (s.speed && s.speed !== 1) P.setSpeed(s.speed);
     MH.emit('track'); MH.emit('queue'); MH.emit('mode'); MH.emit('time');

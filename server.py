@@ -5,7 +5,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 import muhae_paths
 
@@ -20,11 +20,24 @@ PORT = int(os.environ.get("MUHAE_PORT", "5001"))
 def create_app() -> Flask:
     app = Flask(__name__, template_folder=os.path.join(BASE, "templates"), static_folder=os.path.join(BASE, "static"))
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "muhae-local")
+    import muhae_recovery
+    if os.environ.get("MUHAE_STANDALONE") == "1":       # no desktop shell (tests, browser): this process does the crash-loop bookkeeping itself
+        muhae_recovery.begin_start(os.environ.get("MUHAE_SAFE") == "1")
+    else:
+        muhae_recovery.heal()
 
     @app.route("/")
     def index():
-        resp = app.make_response(render_template("index.html"))
+        resp = app.make_response(render_template("index.html", boot=muhae_recovery.boot_config(), recovery_js=muhae_recovery.head_js()))
         resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.after_request
+    def _static_cache(resp):   # fonts never change between releases: skip the revalidation round-trip on every launch (JS/CSS keep ETag revalidation)
+        if request.path.startswith("/static/fonts/"):
+            resp.headers["Cache-Control"] = "public, max-age=604800"
+        elif request.path.startswith("/static/icons/"):
+            resp.headers["Cache-Control"] = "public, max-age=3600"
         return resp
 
     @app.route("/manifest.json")
@@ -35,6 +48,7 @@ def create_app() -> Flask:
     def health():
         return jsonify({"ok": True, "app": "muhae"})
 
+    muhae_recovery.register_routes(app)
     import routes
     routes.register(app)
     import library

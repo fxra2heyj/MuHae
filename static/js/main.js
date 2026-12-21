@@ -16,4 +16,5 @@
   MH.$$('input[type=range]').forEach((el) => { el.dataset.rf = 1; fillRange(el); });
   const acct = (n) => MH.api('/api/muhae/google/status').then((j) => { if (j && j.status) { (MH.saveAcct || ((s) => { MH.pls.status = s; }))(j.status); MH.renderSidebar(); } else throw 0; }).catch(() => { if (n < 5) setTimeout(() => acct(n + 1), 2000 * (n + 1)); });   // backend may still be booting
   acct(0);
+  if (window.MHRecovery) MHRecovery.booted = true;   // boot finished: the heartbeat can now count towards "ready"
 })();

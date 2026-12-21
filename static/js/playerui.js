@@ -92,6 +92,7 @@
     $('.q-pg i', r).style.transform = `scaleX(${d ? Math.min(1, c / d) : 0})`;
     $('.q-d', r).textContent = d ? `${MH.fmt(c)} / ${MH.fmt(d)}` : '';
   }
+  let qTok = 0;
   function renderQueue() {
     if (fs.hidden && !(MH.panel && MH.panel.open && MH.panel.tab === 'queue')) return;
     const q = $('#qBox');
@@ -100,7 +101,9 @@
     const prev = P.queue.slice(0, P.index), up = P.queue.slice(P.index + 1);
     const left = Math.max(0, (P.cur.duration || 0) - (a.currentTime || 0)) + up.reduce((n, t) => n + (t.duration || 0), 0);
     let autoMark = false;
-    const upHtml = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); }).join('');
+    const upRows = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); });
+    // long queues: first screenful now, the rest in idle chunks (unless the list was already scrolled deep, which needs its full height back)
+    const CH = 50, deep = !!keep && top > 500, my = ++qTok, upHtml = (deep ? upRows : upRows.slice(0, CH)).join('');
     q.classList.toggle('q-enter', qEnter);
     const paint = () => { q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
       <div class="q-tools"><button class="chip" data-qshuf title="Shuffle up next" ${up.length > 1 ? '' : 'disabled'}>${MH.ic('shuffle')}Shuffle</button><button class="chip" data-qsleep title="Sleep timer">${MH.ic('moon')}<span>${MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'}</span></button><button class="chip" data-qsave title="Save the queue as a playlist">${MH.ic('plus')}Save</button><button class="chip" data-qclear title="Clear up next" ${P.queue.length > 1 ? '' : 'disabled'}>${MH.ic('trash')}Clear</button></div></div>
@@ -112,6 +115,11 @@
         <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
     const list = $('.q-list', q), now = $('.q-row.now', list); qProgress();
     if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
+    if (!deep && upRows.length > CH) {
+      let at = CH; const idle = window.requestIdleCallback || ((f) => setTimeout(f, 30));
+      const more = () => { const hint = my === qTok && $('.q-hint', list); if (!hint) return; hint.insertAdjacentHTML('beforebegin', upRows.slice(at, at + CH).join('')); at += CH; if (at < upRows.length) idle(more); };
+      idle(more);
+    }
     };
     // reorder / remove / add / undo on the same song: rows glide to their new places (a track change or first open re-renders plainly)
     if (!qEnter && P.cur && lastQId === P.cur.id && keep) MH.flip(q, '.q-row', paint, (el) => el.dataset.tid); else paint();
@@ -224,6 +232,7 @@
     const setCh = (pre, str) => str.split(',').forEach((v, i) => { fs.style.setProperty('--' + pre + 'rgb'[i], v.trim()); lp.style.setProperty('--' + pre + 'rgb'[i], v.trim()); });   // registered numeric channels ease over 600ms
     setCh('p', MH.palette ? MH.palette.rgb : '90,90,96'); setCh('d', MH.palette ? MH.palette.deep : '16,16,18');
     fs.classList.toggle('neutral', !!(p && p.neutral)); lp.classList.toggle('neutral', !!(p && p.neutral));
+    MH.emit('palette');
     const on = MH.$('.bg-layer.on', fs);   // lite mode paints this tiny palette image instead of the blurred cover
     if (on && p) on.style.setProperty('--tiny', `url(${p.tiny})`);
   }
@@ -243,7 +252,7 @@
   MH.toggleFsSide = toggleSide; MH.renderQueue = renderQueue; MH.isFS = () => !fs.hidden && !closing;
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
-  let closing = false, prog = 0, vel = 0, target = 0, raf = 0, lastT = 0, geo = null, waiters = [];
+  let closing = false, prog = 0, vel = 0, target = 0, raf = 0, geo = null, waiters = [];
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -274,7 +283,7 @@
     });
   }
   function finish() {
-    raf = 0; prog = target; vel = 0;
+    raf = 0; morph.stop(); prog = target; vel = 0;
     document.body.classList.remove('fs-morph');
     clearInline();
     if (!target) {
@@ -283,17 +292,17 @@
     }
     waiters.splice(0).forEach((r) => r());
   }
-  function stepFrame(t) {
-    const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
+  const morph = MH.frame.on('morph', (ms) => stepFrame(Math.min(0.05, ms / 1000 || 0.016)));   // spring runs at the Frame rate setting
+  function stepFrame(dt) {
     const k = target ? 120 : 170, c = 2 * Math.sqrt(k) * (target ? 0.86 : 0.95), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
-    apply(prog); raf = requestAnimationFrame(stepFrame);
+    apply(prog);
   }
   function go(to) {
     target = to;
-    if (!raf) { measure(); lastT = performance.now(); apply(prog); raf = requestAnimationFrame(stepFrame); }
+    if (!raf) { measure(); apply(prog); raf = 1; morph.start(); }
     return new Promise((r) => waiters.push(r));
   }
 

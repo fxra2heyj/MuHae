@@ -35,20 +35,20 @@
 
   const SLOTS = { miniTitle: (t) => MH.albumLink(t, t.title), miniArtist: (t) => MH.artistLinks(t), fsTitle: (t) => MH.albumLink(t, t.title),
     fsSub: (t) => [MH.artistLinks(t), t.album ? MH.albumLink(t) : ''].filter(Boolean).join(' \u2022 '), lpTitle: (t) => MH.albumLink(t, t.title), lpArtist: (t) => MH.artistLinks(t) };
-  function linkTrack() {
+  function linkTrack(enriched) {
     const t = P.cur; if (!t) return;
     const key = [t.id, t.title, t.artist, t.album, t.albumId, (t.artists || []).map((x) => x.id).join()].join('|');
     Object.entries(SLOTS).forEach(([id, f]) => { const el = document.getElementById(id); if (el && (el.dataset.lk !== key || !el.querySelector('a'))) { el.innerHTML = f(t); el.dataset.lk = key; } });
-    if (!t.albumId || !(t.artists && t.artists[0] && t.artists[0].id)) {
+    if (!enriched && (!t.albumId || !(t.artists && t.artists[0] && t.artists[0].id))) {   // once only: a meta with an empty artist id used to re-trigger this forever (microtask loop = frozen renderer)
       MH.trackMeta(t.id).then((m) => {
         if (!m || P.cur !== t) return;
         if (m.album && m.album.id) { t.albumId = m.album.id; if (!t.album) t.album = m.album.name; }
         if (m.artists && m.artists.length) t.artists = m.artists;
-        linkTrack();
+        linkTrack(true);
       });
     }
   }
-  MH.on('track', linkTrack);
+  MH.on('track', () => linkTrack());
 
   // capture phase: runs before row selection / queue handlers; plain navigation is left to the anchor itself
   document.addEventListener('click', async (e) => {

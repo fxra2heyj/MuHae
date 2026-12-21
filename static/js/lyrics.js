@@ -7,7 +7,7 @@
   const L = MH.lyrics = { id: null, items: [], sync: 'plain', hasRoman: false, hasTr: false, status: 'idle', source: '' };
   const S = MH.settings, root = document.documentElement;
   const cache = new Map();          // key -> { p: Promise<result>, r: result|null, t: ms }
-  let seq = 0, visible = false, raf = 0, last = 0, userUntil = 0, curScroll = 0, snap = true;
+  let seq = 0, visible = false, last = 0, userUntil = 0, curScroll = 0, snap = true;
   let est = 0, idx = -1, win = [], els = [], builtKey = '', dirty = true, prefetched = '', upTimer = 0;
   let off = 0, only = false, pillOn = false, freeOn = false, busy = '';       // timing offset (s) of this track, lyrics-only mode, source switching
   const fsEl = document.getElementById('fs');
@@ -199,10 +199,10 @@
     });
   }
 
-  function tick(now) {
-    raf = visible ? requestAnimationFrame(tick) : 0;
-    if (now - last < 15.5) return;   // cap at ~50-60 fps: the word wipe re-rasterises every frame, so 144/165 Hz panels cost 2-3x for no visible gain
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  // Frames come from the shared MH.frame loop (rate = Settings > Frame rate, lowered on Balanced/Lite); it stops while hidden.
+  const loop = MH.frame.on('lyrics', (ms, now) => tick(now, Math.min(0.05, ms / 1000 || 0.016)));
+  function tick(now, dt) {
+    last = now;
     const ct = a.currentTime, playing = !a.paused && !a.ended;
     // Smooth the coarse media clock: advance with real time, pull gently toward the reported time.
     if (!playing || Math.abs(ct - est) > 0.35) est = ct; else est += dt * (a.playbackRate || 1) + (ct - est) * 0.12;
@@ -228,12 +228,12 @@
   // ---------- public hooks ----------
   L.setVisible = (v) => {
     const was = visible; visible = v;
-    if (!v) setOnly(false);
+    if (!v) { setOnly(false); loop.stop(); }
     if (v) {
       if (!was && L.upgrade && L.upgrade.id === L.id) { apply(L.upgrade.r); L.upgrade = null; }
       if (MH.player.cur && L.id !== MH.player.cur.id) start(MH.player.cur);
       render(); snap = true; est = a.currentTime || 0; paint(est, true);
-      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+      loop.start();
     }
   };
   L.reload = () => { if (MH.player.cur) start(MH.player.cur, true); };

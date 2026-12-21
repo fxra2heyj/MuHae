@@ -1,0 +1,49 @@
+/* Performance layer. Loaded last. Full tier: only invisible offscreen-skipping. Balanced/Lite: lighter effects.
+   Tier = <html data-perf="full|balanced|lite"> (MH.perf); data-fx="lite" (battery/eco) and reduced motion are honoured too. */
+
+/* docked panel width: consumed only by .app and .mini, so it must not inherit (panel.js sets it on those two) */
+@property --lp-sp { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+/* ---------- all tiers: skip layout + paint of rows that are scrolled out of view (sizes = real row heights, nothing shifts) ---------- */
+.tlist > .trow { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+.tlist > .trow.drop-before, .tlist > .trow.drop-after, .tlist > .trow.dragging { content-visibility: visible; }   /* drop marker pokes 1px outside the row */
+.q-list > .q-row:not(.now):not(.drop-before):not(.drop-after) { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.arow:not(.ah) { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+
+/* ---------- balanced ---------- */
+html[data-perf="balanced"] .sec, html[data-perf="balanced"] .pg-body > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+html[data-perf="balanced"] .card, html[data-perf="balanced"] .cmp { contain: layout style; }
+html[data-perf="balanced"] .bg-layer { filter: blur(40px) saturate(1.8) brightness(.95); }
+html[data-perf="balanced"] .fs.neutral .bg-layer { filter: blur(40px) saturate(1.1) brightness(.6); }
+html[data-perf="balanced"] .pg-blur { filter: blur(24px) saturate(1.35); }
+html[data-perf="balanced"] .ly-line { filter: none; will-change: auto; }
+html[data-perf="balanced"] .ly-line.on { will-change: transform, opacity; }
+html[data-perf="balanced"] .q-sec { backdrop-filter: none; background: rgba(30, 30, 32, .94); }
+html[data-perf="balanced"] .mini, html[data-perf="balanced"] .menu, html[data-perf="balanced"] .toast, html[data-perf="balanced"] .modal-card, html[data-perf="balanced"] .drawer { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+html[data-perf="balanced"] .page.enter .stg { animation: none; }   /* no per-card rise stagger; the page itself still fades in */
+html[data-perf="balanced"] .page.enter, html[data-perf="balanced"] .page.enter.push, html[data-perf="balanced"] .page.enter.pop { animation: fadein 160ms ease-out; }
+html[data-perf="balanced"] .sk, html[data-perf="balanced"] .ly-skel i { animation: none; }
+html[data-perf="balanced"] .bg-layer { animation: none !important; }
+html[data-perf="balanced"] .card, html[data-perf="balanced"] .cmp, html[data-perf="balanced"] .trow { transition-duration: .08s; }
+html[data-perf="balanced"] .fs-cover .cv { box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
+
+/* ---------- lite (and the legacy lite switches: battery/eco, reduced motion) ---------- */
+html[data-perf="lite"] .sec, html[data-perf="lite"] .pg-body > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+html[data-perf="lite"] .card, html[data-perf="lite"] .cmp { contain: layout style; }
+html[data-perf="lite"] *, html[data-perf="lite"] *::before, html[data-perf="lite"] *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; transition-delay: 0s !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; scroll-behavior: auto !important; }
+html[data-perf="lite"] .ib.spin .ic { animation: spin .8s linear infinite !important; }
+html[data-perf="lite"] .play.buffering .ic { animation: pulse .9s ease-in-out infinite !important; }
+html[data-perf="lite"] .pg-bar.solid { background-color: rgba(32, 32, 36, .98); }
+html[data-perf="lite"] .bg-layer { display: none; }
+html[data-perf="lite"] .pg-blur { display: none; }
+html[data-perf="lite"] .ly-line { filter: none !important; will-change: auto; }
+html[data-perf="lite"] .fs-cover .cv, html[data-perf="lite"] .card-img .cv { box-shadow: none; }
+html[data-perf="lite"] .car-btn, html[data-perf="lite"] .selbar { box-shadow: none; }
+html[data-perf="lite"] .sk { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page.enter .stg { animation: none; }
+}

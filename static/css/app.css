@@ -756,3 +756,14 @@ html[data-fx="lite"] body .selbar { transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: reduce) { body .selbar, body .selbar.on { transform: translateX(-50%); } }
 html[data-fx="lite"] .page.enter .stg, html[data-fx="lite"] .sugg.fresh > * { animation: none; }
+
+/* ---- Audio visualizer (viz.js): a canvas behind the cover; hidden while the cover morphs, then fades in ---- */
+.fs-viz { position: absolute; left: -19%; top: -19%; width: 138%; height: 138%; pointer-events: none; opacity: 0; transition: opacity .6s var(--e-std, ease-out); display: none; }
+.fs.viz-on .fs-viz { display: block; }
+.fs-viz.on { opacity: 1; }
+body.fs-morph .fs-viz { opacity: 0; transition: none; }
+.fs-viz canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+html[data-perf="lite"] .fs-viz canvas:first-child { display: none; }
+.fs.viz-on .fs-cover { margin: calc(var(--cw) * .06) 0; }
+html[data-fx="lite"] .fs-viz { transition: none; }
+

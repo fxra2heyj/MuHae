@@ -1,0 +1,11 @@
+/* Safe-mode banner and Settings > Recovery */
+.rec-banner{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;border-radius:999px;background:rgba(40,40,46,.94);color:#f2f2f4;font:13px/1.2 var(--font,system-ui,sans-serif);box-shadow:0 0 0 1px rgba(255,255,255,.14),0 6px 24px rgba(0,0,0,.35)}
+.rec-banner span{color:#ffd60a;white-space:nowrap}
+.rec-b{all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;white-space:nowrap}
+.rec-b:hover{background:rgba(255,255,255,.2)}
+.rec-x{all:unset;cursor:pointer;width:22px;height:22px;text-align:center;line-height:22px;border-radius:50%;color:#9a9aa2}
+.rec-x:hover{background:rgba(255,255,255,.12)}
+.rec .btn.danger{color:#ff453a}
+.rec-list{margin-top:8px}
+.rec-bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.rec-none{margin:4px 0 0;color:#9a9aa2}

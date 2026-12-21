@@ -1,201 +1,94 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,14,30&height=200&section=header&text=MuHae&fontSize=68&fontColor=ffffff&fontAlignY=36&desc=YouTube%20Music%20for%20desktop%2C%20with%20an%20Apple%20Music%20feel&descAlignY=58&descSize=18" alt="MuHae">
+<img src="static/icons/icon-512.png" alt="MuHae" width="96" height="96">
 
-<img src="static/icons/icon-512.png" alt="MuHae logo" width="104" height="104">
+# MuHae
 
-<br>
+YouTube Music for your Windows desktop, with synced lyrics and an Apple Music feel.
 
-[![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=for-the-badge&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=for-the-badge&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2c2c2e?style=for-the-badge&logo=windows&logoColor=fa2d48&labelColor=1c1c1e)
-[![License](https://img.shields.io/badge/license-MIT-2c2c2e?style=for-the-badge&labelColor=1c1c1e)](LICENSE)
-
-<br>
-
-**[Download](#-download-and-install)** &nbsp;·&nbsp; **[Features](#-features)** &nbsp;·&nbsp; **[Screenshots](#-screenshots)** &nbsp;·&nbsp; **[FAQ](#-faq)** &nbsp;·&nbsp; **[Development](#-development)**
+[![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=flat-square&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=flat-square&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2c2c2e?style=flat-square&labelColor=1c1c1e)
+[![License](https://img.shields.io/badge/license-MIT-2c2c2e?style=flat-square&labelColor=1c1c1e)](LICENSE)
 
 <br>
 
-<img src="docs/screenshots/player.jpg" alt="MuHae full-screen player playing MANIAC by Stray Kids with synced lyrics" width="880">
-
-<sub>The full-screen player with syllable-synced lyrics. Track: MANIAC, Stray Kids.</sub>
+<img src="docs/screenshots/home.jpg" alt="MuHae Home" width="860">
 
 </div>
 
 <br>
 
-> [!NOTE]
-> MuHae is still **alpha**. It is usable day to day, but some parts are rough and may change.
+> MuHae is still in alpha. It is usable day to day, but some parts are rough and may change.
 
-## ⬇️ Download and install
+## Install
 
-<table>
-<tr>
-<td width="60" align="center"><b>1</b></td>
-<td>Open the <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><b>Releases</b></a> page and download <code>MuHae-Setup-0.1.4-alpha.exe</code>.</td>
-</tr>
-<tr>
-<td align="center"><b>2</b></td>
-<td>Run the installer. No admin rights and no Python needed.</td>
-</tr>
-<tr>
-<td align="center"><b>3</b></td>
-<td>Open <b>MuHae</b> from the Start Menu or desktop shortcut and play your first song.</td>
-</tr>
-</table>
+1. Download `MuHae-Setup-0.1.8-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+2. Run it. No admin rights and no Python needed.
+3. Open MuHae from the Start menu and play something.
 
-> [!TIP]
-> Windows SmartScreen may show a warning because the installer is not code-signed yet. Choose **More info**, then **Run anyway**. MuHae uses Microsoft Edge WebView2, which ships with Windows 11. The installer checks for it on Windows 10.
+Windows SmartScreen may warn about the installer because it is not code-signed yet. Choose **More info**, then **Run anyway**. MuHae uses Microsoft Edge WebView2, which comes with Windows 11 and is checked for on Windows 10.
 
-## ✨ Features
+## What it does
 
-<table>
-<tr>
-<td width="50%" valign="top">
+**Listening**
+- A floating mini player and a full-screen player with a background that follows the album colors.
+- An audio visualizer around the cover in full screen, with three styles that you can switch off.
+- Queue, shuffle, repeat, autoplay, sleep timer, crossfade, a 10-band equalizer and loudness normalization.
+- Artist, album and playlist pages, a command palette on **Ctrl+K**, and offline downloads.
 
-#### 🎧 Player
-A floating mini bar and a full-screen player whose blurred background follows the album's colors. Shuffle, repeat, queue and autoplay.
+**Lyrics**
+- Syllable-synced lyrics that are ready as soon as a song starts, from 14 providers that you can order in Settings.
+- Translation, and romanization for Korean and Japanese.
+- Lyrics and the queue can dock to a side panel.
 
-</td>
-<td width="50%" valign="top">
+**Your account**
+- Sign in with Google to bring your playlists and library.
+- Discord Rich Presence with a template editor and presets.
 
-#### 🎤 Synced lyrics
-Apple Music style lyrics that fill syllable by syllable, ready the moment a song starts. Pick and order from 14 providers in Settings, Playback, Lyrics. Romanization for Korean and Japanese songs.
+**Appearance and performance**
+- Gray and OLED black themes, SF Pro Display, an optional liquid glass effect, and your own app name and logo.
+- A performance mode (Auto, Full, Balanced, Lite) and a frame rate setting, from 30 fps up to your display's refresh rate. Auto lowers effects by itself on slower machines.
 
-</td>
-</tr>
-<tr>
-<td valign="top">
+**Recovery**
+- If the app freezes or fails to start, it offers to reload, restart in safe mode, or reset the session. You can also reach these under Settings, Recovery, or on the `/recovery` page.
 
-#### 🫧 Live Liquid Glass
-Liquid glass with refraction and chromatic aberration that always follows what is underneath. Every parameter has a slider.
+## Getting started
 
-</td>
-<td valign="top">
+1. Search for a song, or start from Home.
+2. Click the cover in the bottom bar to open the full-screen player and lyrics.
+3. Sign in with Google under Settings, Account and Integrations to bring your playlists.
+4. Adjust the look under Settings, Appearance.
 
-#### 🎨 Apple Music style
-A **Gray** or **OLED black** theme, the SF Pro Display typeface, and smooth animations throughout.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### 👤 Google account
-Sign in inside the app for your playlists and library. Your YouTube profile photo and name show in the sidebar.
-
-</td>
-<td valign="top">
-
-#### 💾 Offline
-Save songs to Downloads and play them without internet.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### 🎮 Discord Rich Presence
-Show "Listening to" on your Discord profile.
-
-</td>
-<td valign="top">
-
-#### 🖥️ A real desktop app
-A frameless window with its own controls, a tray icon, and a name and logo you can change.
-
-</td>
-</tr>
-</table>
-
-## 🎬 Highlights
-
-<table>
-<tr>
-<td width="50%" align="center" valign="top">
-<img src="docs/media/lyrics-syllable.gif" alt="Syllable-synced lyrics" width="100%"><br>
-<b>Syllable-synced lyrics</b><br><sub>Every syllable fills as it is sung, with smooth scrolling.</sub>
-</td>
-<td width="50%" align="center" valign="top">
-<img src="docs/media/lyrics-panel.gif" alt="Lyrics side panel" width="100%"><br>
-<b>Lyrics side panel</b><br><sub>Lyrics and Up Next dock to the right, and the page reflows.</sub>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top">
-<img src="docs/media/fullscreen-morph.gif" alt="Full-screen morph" width="100%"><br>
-<b>Full-screen morph</b><br><sub>The cover flies from the mini player into the full-screen view (slowed down).</sub>
-</td>
-<td align="center" valign="top">
-<img src="docs/media/equalizer-theme.gif" alt="Equalizer and themes" width="100%"><br>
-<b>Equalizer and themes</b><br><sub>10-band EQ presets, then Gray to OLED black.</sub>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top">
-<img src="docs/media/liquid-glass.gif" alt="Live liquid glass" width="100%"><br>
-<b>Live liquid glass</b><br><sub>The mini player blurs and refracts whatever scrolls behind it.</sub>
-</td>
-<td align="center" valign="top">
-<img src="docs/media/mini-hover-fullscreen.gif" alt="Mini player hover" width="100%"><br>
-<b>One-click full screen</b><br><sub>Hover the mini cover to reveal the full-screen button.</sub>
-</td>
-</tr>
-</table>
-
-## 🖼️ Screenshots
-
-<div align="center">
-
-<img src="docs/screenshots/home.jpg" alt="MuHae Home" width="880">
-
-<sub><b>Home</b> with Recently Played, recommendations and the liquid glass mini bar.</sub>
-
-<br><br>
-
-<img src="docs/screenshots/appearance.jpg" alt="MuHae Appearance settings" width="880">
-
-<sub><b>Settings</b> with tidy icons, theme options and Liquid Glass controls.</sub>
-
-</div>
-
-## 🚀 Quick start
-
-1. **Find a song** with Search, or start from the recommendations on Home.
-2. **Click the mini bar cover** to open the full-screen player and lyrics.
-3. **Sign in with Google** in *Settings → Account & Integrations* to bring your playlists.
-4. **Make it yours** in *Settings → Appearance*: theme, app name and logo, and Liquid Glass.
-
-## ❓ FAQ
+## FAQ
 
 <details>
-<summary><b>Is MuHae free?</b></summary>
+<summary>Is MuHae free?</summary>
 
-Yes. MuHae is free and open source under the MIT license. It plays music from YouTube Music and sells nothing.
+Yes. It is free and open source under the MIT license. It plays music from YouTube Music and sells nothing.
 </details>
 
 <details>
-<summary><b>Why does Windows warn me during install?</b></summary>
+<summary>Where is my data stored?</summary>
 
-The installer is not signed with a paid certificate yet. Choose **More info → Run anyway**. The full source code is in this repository so you can inspect it.
+Settings, your login session and caches stay on your computer, in `%LOCALAPPDATA%\MuHae`. Nothing is sent to a MuHae server.
 </details>
 
 <details>
-<summary><b>Where is my data stored?</b></summary>
+<summary>A song will not play. What can I do?</summary>
 
-Settings, your login session and caches live in `%LOCALAPPDATA%\MuHae` on your computer. Nothing is sent to a MuHae server.
+MuHae plays exactly the song you click. If YouTube changes how it serves audio, playback can fail until a new release is out. Check [Releases](https://github.com/fxra2heyj/MuHae/releases) for an update.
 </details>
 
 <details>
-<summary><b>A song fails to play. What can I do?</b></summary>
+<summary>The app froze or will not open.</summary>
 
-MuHae plays exactly the song you click. If YouTube changes how it serves audio, playback can fail until a new release is out. Check the [Releases](https://github.com/fxra2heyj/MuHae/releases) page for updates.
+Open Settings, Recovery if you can reach it, or start MuHae with `--safe` (or choose Restart in safe mode from the tray menu). Safe mode skips the saved session and turns the heavy effects off. After three failed starts in a row, MuHae enters safe mode on its own.
 </details>
 
-## 🛠️ Development
+## Development
 
-Requires Python 3.10+ and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Requires Python 3.10 or newer and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ```powershell
 git clone https://github.com/fxra2heyj/MuHae.git
@@ -203,63 +96,40 @@ cd MuHae
 .\muhae_app.bat
 ```
 
-Dependencies are installed automatically on first launch. Without the desktop window: `python server.py`, then open `http://127.0.0.1:5001`. See [RELEASING.md](RELEASING.md) to build the installer.
-
-<details>
-<summary>Project structure</summary>
+Dependencies install on first launch. To run without the desktop window, use `python server.py` and open `http://127.0.0.1:5001`. See [RELEASING.md](RELEASING.md) to build the installer.
 
 ```
-server.py            # Flask: pages and API
-routes.py            # /api/muhae/*: search, stream, lyrics, playlists, RPC
-library.py           # /api/library/*: Recently Played, Artists, Albums, New
-muhae_engine.py      # YouTube Music engine (yt-dlp, ytmusicapi, lyrics, romanization)
-muhae_discord_rpc.py # Discord Rich Presence
-webview_app.py       # desktop window, tray and tray menu
-templates/ static/   # interface (HTML, CSS, JS)
+server.py              Flask app: pages and API
+routes.py              search, stream, lyrics, playlists, RPC
+library.py             Recently Played, Artists, Albums, New
+muhae_engine.py        YouTube Music engine (yt-dlp, ytmusicapi, lyrics)
+muhae_recovery.py      crash-loop detection, safe mode, self-repair
+muhae_discord_rpc.py   Discord Rich Presence
+webview_app.py         desktop window, tray and watchdog
+templates/ static/     interface (HTML, CSS, JS)
 ```
-</details>
 
-## 🙏 Credits
+## Credits
 
 | Project | Used for | License |
 |---|---|---|
-| [SF Pro Display](https://developer.apple.com/fonts/) | Interface typeface | © Apple Inc. |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Audio streaming | Unlicense |
 | [ytmusicapi](https://github.com/sigma67/ytmusicapi) | YouTube Music catalog and account | MIT |
 | [ybouane/liquidglass](https://github.com/ybouane/liquidglass) | Optional liquid glass engine | MIT |
 | [am-lyrics](https://github.com/uimaxbai/am-lyrics) | Lyrics view | MPL-2.0 |
 | [hls.js](https://github.com/video-dev/hls.js) | HLS playback | Apache-2.0 |
-| [Inter](https://rsms.me/inter/) | Fallback typeface | SIL OFL |
+| [SF Pro Display](https://developer.apple.com/fonts/) | Interface typeface (used from your system fonts) | Apple Inc. |
 
-<sub>MuHae is not affiliated with YouTube, Google, Apple or Discord. Use it in line with each service's terms.</sub>
+MuHae is not affiliated with YouTube, Google, Apple or Discord. Please use it in line with each service's terms.
 
-## 👥 Contributors
+## Contributors
 
-<div align="center">
-<table>
-<tr>
-<td align="center" valign="middle" width="190">
-<a href="https://github.com/fxra2heyj"><img src="docs/contributors/fxra2heyj.png" width="96" height="96" alt="fxra2heyj"></a><br>
-<a href="https://github.com/fxra2heyj"><b>JoeeJu</b></a><br><sub>Owner and developer</sub>
-</td>
-<td align="center" valign="middle" width="190">
-<a href="https://github.com/claude"><img src="docs/contributors/claude.png" width="96" height="96" alt="Claude"></a><br>
-<a href="https://github.com/claude"><b>Claude</b></a><br><sub>AI pair programmer (Anthropic)</sub>
-</td>
-</tr>
-</table>
-</div>
-
-<br>
+[JoeeJu](https://github.com/fxra2heyj) owns and develops MuHae. [Claude](https://claude.com) (Anthropic) helps as an AI pair programmer.
 
 <div align="center">
-
-## Star History
 
 [![Star History Chart](https://api.star-history.com/chart?repos=fxra2heyj/MuHae&type=date&legend=top-left)](https://www.star-history.com/?repos=fxra2heyj%2FMuHae&type=date&legend=top-left)
 
-Made with ♥ by [JoeeJu](https://github.com/fxra2heyj) · [MIT](LICENSE)
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,14,30&height=110&section=footer" alt="">
+MIT License · [JoeeJu](https://github.com/fxra2heyj)
 
 </div>

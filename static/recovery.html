@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MuHae recovery</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0b0b0d;color:#f2f2f4;font:15px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 20px 60px}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#a1a1a8}
+.st{padding:12px 14px;border-radius:12px;background:#1c1c1f;margin:14px 0 18px}.st b{color:#ffd60a}
+.card{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px;border-radius:12px;background:#1c1c1f;margin-bottom:10px}
+.card div{min-width:0}.card strong{display:block}.card span{color:#a1a1a8;font-size:13px}
+button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:8px 14px;background:#2c2c31;color:#fff;white-space:nowrap}button:hover{background:#3a3a40}
+button.pri{background:#0a84ff}button.pri:hover{background:#2b95ff}button.dg{color:#ff453a}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8e8e93;margin:22px 0 8px}
+#bk .card{background:#232327}#msg{min-height:20px;color:#30d158;margin-top:12px}#msg.e{color:#ff453a}
+</style></head><body><main>
+<h1>MuHae recovery</h1>
+<p>Use this page if MuHae freezes, stays blank or crashes when it opens. Your playlists and likes are never touched unless you pick Factory reset.</p>
+<div class="st" id="st">Checking...</div>
+<div class="card"><div><strong>Open MuHae</strong><span>Try the normal app again.</span></div><button class="pri" id="open">Open MuHae</button></div>
+<div class="card"><div><strong id="safeT">Restart in safe mode</strong><span>Effects, autoplay and your last queue are switched off so the app can start.</span></div><button class="pri" id="safe">Safe mode</button></div>
+<h2>Fix a problem</h2>
+<div class="card"><div><strong>Reset session</strong><span>Forget the saved queue, current song and position.</span></div><button data-a="reset_session">Reset session</button></div>
+<div class="card"><div><strong>Reset appearance and performance</strong><span>Theme, effects, liquid glass, frame rate and visualizer go back to defaults.</span></div><button data-a="reset_appearance">Reset settings</button></div>
+<div class="card"><div><strong>Clear caches</strong><span>Lyrics, artist info, covers and the browser cache. MuHae restarts.</span></div><button data-a="clear_caches">Clear caches</button></div>
+<div class="card"><div><strong>Restore from backup</strong><span>The last 3 good copies of your settings, session and playlists.</span></div><button id="bkb">Choose</button></div>
+<div id="bk"></div>
+<div class="card"><div><strong>Copy diagnostics</strong><span>A report without passwords or cookies, to send when you ask for help.</span></div><button id="diag">Copy report</button></div>
+<h2>Start over</h2>
+<div class="card"><div><strong>Factory reset</strong><span>Deletes your playlists, likes, settings, sign-in and caches. Backups are kept.</span></div><button class="dg" data-a="factory_reset">Factory reset</button></div>
+<div id="msg" role="status"></div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, msg = $('msg'), info = {};
+  function say(t, err) { msg.textContent = t; msg.className = err ? 'e' : ''; }
+  function api(path, body) {
+    var o = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+    return fetch(path, o).then(function (r) { return r.json(); });
+  }
+  function shell() { return window.pywebview && window.pywebview.api; }
+  function after(j, safeFlag) {
+    if (!j || !j.success) return say((j && j.error) || 'That did not work.', true);
+    say('Done. Reopening MuHae...');
+    var a = shell();
+    setTimeout(function () { if (a && a.restart && (j.restart || safeFlag)) a.restart(!!safeFlag); else location.href = '/'; }, 600);
+  }
+  function act(a, arg, safeFlag) { return api('/api/muhae/recovery/action', { action: a, arg: arg }).then(function (j) { after(j, safeFlag); }, function () { say('Could not reach MuHae.', true); }); }
+  function load() {
+    api('/api/muhae/recovery/info').then(function (j) {
+      info = j; var why = (location.search.match(/why=(\w+)/) || [])[1];
+      var lead = why === 'boot' ? 'MuHae did not finish opening. ' : why === 'freeze' ? 'MuHae stopped responding. ' : '';
+      $('st').innerHTML = lead + (j.safe ? '<b>Safe mode is on.</b>' : 'Safe mode is off.') + ' Recent starts: ' + (j.runs.filter(function (r) { return r.ready; }).length) + ' ok of ' + j.runs.length + '.';
+      $('safeT').textContent = j.safe ? 'Exit safe mode' : 'Restart in safe mode'; $('safe').textContent = j.safe ? 'Exit safe mode' : 'Safe mode';
+    }, function () { $('st').textContent = 'MuHae is not answering. Close it from the tray, then open it again.'; });
+  }
+  $('open').onclick = function () { location.href = '/'; };
+  $('safe').onclick = function () { var on = !info.safe; act(on ? 'safe_on' : 'safe_off', null, on); };
+  document.querySelectorAll('[data-a]').forEach(function (b) {
+    b.onclick = function () {
+      var a = b.dataset.a;
+      if (a === 'factory_reset' && !confirm('Delete your playlists, likes, settings and sign-in, and start fresh? Backups are kept.')) return;
+      act(a);
+    };
+  });
+  $('bkb').onclick = function () {
+    var box = $('bk'); if (box.firstChild) { box.innerHTML = ''; return; }
+    var bk = info.backups || [];
+    if (!bk.length) { box.innerHTML = '<div class="card"><span>No backups yet.</span></div>'; return; }
+    bk.forEach(function (x) {
+      var d = document.createElement('div'); d.className = 'card';
+      d.innerHTML = '<div><strong></strong><span></span></div><button>Restore</button>';
+      d.querySelector('strong').textContent = x.label; d.querySelector('span').textContent = Math.round(x.bytes / 1024) + ' KB';
+      d.querySelector('button').onclick = function () { act('restore_backup', x.name); };
+      box.appendChild(d);
+    });
+  };
+  $('diag').onclick = function () {
+    Promise.all([api('/api/muhae/diagnostics').catch(function () { return {}; }), api('/api/muhae/recovery/info').catch(function () { return {}; })]).then(function (r) {
+      var t = JSON.stringify({ diagnostics: r[0], recovery: r[1] }, null, 2);
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { say('Report copied.'); }, function () { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'width:100%;height:160px;margin-top:10px'; document.body.appendChild(ta); ta.select(); say('Copy the text below.'); });
+    });
+  };
+  load();
+})();
+</script></main></body></html>

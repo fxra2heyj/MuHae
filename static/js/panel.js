@@ -16,7 +16,9 @@
   // The reserved column (--lp-sp) is tweened here, not by a CSS transition: a transition that stalls (throttled or hidden
   // webview, interrupted style recalc) strands a half-open strip. The timer always lands the exact final value.
   let spV = 0, spRaf = 0, spTimer = 0;
-  const putSp = (v) => { spV = v; root.style.setProperty('--lp-sp', v + 'px'); };
+  // --lp-sp is registered non-inherited (perf.css) and set on its two consumers only: tweening it on :root restyled the whole document every frame
+  const spEls = [$('#app'), $('#mini')].filter(Boolean);
+  const putSp = (v) => { spV = v; spEls.forEach((e) => e.style.setProperty('--lp-sp', v + 'px')); };
   function setSp(to, instant) {
     cancelAnimationFrame(spRaf); clearTimeout(spTimer);
     const from = spV, d = instant || MH.lite() || from === to || document.hidden ? 0 : 440, t0 = performance.now();
