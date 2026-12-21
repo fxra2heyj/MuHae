@@ -1,0 +1,28 @@
+/* Live glass (SVG lens as backdrop-filter) is rendered on the CPU: every frame that changes pixels inside the bar re-runs it
+   (~0.5 MB of readback each). Measured: pulse ring + equalizer bars = ~80 MB/s of disk/IPC I/O while playing.
+   So while the lens is active, the bar's looping decorations are static or stepped to a few Hz. */
+body.glass-live .mini-eq i { animation: none; }
+body.glass-live .mini-eq i:nth-child(1) { transform: scaleY(.55); }
+body.glass-live .mini-eq i:nth-child(2) { transform: scaleY(.95); }
+body.glass-live .mini-eq i:nth-child(3) { transform: scaleY(.7); }
+body.glass-live .mini[data-pulse] .mini-cv::after { animation-timing-function: steps(6, end); }
+
+/* ---- loading skeletons: real page classes, placeholder leaves only ---- */
+.sk { display: block; }
+.sk-page, .sk-pg { pointer-events: none; }
+.sk-h1 { height: 37.4px; margin: 18px 0 22px; display: flex; align-items: center; }
+.sk-page .car { overflow: hidden; scroll-snap-type: none; }
+.sk-card { display: flex; flex-direction: column; padding: 8px; border-radius: 14px; min-width: 0; }
+.car .sk-card { width: clamp(140px, 13vw, 188px); flex: none; }
+.sk-img { aspect-ratio: 1; width: 100%; border-radius: 10px; }
+.sk-tail { height: 47px; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.sk-cmp { display: flex; align-items: center; gap: 12px; height: 56px; padding: 4px 8px; min-width: 0; }
+.sk-trow { display: flex; align-items: center; gap: 12px; height: 56px; padding: 6px 10px; }
+.sk-lines { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.sk-pg .pg-hero { background: var(--s1); }
+.sk-pg .al-cv { box-shadow: none; }
+body.glass-live .sk { animation: none; }   /* a shimmer under the live-glass bar would re-run its CPU lens every frame */
+.sk-h1:has(.sub) { height: 63px; display: block; } .sk-h1 .sub { margin-top: 6px; }
+.sk-libbar { display: flex; gap: 10px; align-items: center; height: 36px; margin-bottom: 12px; } .sk-libbar .grow { flex: 1; }
+.sk-count { height: 18px; margin: 0 0 10px 10px; display: flex; align-items: center; }
+.sk-img.round { border-radius: 50%; }

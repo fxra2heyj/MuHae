@@ -265,21 +265,22 @@
   function measure() {
     clearInline();
     const m = mini.getBoundingClientRect(), mc = miniCover.getBoundingClientRect(), fc = fsCover.getBoundingClientRect();
-    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: 24, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1 };
+    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0, cr: parseFloat(getComputedStyle(miniCover).borderTopLeftRadius) || 8, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1 };
   }
   function apply(p) {
     const q = clamp01(p);
     if (MH.lite() || !geo) { fs.style.opacity = q; return; }
     const g = geo, ip = 1 - q, sc = 1 - (1 - g.s) * ip;
     fs.style.background = 'transparent';   // the real mini bar shows through while the pill expands: no pop
-    fs.style.clipPath = `inset(${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px round ${g.rad * ip}px)`;
-    fsBg.style.opacity = clamp01(q / 0.3);
+    fs.style.clipPath = `inset(${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px round ${g.rad * clamp01(1 - q * 1.6)}px)`;
+    fsBg.style.opacity = clamp01(q / 0.15);   // reference: colour wash is already there on the first grown frame
     fsCover.style.transformOrigin = '0 0';
     fsCover.style.transform = `translate3d(${g.dx * ip}px,${g.dy * ip}px,0) scale(${sc})`;
-    fsCover.style.borderRadius = `${(6 * ip + 14 * q) / sc}px`;
+    fsCover.style.borderRadius = `${(g.cr * ip + 14 * q) / sc}px`;
+    const out = target === 0;   // collapse: content is gone within the first ~40ms; open: it lands once the sheet is ~40% grown
     kidsEls().forEach((el, i) => {
-      const e = 1 - Math.pow(1 - clamp01((q - 0.32 - i * 0.035) / 0.5), 3);
-      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 24}px,0)`;
+      const e = out ? clamp01((q - 0.7) / 0.3) : 1 - Math.pow(1 - clamp01((q - 0.4 - i * 0.03) / 0.45), 3);
+      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14}px,0)`;
     });
   }
   function finish() {
@@ -294,12 +295,15 @@
   }
   const morph = MH.frame.on('morph', (ms) => stepFrame(Math.min(0.05, ms / 1000 || 0.016)));   // spring runs at the Frame rate setting
   function stepFrame(dt) {
-    const k = target ? 120 : 170, c = 2 * Math.sqrt(k) * (target ? 0.86 : 0.95), n = Math.ceil(dt * 240), h = dt / n;
+    // reference video: open ~230ms to near-full + settle (decelerating, no overshoot); close ~170ms. Critically damped springs; Balanced is snappier.
+    const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
+    const k = (target ? 320 : 700) * bal, c = 2 * Math.sqrt(k) * (target ? 0.95 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
     apply(prog);
   }
+  addEventListener('resize', () => { if (raf) { measure(); apply(prog); } });   // re-measure mid-flight only
   function go(to) {
     target = to;
     if (!raf) { measure(); apply(prog); raf = 1; morph.start(); }
@@ -385,19 +389,15 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vpop) { e.stopPropagation(); closeVol(); } }, true);
   mini.addEventListener('contextmenu', (e) => {
     e.preventDefault(); if (!P.cur) return;
-    const liked = MH.liked.has(P.cur.id);
-    MH.menu([
+    MH.trackMenu(P.cur, null, { extra: [
       { label: P.playing ? 'Pause' : 'Play', icon: P.playing ? 'pause' : 'play', fn: () => P.toggle() },
       { label: 'Next', icon: 'next', fn: () => P.next() }, { label: 'Previous', icon: 'prev', fn: () => P.prev() },
-      { label: liked ? 'Unlike' : 'Like', icon: 'star', fn: () => MH.toggleLike(P.cur) },
       { label: P.muted ? 'Unmute' : 'Mute', icon: P.muted ? 'mute' : 'vol', fn: () => P.setMuted(!P.muted) },
-      'sep',
-      { label: 'Sleep timer...', icon: 'moon', fn: () => setTimeout(() => MH.fx.sleepMenu(null, e.clientX, e.clientY - 8), 0) },
+      { label: 'Sleep timer' + (MH.fx.sleep.active() ? ': ' + MH.fx.sleep.label() : ''), icon: 'moon', fn: () => setTimeout(() => MH.fx.sleepMenu(null, e.clientX, e.clientY - 8), 0) },
+      { label: 'Audio quality: ' + MH.settings.quality, icon: 'note', fn: () => { location.hash = '#/settings/playback'; } },
       { label: 'Open full-screen player', icon: 'monitor', fn: () => MH.openFS() },
       { label: 'Lyrics', icon: 'lyrics', fn: () => MH.openLyricsPanel('lyrics') }, { label: 'Queue', icon: 'queue', fn: () => MH.openLyricsPanel('queue') },
-      'sep',
-      { label: 'More options...', icon: 'more', fn: () => MH.trackMenu(P.cur, null, {}, { x: e.clientX, y: e.clientY }) },
-    ], e.clientX, e.clientY - 8);
+    ] }, { x: e.clientX, y: e.clientY - 8 });
   });
   MH.on('sleep', () => { const s = $('[data-qsleep] span', qBox); if (s) s.textContent = MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'; });
   MH.on('mode', syncVol);

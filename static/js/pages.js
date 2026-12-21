@@ -18,8 +18,8 @@
     MH.flip($('#sbNav'), '.nav', () => {
       $('#sbNav').innerHTML = NAV.map((g) => `<div class="nav-group">${g.map((it) => (it.length === 1 ? `<div class="nav-label sb-text">${it[0]}</div>` : navItem(it))).join('')}</div>`).join('') +
         `<div class="nav-group"><div class="nav-label sb-text">Playlists<button class="ib sm" data-act="newpl" aria-label="Create playlist">${ic('plus')}</button></div>
-          ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'], MH.plThumb && MH.plThumb(MH.plById('fav-01') || { id: 'fav-01' }))}
-          ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'], MH.plThumb && MH.plThumb(p))).join('')}</div>`;
+          ${navItem(['playlists', 'All Playlists', 'layers'])}${navItem(['pl/fav-01', 'Liked Music', 'star'])}
+          ${userPls.map((p) => navItem(['pl/' + p.id, p.title, 'playlist'])).join('')}</div>`;
       ind.classList.remove('show', 'anim'); $('#sbNav').appendChild(ind);
       markActive();
     }, (el) => el.dataset.r);
@@ -61,7 +61,35 @@
   }
 
   // ---------- components ----------
-  const skel = () => `<div class="sk sk-title"></div><div class="sk-row">${'<div class="sk sk-card"></div>'.repeat(6)}</div><div class="sk sk-title s2"></div><div class="sk-grid">${'<div class="sk sk-line"></div>'.repeat(8)}</div>`;
+  // Loading skeletons reuse the real page classes (.page, .page-h, .sec, .car-wrap, .cmp-grid, .tlist, .grid-art, .pg, .al-head), so paddings,
+  // widths and heights are the real ones and nothing shifts when the content replaces them. Only the leaves are placeholders.
+  const sk = (cls = '', st = '') => `<i class="sk ${cls}"${st ? ` style="${st}"` : ''}></i>`;
+  const skTitle = (sub) => `<div class="page-h sk-h1">${sk('', 'width:180px;height:30px')}${sub ? sk('sub', 'width:260px;height:14px') : ''}</div>`;
+  const skSec = (inner, tall) => `<section class="sec"><div class="sec-h" style="height:${tall ? 36 : 28}px">${sk('', 'width:140px;height:20px')}</div>${inner}</section>`;
+  const skCard = (round) => `<div class="sk-card">${sk('sk-img' + (round ? ' round' : ''))}<div class="sk-tail">${sk('', 'width:78%;height:12px')}${sk('', 'width:52%;height:10px')}</div></div>`;
+  const skCmp = () => `<div class="sk-cmp">${sk('', 'width:48px;height:48px;border-radius:6px;flex:none')}<div class="sk-lines">${sk('', 'width:70%;height:12px')}${sk('', 'width:45%;height:10px')}</div></div>`;
+  const skRow = () => `<div class="sk-trow">${sk('', 'width:44px;height:44px;border-radius:6px')}<div class="sk-lines">${sk('', 'width:42%;height:12px')}${sk('', 'width:26%;height:10px')}</div></div>`;
+  const rep = (f, n) => Array.from({ length: n }, () => f()).join('');
+  const skCars = () => `<div class="car-wrap sk-car"><div class="car">${rep(skCard, 8)}</div></div>`;
+  const skCmpCar = () => `<div class="car-wrap sk-car"><div class="cmp-grid g4 car">${rep(skCmp, 20)}</div></div>`;
+  const skRows = (n = 8) => `<div class="tlist sk-rows">${rep(skRow, n)}</div>`;
+  const skLib = (inner, btns) => `<div class="lib-bar sk-libbar">${sk('', 'width:280px;height:36px;border-radius:10px')}${sk('', 'width:150px;height:36px;border-radius:10px')}<span class="grow"></span>${btns ? sk('', 'width:196px;height:36px;border-radius:10px') : ''}</div><div class="sk-count">${sk('', 'width:90px;height:10px')}</div><div>${inner}</div>`;
+  const pgWrap = (cls, inner) => `<div class="page"><div class="pg ${cls} sk-pg">${inner}</div></div>`;
+  const skHead = (cls) => pgWrap(cls, `<div class="pg-body"><header class="al-head"><div class="al-cv sk"></div><div class="al-info">${sk('', 'width:120px;height:12px')}${sk('', 'width:min(360px,60%);height:34px;margin:6px 0')}${sk('', 'width:160px;height:14px')}${sk('', 'width:100px;height:12px')}<div class="al-act">${sk('', 'width:44px;height:44px;border-radius:50%')}${sk('', 'width:120px;height:44px;border-radius:10px')}</div></div></header>${skRows(8)}</div>`);
+  const skKinds = {
+    home: () => `<div class="page sk-page">${skTitle()}${skSec(skCmpCar())}${skSec(skCars())}${skSec(skCmpCar())}${skSec(skCmpCar())}</div>`,
+    new: () => `<div class="page sk-page">${skTitle()}${skSec(skCars())}${skSec(`<div class="cmp-grid g2">${rep(skCmp, 16)}</div>`)}${skSec(skCars())}</div>`,
+    mixes: () => `<div class="page sk-page">${skTitle(1)}${rep(() => skSec(skCars(), 1), 3)}</div>`,
+    list: () => `<div class="page sk-page">${skTitle()}${skLib(skRows(8), 1)}</div>`,
+    grid: () => `<div class="page sk-page">${skTitle()}${skLib(`<div class="grid-art">${rep(skCard, 8)}</div>`)}</div>`,
+    artists: () => `<div class="page sk-page">${skTitle()}${skLib(`<div class="grid-art">${rep(() => skCard(1), 8)}</div>`)}</div>`,
+    playlists: () => `<div class="page sk-page">${skTitle(1)}<div class="grid-art">${rep(skCard, 8)}</div></div>`,
+    album: () => skHead('pg-album'),
+    pl: () => skHead('pg-pl'),
+    artist: () => pgWrap('pg-artist', `<div class="pg-hero wide"><div class="pg-hero-in">${sk('', 'width:min(420px,70%);height:clamp(40px,6.2vw,92px)')}${sk('', 'width:150px;height:13px')}<div class="pg-hero-act">${sk('', 'width:56px;height:56px;border-radius:50%')}${sk('', 'width:44px;height:44px;border-radius:50%')}</div></div></div><div class="pg-body"><div class="pg-row"><section class="sec"><div class="sec-h" style="height:28px">${sk('', 'width:120px;height:20px')}</div>${sk('', 'width:100%;height:132px;border-radius:14px')}</section><section class="sec"><div class="sec-h" style="height:28px">${sk('', 'width:120px;height:20px')}</div><div class="pg-top">${rep(skCmp, 20)}</div></section></div></div>`),
+  };
+  const skRoute = { new: 'new', mixes: 'mixes', recent: 'list', songs: 'list', downloads: 'list', artists: 'artists', albums: 'grid', playlists: 'playlists', album: 'album', pl: 'pl', artist: 'artist' };
+  const skel = (name) => (skKinds[skRoute[name] || 'home'] || skKinds.home)();
   const empty = (icon, title, sub, btn = '') => `<div class="empty">${ic(icon)}<h3>${esc(title)}</h3><p>${esc(sub)}</p>${btn}</div>`;
   const errorState = (msg) => empty('close', 'Something went wrong', msg || 'Please try again.', '<button class="btn" data-act="retry">Retry</button>');
   const attrs = (lid, i, t) => `data-list="${lid}" data-i="${i}" data-id="${esc(t.id)}"`;
@@ -152,7 +180,7 @@
       const run = async (text) => {
         text = text.trim();
         if (!text) { out.innerHTML = empty('search', 'Search MuHae', 'Find songs from YouTube Music.'); return; }
-        out.innerHTML = `<div class="sk-grid one">${'<div class="sk sk-line"></div>'.repeat(8)}</div>`;
+        out.innerHTML = skRows(8);
         const j = await MH.api('/api/muhae/search?q=' + encodeURIComponent(text)).catch(() => null);
         if (q.value.trim() !== text) return;
         if (!j || j.success === false) out.innerHTML = errorState('Search failed.');
@@ -264,7 +292,7 @@
     const fn = pages[name] || pages.home;
     MH.lists.clear(); markActive(); closeSidebar();
     // keep the old page until data is ready; the skeleton only appears if loading takes longer than a beat (no flash on fast routes)
-    const late = soft ? 0 : setTimeout(() => { if (my === navToken) { ghost(view.firstElementChild); view.innerHTML = `<div class="sk-wrap">${skel()}</div>`; main.scrollTop = 0; } }, 140);
+    const late = soft ? 0 : setTimeout(() => { if (my === navToken) { ghost(view.firstElementChild); view.innerHTML = skel(name); main.scrollTop = 0; } }, 140);
     let out;
     try { out = await fn(arg, qs); } catch (e) { out = errorState(e.message); }
     clearTimeout(late);
@@ -350,5 +378,5 @@
   MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });
   MH.on('downloads', () => { if (routeKey() === 'downloads') render(); });
   MH.renderSidebar = renderSidebar; MH.render = render;
-  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, card, albumCard, compact, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
+  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, skRows, card, albumCard, compact, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
 })();

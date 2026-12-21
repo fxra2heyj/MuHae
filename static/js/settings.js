@@ -35,18 +35,7 @@
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
       { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
-    lyrics: { title: 'Lyrics', items: [
-      { kind: 'lypreset', icon: 'lyrics', title: 'Lyrics presets', sum: 'Best quality, Fastest, Synced only' },
-      { kind: 'lyprov', icon: 'lyrics', title: 'Lyrics providers', sum: 'Turn sources on or off and set their priority. Providers are tried from the top.' },
-      { kind: 'toggle', key: 'lyPrefer', icon: 'lyrics', title: 'Prefer synced lyrics', sum: 'Pick lyrics that scroll with the song over plain text.' },
-      { kind: 'toggle', key: 'romanDefault', icon: 'lyrics', title: 'Show romanization', sum: 'Show romanization under the original lyrics when available.' },
-      { kind: 'toggle', key: 'lyTr', icon: 'lyrics', title: 'Show translation', sum: 'Show a translation under each line when the provider has one.' },
-    { kind: 'select', key: 'lyAlign', icon: 'lyrics', title: 'Lyrics alignment', sum: 'Align the lyrics to the left or center them.', opts: [['left', 'Left'], ['center', 'Center']] },
-    { kind: 'range', key: 'lyFs', icon: 'lyrics', title: 'Lyrics text size', sum: 'Also available as A- and A+ above the lyrics.', min: 18, max: 52, step: 2, unit: 'px' },
-    { kind: 'select', key: 'lyLang', icon: 'lyrics', title: 'Translate to', sum: 'Language used by the Translate button above the lyrics.', opts: [['en', 'English'], ['id', 'Indonesian'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['de', 'German'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh-CN', 'Chinese (Simplified)'], ['ru', 'Russian'], ['ar', 'Arabic']] },
-      { kind: 'toggle', key: 'lpRemember', icon: 'lyrics', title: 'Remember lyrics panel', sum: 'Reopen the lyrics panel on the right the next time MuHae starts.' },
-      { kind: 'toggle', key: 'lyPreload', icon: 'lyrics', title: 'Preload lyrics for next song', sum: 'Fetch the next song lyrics ahead of time so they appear instantly.' },
-      { kind: 'lyclear', icon: 'trash', title: 'Clear lyrics cache', sum: 'Forget lyrics held in memory.' }] },
+    lyrics: { title: 'Lyrics', raw: true, items: [{ kind: 'lypage' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
     sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
     appearance: { title: 'Appearance', items: [
@@ -61,11 +50,7 @@
       { kind: 'select', key: 'perfMode', icon: 'spark', title: 'Performance mode', sum: 'Auto picks Full, Balanced or Lite for this device and lowers it if the app stutters. Balanced and Lite use fewer blur and glow effects.', opts: [['auto', 'Auto (recommended)'], ['full', 'Full'], ['balanced', 'Balanced'], ['lite', 'Lite']] },
       { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Animation smoothness. Auto follows your display' + (MH.perf ? ' (detected ' + MH.perf.hz + ' Hz)' : '') + '. Higher frame rates use more CPU and GPU. Balanced is capped at 60, Lite at 30.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
       { kind: 'toggle', key: 'viz', icon: 'eq', title: 'Audio visualizer', sum: 'A spectrum that moves with the music around the album cover in the full-screen player. Spectrum, equalizer, waveform.' },
-      { kind: 'select', key: 'vizStyle', icon: 'eq', title: 'Visualizer style', sum: 'Aura is a soft layered glow. Bars ring, Smooth wave ring and Glow pulse are simpler.', opts: [['aura', 'Aura (blob)'], ['bars', 'Bars ring'], ['wave', 'Smooth wave ring'], ['pulse', 'Glow pulse']] },
-      { kind: 'range', key: 'vizSens', icon: 'eq', title: 'Visualizer sensitivity', sum: 'How strongly the visualizer reacts to the music.', min: 20, max: 140, step: 5, unit: '%' },
-      { kind: 'select', key: 'vizBars', icon: 'eq', title: 'Visualizer detail', sum: 'Number of bars or points for the Bars and Wave styles. Auto adapts to your device.', opts: [['auto', 'Auto'], ['24', '24'], ['48', '48'], ['72', '72']] },
-      { kind: 'toggle', key: 'vizSpin', icon: 'eq', title: 'Rotate visualizer slowly', sum: 'Slowly turn the spectrum around the cover instead of keeping it mirrored left to right.' },
-      { kind: 'toggle', key: 'vizReduce', icon: 'eq', title: 'Reduce visualizer on low-end devices', sum: 'Use fewer points at 30 fps on Balanced and turn the visualizer off in Lite.' },
+      { kind: 'link', to: 'viz', icon: 'eq', title: 'Audio visualizer settings', sum: 'Style, impact, geometry, color, presets and a live preview.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
@@ -81,9 +66,10 @@
     recovery: { title: 'Recovery', get items() { return MH.recovery.items(); } },
     about: { title: 'About', items: [{ kind: 'about' }, { kind: 'care', page: 'about' }] },
   };
+  if (MH.miniItems) PAGES.appearance.items.push(...MH.miniItems);   // mini.js
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
   const glassItems = () => [{ kind: 'sliders', title: 'Liquid glass', sum: '' }];
-  const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() } }, PAGES);
+  const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() }, viz: { title: 'Audio visualizer', raw: true, items: [{ kind: 'viz' }] } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
   const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
@@ -92,12 +78,13 @@
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
 
   function itemHtml(it) {
+    if (it.kind === 'viz') return MH.vizUi.html();
     if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'care') return MH.care.html(it.page);
     if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
     if (it.kind === 'fx') return MH.fx.html(it.page);
     if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}" data-unit="${it.unit}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
-    if (it.kind === 'lyprov' || it.kind === 'lypreset' || it.kind === 'lyclear') return MH.lyrics.html(it.kind);
+    if (it.kind === 'lypage') return MH.lyrics.pageHtml();
     if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
     if (it.kind === 'dsk') return `<div class="srow dsk">${left(it)}<div class="srow-c">${sw('', false, it.title).replace('data-key=""', `data-dk="${it.key}"`)}</div></div>`;
     if (it.kind === 'dskmini') return `<div class="srow dsk">${left(it)}<div class="srow-c"><button class="btn" id="dskMini">Open</button></div></div>`;
@@ -134,9 +121,11 @@
     const out = [];
     GROUPS.forEach((g) => g.rows.forEach((r) => out.push({ page: r.id, icon: r.icon, title: r.title, sum: r.sum, where: 'Settings' })));
     Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title && it.kind !== 'group').forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
+    MH.lyrics.searchIndex().forEach(([t, sm]) => out.push({ page: 'lyrics', icon: 'lyrics', title: t, sum: sm, where: 'Lyrics settings' }));
     RPC_KW.forEach(([t, sm]) => out.push({ page: 'rpc', icon: 'discord', title: t, sum: sm, where: 'Discord Rich Presence' }));
     (MH.SHORTCUTS || []).forEach((s) => out.push({ page: 'shortcuts', icon: 'keyboard', title: s.label, sum: s.keys.join(' '), where: 'Keyboard shortcuts' }));
     [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
+    (MH.vizUi ? MH.vizUi.index() : []).forEach((r) => out.push(r));
     return out;
   };
   const link = (r) => `<a class="srow" href="#/settings/${r.page}">${tile(r.icon)}<div class="srow-t"><b>${esc(r.title)}</b>${r.where ? `<span>${esc(r.where)}</span>` : ''}</div>${r.sum && !r.where ? `<span class="srow-sum">${esc(r.sum)}</span>` : ''}${ic('right', 'chev')}</a>`;
@@ -144,7 +133,7 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
+      const back = arg === 'glass' || arg === 'viz' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
       return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div>${page.raw ? page.items.map(itemHtml).join('') : `<div class="slist">${page.items.map(itemHtml).join('')}</div>`}</div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
@@ -185,6 +174,7 @@
       f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
       $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
     }
+    if (arg === 'viz') MH.vizUi.bind(root);
     if (arg === 'desktop') bindDesktop(root);
     if (arg === 'recovery') MH.recovery.bind(root);
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));

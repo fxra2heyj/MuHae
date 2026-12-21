@@ -2,7 +2,6 @@
    Tier = <html data-perf="full|balanced|lite"> (MH.perf); data-fx="lite" (battery/eco) and reduced motion are honoured too. */
 
 /* docked panel width: consumed only by .app and .mini, so it must not inherit (panel.js sets it on those two) */
-@property --lp-sp { syntax: '<length>'; inherits: false; initial-value: 0px; }
 
 /* ---------- all tiers: skip layout + paint of rows that are scrolled out of view (sizes = real row heights, nothing shifts) ---------- */
 .tlist > .trow { content-visibility: auto; contain-intrinsic-size: auto 56px; }

@@ -11,6 +11,7 @@
 <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/css/type.css">
 <link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/viz.css">
 <link rel="stylesheet" href="/static/css/browse.css">
 <link rel="stylesheet" href="/static/css/lyrics.css">
 <link rel="stylesheet" href="/static/css/panel.css">
@@ -18,12 +19,17 @@
 <link rel="stylesheet" href="/static/css/album.css">
 <link rel="stylesheet" href="/static/css/integrations.css">
 <link rel="stylesheet" href="/static/css/controls.css">
+<link rel="stylesheet" href="/static/css/mini.css">
+<link rel="stylesheet" href="/static/css/lyset.css">
+<link rel="stylesheet" href="/static/css/fsanim.css">
+<link rel="stylesheet" href="/static/css/layout2.css">
 <link rel="stylesheet" href="/static/css/perf.css">
 <link rel="stylesheet" href="/static/css/recovery.css">
 <script>window.__MH_BOOT={{ boot|tojson }};</script>
 <script>{{ recovery_js|safe }}</script>
 <script>try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem("muhae.settings"))||{}).theme||"gray"}catch(e){}</script>
 <script defer src="/static/js/util.js"></script>
+<script defer src="/static/js/viz_spec.js"></script>
 <script defer src="/static/js/perf.js"></script>
 <script defer src="/static/js/recovery_ui.js"></script>
 <script defer src="/static/js/shell.js"></script>
@@ -31,8 +37,10 @@
 <script defer src="/static/js/player.js"></script>
 <script defer src="/static/js/audiofx.js"></script>
 <script defer src="/static/js/lyrics.js"></script>
+<script defer src="/static/js/lyset.js"></script>
 <script defer src="/static/js/playerui.js"></script>
 <script defer src="/static/js/viz.js"></script>
+<script defer src="/static/js/viz_ui.js"></script>
 <script defer src="/static/js/panel.js"></script>
 <script defer src="/static/js/motion.js"></script>
 <script defer src="/static/js/menus.js"></script>
@@ -42,6 +50,7 @@
 <script defer src="/static/js/artist.js"></script>
 <script defer src="/static/js/lg_live.js"></script>
 <script defer src="/static/js/glass.js"></script>
+<script defer src="/static/js/mini.js"></script>
 <script defer src="/static/js/settings.js"></script>
 <script defer src="/static/js/rpc.js"></script>
 <script defer src="/static/js/updater.js"></script>
@@ -132,8 +141,8 @@
 
 <div id="glassRoot">
 <canvas id="glassBd" aria-hidden="true"></canvas>
-<div class="mini" id="mini" hidden>
-  <div class="mini-ctl">
+<div class="mini" id="mini" hidden role="region" aria-label="Mini player">
+  <div class="mini-ctl" role="group" aria-label="Playback controls">
     <button class="ib" id="mShuffle" aria-label="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
     <button class="ib" id="mPrev" aria-label="Previous"><svg class="ic f"><use href="#i-prev"/></svg></button>
     <button class="ib play" id="mPlay" aria-label="Play"><svg class="ic f"><use href="#i-play"/></svg></button>
@@ -141,18 +150,19 @@
     <button class="ib" id="mRepeat" aria-label="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
   </div>
   <div class="mini-mid" id="miniMid">
-    <span class="mini-cv" id="miniCv"><img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"><button class="cv-fs" id="miniFs" aria-label="Full screen" title="Full screen"><svg class="ic"><use href="#i-expand"/></svg></button></span>
+    <span class="mini-cv" id="miniCv"><img class="cv mini-cover" id="miniCover" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"><i class="mini-eq" aria-hidden="true"><i></i><i></i><i></i></i><button class="cv-fs" id="miniFs" aria-label="Full screen" title="Full screen"><svg class="ic"><use href="#i-expand"/></svg></button></span>
     <div class="mini-col">
       <div class="mini-txt" id="miniOpen"><b id="miniTitle"></b><span id="miniArtist"></span></div>
-      <div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
+      <div class="mini-sr"><span class="mini-tm" id="miniCur" aria-hidden="true">0:00</span><div class="scrub mini-scrub" id="miniScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="buf"></i><i class="fill"></i></div><button class="mini-tm" id="miniDur" aria-label="Toggle remaining time">0:00</button></div>
     </div>
   </div>
-  <div class="mini-act">
+  <div class="mini-act" role="group" aria-label="Player options">
     <button class="chip sleep-chip" id="mSleepChip" hidden></button>
     <button class="ib like" id="mLike" aria-label="Like"><svg class="ic"><use href="#i-star"/></svg></button>
-    <button class="ib" id="mVol" aria-label="Volume" aria-haspopup="dialog"><svg class="ic"><use href="#i-vol"/></svg></button>
+    <span class="mini-vol"><button class="ib" id="mVol" aria-label="Volume" aria-haspopup="dialog"><svg class="ic"><use href="#i-vol"/></svg></button><input type="range" id="mVolIn" min="0" max="1" step="0.01" aria-label="Volume" tabindex="-1"></span>
     <button class="ib" id="mLyrics" aria-label="Lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
     <button class="ib" id="mQueue" aria-label="Queue"><svg class="ic"><use href="#i-queue"/></svg></button>
+    <button class="ib" id="mMore" aria-label="More controls" aria-haspopup="menu"><svg class="ic"><use href="#i-more"/></svg></button>
   </div>
 </div>
 </div>
@@ -200,14 +210,9 @@
     <aside class="fs-side" id="fsSide">
       <div class="side-head">
         <div class="ly-tools" id="lyTools">
-          <button class="chip" id="lyMode" aria-label="Lyrics display mode" hidden>Original</button>
+          <button class="chip" id="lyMode" aria-label="Show romanization" aria-pressed="false" hidden>Romanized</button>
           <button class="chip" id="lyTr" aria-label="Translate lyrics" hidden>Translate</button>
-          <span class="ly-off" id="lyOff" role="group" aria-label="Lyrics timing"><button class="chip" id="lyOffM" aria-label="Lyrics earlier by 0.1 seconds" title="Lyrics earlier">-</button><button class="chip" id="lyOffV" aria-label="Reset lyrics timing" title="Reset timing">0.0s</button><button class="chip" id="lyOffP" aria-label="Lyrics later by 0.1 seconds" title="Lyrics later">+</button></span>
-          <button class="chip" id="lyAlign" aria-label="Lyrics alignment" title="Alignment">Left</button>
-          <button class="chip" id="lyMinus" aria-label="Smaller text">A-</button>
-          <button class="chip" id="lyPlus" aria-label="Larger text">A+</button>
-          <button class="chip" id="lyOnly" aria-label="Lyrics only" title="Lyrics only (Esc to exit)">Lyrics only</button>
-          <button class="chip" id="lyMore" aria-label="More lyrics actions" title="More">...</button>
+          <span class="ly-tools-r"><button class="ib sm" id="lySrc" aria-label="Lyric sources" title="Lyric sources" aria-haspopup="menu"><svg class="ic"><use href="#i-lyrics"/></svg></button><button class="ib sm" id="lyMore" aria-label="Lyrics properties" title="Lyrics properties" aria-haspopup="menu"><svg class="ic"><use href="#i-sliders"/></svg></button></span>
         </div>
       </div>
       <div class="ly-wrap" id="lyWrap"><div class="ly" id="lyBox"></div></div>

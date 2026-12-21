@@ -22,7 +22,7 @@
 
 /* bulk bar */
 .selbar { position: fixed; z-index: 45; left: calc(var(--sb-w) + (100vw - var(--sb-w)) / 2); bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 16px; border-radius: 999px; background: var(--mini-bg); backdrop-filter: blur(26px) saturate(1.5); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 14px 44px rgba(0, 0, 0, .45); animation: popin .18s var(--ease); max-width: calc(100vw - var(--sb-w) - 24px); }
-body:not(.has-track) .selbar { bottom: 28px; }
+body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 .selbar[hidden] { display: none; }
 .selbar b { font-size: 13px; margin-right: 8px; white-space: nowrap; }
 .selbar .btn { white-space: nowrap; height: 32px; padding: 0 12px; font-size: 13px; background: transparent; }

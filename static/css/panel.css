@@ -12,26 +12,20 @@
 @media (hover: none), (pointer: coarse) { .cv-fs { opacity: .55; background: rgba(0, 0, 0, .2); } .cv-fs .ic { transform: none; } }
 html[data-fx="lite"] .cv-fs .ic { transition: none; transform: none; }
 
-/* ---- layout: the page makes room for the panel; the mini bar re-centers over what is left ---- */
-:root { --lp-sp: 0px; }   /* tweened by panel.js */
-@media (min-width: 901px) {
-  .app { grid-template-columns: var(--sb-w) minmax(0, 1fr) var(--lp-sp); }
-  .mini { left: calc(var(--sb-w) + (100vw - var(--sb-w) - var(--lp-sp)) / 2); width: min(760px, calc(100vw - var(--sb-w) - var(--lp-sp) - 40px)); }
-}
+/* ---- layout: the panel is a pure overlay. It never reserves page space; only the mini bar reads --lp-w / --lp-open (set on :root by panel.js) ---- */
 
 /* ---- the panel ---- */
-.lp { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: var(--lp-w, 380px); display: flex; flex-direction: column; padding-top: var(--top-h); color: #fff;
+.lp { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: var(--lp-pw, 380px); display: flex; flex-direction: column; padding-top: var(--top-h); color: #fff;
   --pal: var(--pr), var(--pg), var(--pb); --deep: var(--dr), var(--dg), var(--db);
-  background: linear-gradient(180deg, rgba(var(--pal), .2), rgba(var(--pal), .04) 55%), rgba(var(--deep), .7);
+  background: linear-gradient(180deg, rgba(var(--pal), .2), rgba(var(--pal), .04) 55%), rgba(var(--deep), .78);
   -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5);
   border-left: 1px solid rgba(255, 255, 255, .1); box-shadow: -18px 0 50px rgba(0, 0, 0, .28);
-  transform: translateX(calc(100% + 24px)); visibility: hidden;
+  transform: translateX(calc(100% + 24px)); opacity: 0; visibility: hidden; will-change: transform;
   transition: transform var(--d4, .48s) var(--e-emph), visibility 0s linear var(--d4, .48s), opacity var(--d2, .2s), --pr .6s var(--e-std), --pg .6s var(--e-std), --pb .6s var(--e-std), --dr .6s var(--e-std), --dg .6s var(--e-std), --db .6s var(--e-std); }
-.lp.open { transform: none; visibility: visible; transition-delay: 0s; }
+.lp.open { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
 .lp.fsx { opacity: 0; transform: translateX(28px); pointer-events: none; }
 .lp.neutral { background: linear-gradient(180deg, rgba(var(--pal), .1), transparent 55%), rgba(var(--deep), .76); }
 .lp.rs { transition: none; user-select: none; }
-.lp[data-mode="dock"] { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* docked: it has its own column, nothing scrolls behind it, so the live blur only costs GPU */
 html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--deep)); }
 .lp-grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 4; cursor: ew-resize; touch-action: none; }
 .lp-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .5); opacity: 0; transition: opacity var(--d2, .2s); }
@@ -67,16 +61,13 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 
 /* narrower windows: the panel floats over the page instead of shrinking it */
 @media (max-width: 900px) {
-  .lp { top: calc(var(--top-h) + 8px); right: 8px; bottom: 94px; padding-top: 0; width: min(var(--lp-w, 380px), calc(100vw - 16px)); border-radius: 20px; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+  .lp { top: calc(var(--top-h) + 8px); right: 8px; bottom: 94px; padding-top: 0; width: min(var(--lp-pw, 380px), calc(100vw - 16px)); border-radius: 20px; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
   .lp-grip { display: none; }
 }
 @media (max-width: 600px) {
   .lp { z-index: 45; left: 0; right: 0; bottom: 0; top: calc(var(--top-h) + 56px); width: auto; border-radius: 22px 22px 0 0; border-left: 0; transform: translateY(calc(100% + 24px)); }
   .lp.fsx { transform: translateY(24px); }
 }
-@media (max-width: 640px) { .mini .mini-act #mLyrics { display: inline-grid; } }
 @media (prefers-reduced-motion: reduce) { .lp { transition: opacity .15s, visibility 0s linear .15s; transform: none; } .lp:not(.open) { opacity: 0; } .lp.open { opacity: 1; } }
 
 /* the mini bar sheds secondary buttons when the panel leaves it little room */
-.mini { container: mini / inline-size; }
-@container mini (max-width: 560px) { #mShuffle, #mRepeat, #mVol { display: none; } }

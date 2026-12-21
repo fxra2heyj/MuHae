@@ -25,6 +25,7 @@ FAST_CAP, HARD_CAP, TOTAL_BUDGET = 2.5, 8.0, 12.0
 TTL_HIT, TTL_MISS, MEM_MAX, DISK_MAX = 7 * 86400, 30 * 60, 300, 600
 CACHE_VERSION = "v1"
 RANK = {"syllable": 3, "word": 3, "line": 2, "plain": 1}
+CFG: dict = {}  # last applied user options (local folder, cache limits); set per request by apply_cfg
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 
 
@@ -233,14 +234,22 @@ def _hget(url: str, params: Optional[dict] = None, headers: Optional[dict] = Non
         h = {**UA, **(headers or {})}
         r = requests.post(url, json=post, params=params, headers=h, timeout=T.HTTP_TIMEOUT) if post is not None \
             else requests.get(url, params=params, headers=h, timeout=T.HTTP_TIMEOUT)
+        if r.status_code != 200:
+            T.ERR.v = f"HTTP {r.status_code}"
         return r.text if r.status_code == 200 and r.text.strip() else None
-    except Exception:
+    except Exception as e:
+        T.ERR.v = type(e).__name__
         return None
 
 
 # ---------------------------------------------------------------- providers
+def local_dir() -> str:
+    d = CFG.get("dir") or ""
+    return d if d and os.path.isdir(d) else os.path.join(DATA_DIR, "lyrics_local")
+
+
 def p_local(q: dict) -> Optional[dict]:
-    d = os.path.join(DATA_DIR, "lyrics_local")
+    d = local_dir()
     names = [n for n in (q.get("video_id"), f"{q['artist']} - {q['title']}") if n]
     for n in names:
         n = re.sub(r'[\\/:*?"<>|]', "_", n)
@@ -483,9 +492,189 @@ PROVIDER_DEFS: list[tuple[str, str, str, str, bool, str, Callable[[dict], Option
 DEFS = {d[0]: d for d in PROVIDER_DEFS}
 
 
+# id -> (what it offers, languages, third party?) shown in Settings > Lyrics
+META = {
+    "local": ("Your own .ttml / .lrc / .txt files. Always instant and private.", "Any", False),
+    "apple": ("Apple Music syllable lyrics. Needs your own media-user-token.", "Global catalog", True),
+    "lrc-red": ("Apple-style syllable lyrics matched by ISRC.", "Mostly English, K-pop, J-pop", True),
+    "bini": ("Community word and syllable lyrics.", "Mostly English and K-pop", True),
+    "better-lyrics": ("Word-synced lyrics from the Better Lyrics service.", "Global", True),
+    "better-lyrics-portato": ("Word-synced lyrics via QQ Music. Can be blocked on some networks.", "Chinese, Asian pop", True),
+    "lyrics-plus": ("Syllable lyrics from the YouLy+ community, with background vocals.", "Global", True),
+    "unison": ("Community lyrics with word or line sync.", "Global", True),
+    "netease": ("Word-synced (YRC) lyrics when available, otherwise line sync.", "Chinese, Japanese, Korean, English", True),
+    "ytmusic": ("The lyrics tab of the exact YouTube Music video. Reliable match, line sync.", "Global", True),
+    "lrclib": ("Large open library of line-synced lyrics, plain text as a fallback.", "Global", True),
+    "qq": ("Line-synced lyrics from QQ Music, matched by title and artist.", "Chinese, Asian pop", True),
+    "kugou": ("Line-synced lyrics from KuGou.", "Chinese, Asian pop", True),
+    "genius": ("Plain text only (no timing). Last resort. Often blocked.", "English, hip-hop", True),
+}
+
+
 def providers_info() -> list[dict]:
+    h = health_snapshot()
     return [{"id": d[0], "label": d[1], "sync": d[2], "speed": d[3], "requires_auth": d[4],
-             "available": not (d[4] and not os.environ.get("MUHAE_APPLE_MUSIC_TOKEN")), "note": d[5]} for d in PROVIDER_DEFS]
+             "available": not (d[4] and not os.environ.get("MUHAE_APPLE_MUSIC_TOKEN")), "note": d[5],
+             "desc": META.get(d[0], ("", "", True))[0], "langs": META.get(d[0], ("", "", True))[1],
+             "third_party": META.get(d[0], ("", "", True))[2], "health": h.get(d[0])} for d in PROVIDER_DEFS]
+
+
+# ---------------------------------------------------------------- user options (clamped; unknown values fall back to safe defaults)
+SYNC_PREF = {"syllable": 3, "word": 3, "line": 2, "any": 1}   # sync level the user is happy to stop at
+MIN_Q = {"any": 1, "line": 2, "word": 3}                       # results below this are dropped
+OPT_DEF = {"strat": "parallel", "to": 4.0, "total": 12.0, "min": "any", "sync": "word", "prefer_synced": True,
+           "orig": False, "cache": True, "ttl": 7, "max": 600, "dir": ""}
+
+
+def _clamp(v, lo, hi, d):
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return d
+
+
+def opts_from(d: Optional[dict]) -> dict:
+    d = d if isinstance(d, dict) else {}
+    o = dict(OPT_DEF)
+    o["strat"] = d.get("strat") if d.get("strat") in ("parallel", "sequential") else o["strat"]
+    o["min"] = d.get("min") if d.get("min") in MIN_Q else o["min"]
+    o["sync"] = d.get("sync") if d.get("sync") in SYNC_PREF else o["sync"]
+    o["to"] = _clamp(d.get("to"), 1.5, 15, o["to"])
+    o["total"] = _clamp(d.get("total"), 4, 30, o["total"])
+    o["ttl"] = int(_clamp(d.get("ttl"), 1, 90, o["ttl"]))
+    o["max"] = int(_clamp(d.get("max"), 50, 3000, o["max"]))
+    for k in ("prefer_synced", "orig", "cache"):
+        o[k] = d[k] if isinstance(d.get(k), bool) else o[k]
+    o["dir"] = d["dir"][:260] if isinstance(d.get("dir"), str) else ""
+    return o
+
+
+def apply_cfg(o: dict) -> None:
+    CFG.update(dir=o["dir"], ttl=o["ttl"], max=o["max"], cache=o["cache"])
+    T.HTTP_TIMEOUT = o["to"]
+
+
+def opts_key(o: dict) -> str:
+    """Options that change WHICH result wins belong in the cache key; timeouts and cache limits do not."""
+    return "{strat}{min}{sync}{ps}{orig}".format(strat=o["strat"][0], min=o["min"][0], sync=o["sync"][0], ps=int(o["prefer_synced"]), orig=int(o["orig"]))
+
+
+def script_of(text: str) -> str:
+    c = {"cjk": 0, "kana": 0, "hangul": 0, "cyr": 0, "latin": 0}
+    for ch in text:
+        n = ord(ch)
+        if 0x3040 <= n <= 0x30ff: c["kana"] += 1
+        elif 0x3400 <= n <= 0x9fff: c["cjk"] += 1
+        elif 0xac00 <= n <= 0xd7af or 0x1100 <= n <= 0x11ff: c["hangul"] += 1
+        elif 0x400 <= n <= 0x4ff: c["cyr"] += 1
+        elif ch.isalpha(): c["latin"] += 1
+    k = max(c, key=c.get)
+    return k if c[k] else ""
+
+
+def _res_script(res: dict) -> str:
+    return script_of(" ".join(l["text"] for l in res["lines"][:30]))
+
+
+class Picker:
+    """Chooses the winning provider result by priority, sync level and the user's thresholds."""
+    def __init__(self, ids: list[str], o: dict, qscript: str = ""):
+        self.ids, self.o, self.qs = ids, o, qscript
+        self.target = SYNC_PREF[o["sync"]] if o["prefer_synced"] else 1
+        self.best: Optional[tuple] = None  # (key, idx, result)
+
+    def eff(self, sync: str) -> int:
+        return RANK[sync] if self.o["prefer_synced"] else 1
+
+    def key(self, idx: int, res: dict) -> tuple:
+        orig_ok = 0 if (self.o["orig"] and self.qs not in ("", "latin") and _res_script(res) == "latin") else 1
+        return (orig_ok, self.eff(res["sync"]), 1 if res["sync"] == self.o["sync"] else 0, -idx)
+
+    def accept(self, res: Optional[dict]) -> bool:
+        return bool(res) and RANK[res["sync"]] >= MIN_Q[self.o["min"]]
+
+    def offer(self, idx: int, res: Optional[dict]) -> bool:
+        if not self.accept(res):
+            return False
+        k = self.key(idx, res)
+        if not self.best or k > self.best[0]:
+            self.best = (k, idx, res)
+            return True
+        return False
+
+    def satisfied(self) -> bool:
+        return bool(self.best) and self.best[0][0] == 1 and self.best[0][1] >= self.target
+
+    def can_improve(self, pending: set[int]) -> bool:
+        if not self.best:
+            return bool(pending)
+        rank, idx = self.best[0][1], self.best[1]
+        if self.satisfied():
+            return any(i < idx and self.eff(DEFS[self.ids[i]][2]) >= self.target for i in pending)
+        return any(self.eff(DEFS[self.ids[i]][2]) > rank or (self.eff(DEFS[self.ids[i]][2]) == rank and i < idx) for i in pending)
+
+
+# ---------------------------------------------------------------- provider health (last outcome of every provider; small JSON on disk)
+_HEALTH: dict[str, dict] = {}
+_HEALTH_FILE = os.path.join(DATA_DIR, "lyrics_health.json")
+_health_saved = 0.0
+
+
+def _health_load() -> None:
+    try:
+        with open(_HEALTH_FILE, encoding="utf-8") as fh:
+            d = json.load(fh)
+        _HEALTH.update({k: v for k, v in d.items() if k in DEFS and isinstance(v, dict)})
+    except (OSError, ValueError):
+        pass
+
+
+def health_put(pid: str, status: str, ms: int, sync: Optional[str] = None, n: int = 0, err: str = "") -> None:
+    """status: ok | miss | error | timeout"""
+    global _health_saved
+    h = _HEALTH.setdefault(pid, {"ok": 0, "fail": 0})
+    h.update(status=status, ms=ms, ts=int(time.time()), sync=sync, lines=n, err=err[:120])
+    if status in ("ok", "miss"):
+        h["ok"] = h.get("ok", 0) + 1
+        h["avg"] = int(ms if "avg" not in h else h["avg"] * 0.7 + ms * 0.3)
+    else:
+        h["fail"] = h.get("fail", 0) + 1
+    if time.time() - _health_saved > 15:
+        _health_saved = time.time()
+        try:
+            tmp = _HEALTH_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(_HEALTH, fh)
+            os.replace(tmp, _HEALTH_FILE)
+        except OSError:
+            pass
+
+
+def health_snapshot() -> dict:
+    return {k: dict(v) for k, v in _HEALTH.items()}
+
+
+def run_provider(pid: str, q: dict) -> tuple[Optional[dict], str, int, str]:
+    """Run one provider and record its health. Returns (result, status, ms, error)."""
+    T.ERR.v = ""
+    t0 = time.time()
+    try:
+        r, status, err = DEFS[pid][6](q), "", ""
+    except Exception as e:
+        r, status, err = None, "error", type(e).__name__
+    ms = int((time.time() - t0) * 1000)
+    if not status:
+        status = "ok" if r else "miss"
+        err = "" if r else getattr(T.ERR, "v", "")
+        if err == "HTTP 404":  # not found is a normal miss, not a failure
+            err = ""
+        if not r and err:
+            status = "error"
+    health_put(pid, status, ms, r["sync"] if r else None, len(r["lines"]) if r else 0, err)
+    return r, status, ms, err
+
+
+_health_load()
 
 
 # ---------------------------------------------------------------- cache (memory LRU + disk) and in-flight dedupe
@@ -510,14 +699,38 @@ def _prune() -> None:
     try:
         files = [os.path.join(_CACHE_DIR, f) for f in os.listdir(_CACHE_DIR) if f.endswith(".json")]
         files.sort(key=os.path.getmtime, reverse=True)
-        for f in files[DISK_MAX:] + [f for f in files[:DISK_MAX] if time.time() - os.path.getmtime(f) > TTL_HIT]:
+        mx, ttl = CFG.get("max", DISK_MAX), CFG.get("ttl", 7) * 86400
+        for f in files[mx:] + [f for f in files[:mx] if time.time() - os.path.getmtime(f) > ttl]:
             os.remove(f)
     except OSError:
         pass
 
 
+def cache_stats() -> dict:
+    try:
+        fs = [os.path.join(_CACHE_DIR, f) for f in os.listdir(_CACHE_DIR) if f.endswith(".json")]
+        return {"items": len(fs), "bytes": sum(os.path.getsize(f) for f in fs), "memory": len(_MEM)}
+    except OSError:
+        return {"items": 0, "bytes": 0, "memory": len(_MEM)}
+
+
+def cache_clear() -> int:
+    n = cache_stats()["items"]
+    with _LOCK:
+        _MEM.clear()
+    try:
+        for f in os.listdir(_CACHE_DIR):
+            if f.endswith(".json"):
+                os.remove(os.path.join(_CACHE_DIR, f))
+    except OSError:
+        pass
+    return n
+
+
 def cache_get(key: str) -> Optional[dict]:
     global _pruned
+    if CFG.get("cache") is False:
+        return None
     now = time.time()
     with _LOCK:
         it = _MEM.get(key)
@@ -548,7 +761,9 @@ def _mem_put(key: str, payload: dict, exp: float) -> None:
 
 
 def cache_put(key: str, payload: dict) -> None:
-    exp = time.time() + (TTL_HIT if payload.get("lines") else TTL_MISS)
+    if CFG.get("cache") is False:
+        return
+    exp = time.time() + (CFG.get("ttl", 7) * 86400 if payload.get("lines") else TTL_MISS)
     _mem_put(key, payload, exp)
     if payload.get("lines"):  # negatives stay in memory only
         try:
@@ -595,20 +810,21 @@ def make_query(title: str, artist: str, duration: float, video_id: str = "", alb
             "duration_s": float(duration or 0), "isrc": None, "video_id": video_id or ""}
 
 
-def _key(q: dict, ids: list[str]) -> str:
+def _key(q: dict, ids: list[str], o: Optional[dict] = None) -> str:
     ident = q["video_id"] or "t:" + T._norm(q["title"]) + "|" + T._norm(q["artist"])
-    return f"{CACHE_VERSION}|{ident}|{hashlib.sha1(','.join(ids).encode()).hexdigest()[:8]}"
+    return f"{CACHE_VERSION}|{ident}|{hashlib.sha1((','.join(ids) + '|' + opts_key(o or OPT_DEF)).encode()).hexdigest()[:8]}"
 
 
-def _worker(entry: _Entry, key: str, q: dict, ids: list[str]) -> None:
+def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
     t0 = time.time()
-    best: Optional[tuple[tuple, int, dict]] = None  # (rank, -index), index, result
+    total = o["total"]
+    hard, fast = min(HARD_CAP, total), min(FAST_CAP, total / 2)
+    pk = Picker(ids, o, script_of(q["title"] + " " + q["artist"]))
     published = False
 
-    def publish(final: bool) -> None:
+    def publish() -> None:
         nonlocal published
-        pid = ids[best[1]] if best else None
-        payload = _payload(best[2] if best else None, pid)
+        payload = _payload(pk.best[2] if pk.best else None, ids[pk.best[1]] if pk.best else None)
         cache_put(key, payload)
         entry.payload = payload
         entry.event.set()
@@ -616,31 +832,43 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str]) -> None:
 
     pool = ThreadPoolExecutor(max_workers=max(1, len(ids)))
     try:
-        futs = {pool.submit(_safe, DEFS[pid][6], q): i for i, pid in enumerate(ids)}
-        pending = set(futs)
-        while pending and time.time() - t0 < TOTAL_BUDGET:
-            done, pending = wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
-            improved = False
-            for f in done:
-                r = f.result()
-                if r:
-                    cand = ((RANK[r["sync"]], -futs[f]), futs[f], r)
-                    if not best or cand[0] > best[0]:
-                        best, improved = cand, True
-            if best and published and improved:
-                publish(False)
-            elapsed = time.time() - t0
-            if best and not published:
-                rank, idx = best[0][0], best[1]
-                can_improve = any(RANK[DEFS[ids[futs[f]]][2]] > rank or (RANK[DEFS[ids[futs[f]]][2]] == rank and futs[f] < idx) for f in pending)
-                if not can_improve or (elapsed >= FAST_CAP and rank >= 2) or elapsed >= HARD_CAP:
-                    publish(False)
-            elif not best and not published and elapsed >= HARD_CAP:  # release waiters; a late hit still lands in the cache
-                entry.payload = _payload(None, None)
-                entry.event.set()
-                published = True
-        if not best or not published:
-            publish(True)
+        if o["strat"] == "sequential":  # strictly in priority order; the first result that meets the target wins
+            for i, pid in enumerate(ids):
+                left = total - (time.time() - t0)
+                if left <= 0:
+                    break
+                f = pool.submit(run_provider, pid, q)
+                try:
+                    pk.offer(i, f.result(timeout=min(o["to"], left))[0])
+                except Exception:
+                    health_put(pid, "timeout", int(o["to"] * 1000), err="timeout")
+                if pk.satisfied():
+                    break
+            publish()
+        else:
+            futs = {pool.submit(run_provider, pid, q): i for i, pid in enumerate(ids)}
+            pending = set(futs)
+            while pending and time.time() - t0 < total:
+                done, pending = wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
+                improved = False
+                for f in done:
+                    improved |= pk.offer(futs[f], f.result()[0])
+                elapsed = time.time() - t0
+                if elapsed >= o["to"]:  # providers still running past their timeout are abandoned
+                    for f in list(pending):
+                        health_put(ids[futs[f]], "timeout", int(elapsed * 1000), err="timeout")
+                        pending.discard(f)
+                if pk.best and published and improved:
+                    publish()
+                if pk.best and not published:
+                    if not pk.can_improve({futs[f] for f in pending}) or (elapsed >= fast and pk.best[0][1] >= 2) or elapsed >= hard:
+                        publish()
+                elif not pk.best and not published and elapsed >= hard:  # release waiters; a late hit still lands in the cache
+                    entry.payload = _payload(None, None)
+                    entry.event.set()
+                    published = True
+            if not pk.best or not published:
+                publish()
     except Exception:
         logger.exception("lyrics worker failed")
         if not published:
@@ -652,21 +880,20 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str]) -> None:
             _INFLIGHT.pop(key, None)
 
 
-def _safe(fn, q):
-    try:
-        return fn(q)
-    except Exception:
-        return None
-
-
 def resolve_ids(wanted: Optional[list]) -> list[str]:
-    ids = [i for i in dict.fromkeys(wanted or []) if i in DEFS]
-    return ids or [d[0] for d in PROVIDER_DEFS]
+    """None means every provider in default order; an explicit list keeps only known ids (may be empty = nothing enabled)."""
+    if wanted is None:
+        return [d[0] for d in PROVIDER_DEFS]
+    return [i for i in dict.fromkeys(wanted) if i in DEFS]
 
 
-def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True) -> Optional[dict]:
+def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True, o: Optional[dict] = None) -> Optional[dict]:
+    o = o or OPT_DEF
+    apply_cfg(o)
     ids = resolve_ids(wanted)
-    key = _key(q, ids)
+    if not ids:
+        return _payload(None, None)
+    key = _key(q, ids, o)
     hit = cache_get(key)
     if hit is not None:
         return hit
@@ -676,11 +903,32 @@ def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True) -> 
         if fresh:
             entry = _INFLIGHT[key] = _Entry()
     if fresh:
-        threading.Thread(target=_worker, args=(entry, key, q, ids), daemon=True).start()
+        threading.Thread(target=_worker, args=(entry, key, q, ids, o), daemon=True).start()
     if not wait_result:
         return None
-    entry.event.wait(TOTAL_BUDGET + 2)
+    entry.event.wait(o["total"] + 2)
     return entry.payload or _payload(None, None)
+
+
+def test_provider(pid: str, q: dict, o: dict) -> dict:
+    """Ask one provider directly (no cache) and report what it returned."""
+    apply_cfg(o)
+    pool = ThreadPoolExecutor(max_workers=1)
+    t0 = time.time()
+    f = pool.submit(run_provider, pid, q)
+    try:
+        r, status, ms, err = f.result(timeout=o["to"] + 1)
+    except Exception:
+        health_put(pid, "timeout", int((time.time() - t0) * 1000), err="timeout")
+        r, status, ms, err = None, "timeout", int((time.time() - t0) * 1000), "timeout"
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    out = {"success": True, "provider": pid, "status": status, "ms": ms, "error": err}
+    if r:
+        rows = [l for l in r["lines"] if not l.get("bg")]
+        out.update(sync=r["sync"], lines=len(rows), words=sum(len(l["words"]) for l in r["lines"]),
+                   sample=[l["text"] for l in rows[:2]], script=_res_script(r))
+    return out
 
 
 def response(payload: dict, include_ttml: bool = False) -> dict:
@@ -775,9 +1023,47 @@ def register_routes(app) -> None:
                 dur = float(request.args.get("duration") or 0)
             except ValueError:
                 dur = 0
+            try:
+                o = opts_from(json.loads(request.args.get("opts") or "{}"))
+            except ValueError:
+                o = opts_from(None)
+            pv = request.args.get("providers")
             lookup(make_query(title, request.args.get("artist", ""), dur, request.args.get("id", "")),
-                   [p for p in (request.args.get("providers") or "").split(",") if p], wait_result=False)
+                   None if pv is None else [p for p in pv.split(",") if p], wait_result=False, o=o)
         return jsonify({"success": True, "queued": bool(title)})
+
+    @app.route("/api/muhae/lyrics/test", methods=["POST"])
+    def muhae_lyrics_test():
+        d = request.get_json(silent=True) or {}
+        pid, title = str(d.get("provider") or ""), str(d.get("title") or "").strip()
+        if pid not in DEFS or not title:
+            return jsonify({"success": False, "error": "Need a provider id and a song title."}), 400
+        try:
+            dur = float(d.get("duration") or 0)
+        except (TypeError, ValueError):
+            dur = 0
+        o = opts_from(d.get("opts"))
+        return jsonify(test_provider(pid, make_query(title, str(d.get("artist") or ""), dur, str(d.get("id") or "")), o))
+
+    @app.route("/api/muhae/lyrics/cache", methods=["GET", "POST"])
+    def muhae_lyrics_cache():
+        d = request.get_json(silent=True) or {}
+        cleared = cache_clear() if request.method == "POST" and d.get("action") == "clear" else None
+        return jsonify({"success": True, "cleared": cleared, **cache_stats()})
+
+    @app.route("/api/muhae/lyrics/folder", methods=["POST"])
+    def muhae_lyrics_folder():
+        d = request.get_json(silent=True) or {}
+        p = str(d.get("dir") or "").strip()[:260]
+        CFG["dir"] = p
+        if p and not os.path.isdir(p):
+            return jsonify({"success": False, "error": "That folder does not exist.", "dir": local_dir()})
+        folder = local_dir()
+        os.makedirs(folder, exist_ok=True)
+        files = [f for f in os.listdir(folder) if f.lower().endswith((".ttml", ".lrc", ".txt"))]
+        if d.get("action") == "open" and hasattr(os, "startfile"):
+            os.startfile(folder)  # Windows only; the dev server runs on the same machine
+        return jsonify({"success": True, "dir": folder, "files": len(files), "custom": bool(p)})
 
     @app.route("/api/muhae/lyrics/local", methods=["POST"])
     def muhae_lyrics_local():
@@ -785,8 +1071,10 @@ def register_routes(app) -> None:
         vid, text = str(d.get("id") or "").strip(), str(d.get("text") or "").strip()
         if not re.fullmatch(r"[\w-]{1,40}", vid) or not text or len(text) > 200_000:
             return jsonify({"success": False, "error": "Need a track id and lyrics text (max 200 KB)."}), 400
+        o = opts_from(d.get("opts"))
+        apply_cfg(o)
         ext = "lrc" if re.search(r"\[\d+:\d+(?:[.:]\d+)?\]", text) else "txt"
-        folder = os.path.join(DATA_DIR, "lyrics_local")
+        folder = local_dir()
         os.makedirs(folder, exist_ok=True)
         for e in ("ttml", "lrc", "txt"):
             try:
@@ -796,14 +1084,14 @@ def register_routes(app) -> None:
         with open(os.path.join(folder, f"{vid}.{ext}"), "w", encoding="utf-8") as fh:
             fh.write(text)
         q = make_query(d.get("title") or "x", d.get("artist") or "", 0, vid)
-        key = _key(q, ["local"])
+        key = _key(q, ["local"], o)
         with _LOCK:
             _MEM.pop(key, None)
         try:
             os.remove(_disk_path(key))
         except OSError:
             pass
-        return jsonify(response(lookup(q, ["local"])))
+        return jsonify(response(lookup(q, ["local"], o=o)))
 
     @app.route("/api/muhae/lyrics/translate", methods=["POST"])
     def muhae_lyrics_translate():

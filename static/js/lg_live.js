@@ -64,6 +64,7 @@
         let cfg = { ...DEF, ...(opts || {}) }, filter = null, ro = null, w = 0, h = 0, raf = 0;
         const apply = () => {
             raf = 0;
+            if (cfg.lens === false) { const bf = `blur(${cfg.blur}px) saturate(${cfg.saturation}) brightness(${cfg.brightness})`; el.style.setProperty('-webkit-backdrop-filter', bf); el.style.setProperty('backdrop-filter', bf); return; }   // no lens: GPU-only blur
             const r = el.getBoundingClientRect(); const nw = Math.round(r.width), nh = Math.round(r.height);
             if (nw < 8 || nh < 8) return;
             w = nw; h = nh;

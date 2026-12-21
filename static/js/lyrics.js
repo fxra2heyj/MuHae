@@ -2,7 +2,10 @@
   'use strict';
   const MH = window.MH, a = document.getElementById('audio');
   const wrap = MH.$('#lyWrap'), box = MH.$('#lyBox'), modeBtn = MH.$('#lyMode');
-  const MODES = ['orig', 'both', 'romaji'], MODE_LABEL = { orig: 'Original', both: 'Both', romaji: 'Romaji' };
+  // Romanization / translation only make sense next to non-Latin text; Latin lines never repeat themselves.
+  const NONLATIN = /(?!\p{Script=Latin})\p{L}/u;
+  const roman_of = (l) => (l.roman && NONLATIN.test(l.text) && l.roman.trim().toLowerCase() !== l.text.trim().toLowerCase() ? l.roman : '');
+  const tr_of = (l) => (l.tr && l.tr.trim().toLowerCase() !== l.text.trim().toLowerCase() ? l.tr : '');
   const RANK = { syllable: 4, word: 3, line: 2, plain: 1 };
   const L = MH.lyrics = { id: null, items: [], sync: 'plain', hasRoman: false, hasTr: false, status: 'idle', source: '' };
   const S = MH.settings, root = document.documentElement;
@@ -13,13 +16,35 @@
   const fsEl = document.getElementById('fs');
   const pickOf = (id) => (MH.store.get('lyPick', {}))[id] || '';
   const setPick = (id, pid) => { const m = MH.store.get('lyPick', {}); if (pid) m[id] = pid; else delete m[id]; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 300)).forEach((x) => delete m[x]); MH.store.set('lyPick', m); };
-  const offOf = (id) => (MH.store.get('lyOffs', {}))[id] || 0;
+  const offOf = (id) => (L.cfg('offMem') ? (MH.store.get('lyOffs', {}))[id] || 0 : 0);
   const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
   const ALIGNS = ['left', 'center'];
 
   // ---------- provider settings ----------
-  const provList = () => (Array.isArray(S.lyOrder) && S.lyOrder.length ? S.lyOrder.filter((id) => !(S.lyOff || []).includes(id)) : null);
-  const cacheKey = (id) => id + '|' + (pickOf(id) || (provList() || ['auto']).join(',')) + '|' + (S.lyPrefer !== false ? 's' : 'a');
+  // Extra lyrics options live in S.lyx (clamped on read). [default] = boolean/string, [default, min, max] = number, [default, [allowed]] = choice.
+  const LX = { sync: ['word', ['syllable', 'word', 'line', 'any']], strat: ['parallel', ['parallel', 'sequential']], min: ['any', ['any', 'line', 'word']],
+    to: [4, 1.5, 15], total: [12, 4, 30], orig: [false], inst: [false], credit: [false], pre: [1, 1, 3], cache: [true], ttl: [7, 1, 90], cmax: [600, 50, 3000], dir: [''],
+    sp: [9, 0, 24], scale: [100, 90, 120], blur: [0.9, 0, 2.5], dim: [52, 20, 80], wipe: ['fill', ['fill', 'glow', 'none']], speed: [100, 50, 200],
+    showSrc: [true], offG: [0, -5, 5], offMem: [true], lift: [true], autoTr: [false] };
+  L.LX = LX;
+  L.cfg = (k) => {
+    const d = LX[k], v = (S.lyx || {})[k];
+    if (d.length === 1) return typeof v === typeof d[0] ? v : d[0];
+    if (Array.isArray(d[1])) return d[1].includes(v) ? v : d[0];
+    return typeof v === 'number' && isFinite(v) ? Math.max(d[1], Math.min(d[2], v)) : d[0];
+  };
+  L.setCfg = (k, v) => { S.lyx = Object.assign({}, S.lyx, { [k]: v }); MH.saveSettings(); };
+  // What the backend needs to pick a winner; the same object goes into every lookup and prefetch so cache keys match.
+  L.opts = () => ({ strat: L.cfg('strat'), to: L.cfg('to'), total: L.cfg('total'), min: L.cfg('min'), sync: L.cfg('sync'), prefer_synced: S.lyPrefer !== false,
+    orig: L.cfg('orig'), cache: L.cfg('cache'), ttl: L.cfg('ttl'), max: L.cfg('cmax'), dir: L.cfg('dir') });
+  // null = every provider in default order, [] = none enabled. Old settings (lyOrder/lyOff) keep working; unknown ids are dropped.
+  const provList = () => {
+    const off = S.lyOff || [], ord = Array.isArray(S.lyOrder) ? S.lyOrder : [];
+    if (!ord.length && !off.length) return null;
+    const ids = L.provs ? ordered().map((p) => p.id) : ord;
+    return ids.filter((id) => !off.includes(id));
+  };
+  const cacheKey = (id) => id + '|' + (pickOf(id) || (provList() || ['auto']).join(',')) + '|' + JSON.stringify(L.opts()) + (L.cfg('inst') ? 'i' : '') + (L.cfg('credit') ? 'c' : '');
   const lite = () => root.dataset.fx === 'lite';
 
   // ---------- normalize payloads (new contract and the legacy shape) ----------
@@ -34,6 +59,9 @@
     const bgs = Array.isArray(l.bg) ? l.bg.map((b) => mkItem(b, i)) : [];
     return { type: 'line', s, e, text, words, roman: l.roman || l.romaji || '', tr: l.translation || '', bgLine: l.bg === true, bgs, agent: l.agent || '' };
   }
+  const CREDIT = /^\s*[\[(]?\s*(lyrics?|words?|music|composed?|composer|written|writer|arrang\w*|produc\w*|mix(?:ed|ing)?|master(?:ed|ing)?|translat\w*|synced?|lrc|作词|作曲|编曲|作詞|編曲|歌詞|가사|작사|작곡|편곡|詞|曲)\s*(by|:|：|-)/i;
+  const INSTR = /^[\s\[(（♪♫*~-]*(instrumental|inst\.?|interlude|intro|outro|solo|music|纯音乐[^\n]*|間奏|간주|♪+)?[\s\])）♪♫*~-]*$/i;
+  const keepLine = (t) => !(L.cfg('credit') && CREDIT.test(t)) && !(L.cfg('inst') && INSTR.test(t));
   function normalize(j) {
     if (!j || j.success === false) return { status: 'none', items: [] };
     let lines = [], sync = 'plain', roman = false, tr = false;
@@ -45,11 +73,12 @@
       if (d.synced) { sync = 'line'; lines = d.lines.map((x) => ({ type: 'line', s: x.time, e: 0, text: x.text, words: [], roman: x.romaji || '', tr: '', bgs: [] })); }
       else lines = ((d.plain_lines && d.plain_lines.length ? d.plain_lines : d.lines) || []).map((x) => (typeof x === 'string' ? { type: 'line', text: x, words: [], bgs: [], roman: '' } : { type: 'line', text: x.text, words: [], bgs: [], roman: x.romaji || '' }));
     }
+    lines = lines.filter((l) => keepLine((l.text || '').trim()));
     if (!lines.length) return { status: 'none', items: [] };
-    if (sync === 'plain') return { status: 'ok', sync, items: lines, roman: lines.some((l) => l.roman), tr: false, source: j.source || '' };
+    if (sync === 'plain') return { status: 'ok', sync, items: lines, roman: lines.some((l) => roman_of(l)), tr: false, source: j.source || '' };
     lines.sort((x, y) => x.s - y.s);
     lines.forEach((l, i) => { if (!l.e || l.e <= l.s) l.e = i + 1 < lines.length ? Math.max(l.s + 0.5, Math.min(lines[i + 1].s, l.s + 8)) : l.s + 5; });
-    roman = lines.some((l) => l.roman); tr = lines.some((l) => l.tr);
+    roman = lines.some((l) => roman_of(l)); tr = lines.some((l) => l.tr);
     // Apple-style instrumental gaps (> 4 s) become their own timed item.
     const items = [], mk = (s, e) => ({ type: 'gap', s, e });
     if (lines[0].s > 4) items.push(mk(0.5, lines[0].s - 0.3));
@@ -62,13 +91,15 @@
     const pick = pickOf(track.id);
     const offl = pick ? null : await MH.offline.lyrics(track.id).catch(() => null);
     if (offl) return offl;
-    const body = { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id, prefer_synced: S.lyPrefer !== false };
+    const body = { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id, prefer_synced: S.lyPrefer !== false, opts: L.opts() };
+    if (!pick && L.provs === null) await L.loadProviders();
     const pv = pick ? [pick] : provList(); if (pv) body.providers = pv;
+    if (pv && !pv.length) return null;                       // every provider switched off
     return MH.api('/api/muhae/lyrics', body).catch(() => null);
   }
   function request(track, force) {
     const k = cacheKey(track.id); let c = cache.get(k);
-    if (c && !force) return c;
+    if (c && !force && L.cfg('cache')) return c;
     c = { r: null, t: Date.now() };
     c.p = fetchRaw(track).then((j) => { c.r = normalize(j); return c.r; });
     c.p.catch(() => { cache.delete(k); });
@@ -80,6 +111,7 @@
   function apply(r) {
     L.status = r.status; L.sync = r.sync || 'plain'; L.items = r.items; L.hasRoman = !!r.roman; L.trLang = (r.items && r.items.trLang) || ''; L.hasTr = !!r.tr || !!L.trLang; L.source = r.source || '';
     dirty = true; if (visible) render();
+    if (r.status === 'ok' && S.lyTr && !L.hasTr && L.cfg('autoTr')) setTimeout(() => translate(), 0);
   }
 
   async function start(track, force) {
@@ -110,14 +142,14 @@
     return h + (open ? '</span>' : '');
   };
   function bodyHtml(l, rom) {
-    const mode = S.lyMode, useRom = mode === 'romaji' && l.roman;
+    const mode = S.lyMode, rm = roman_of(l), useRom = mode === 'romaji' && !!rm;
     const timed = L.sync !== 'plain';
     let main;
-    if (useRom || !l.words.length) main = timed ? `<span class="ly-w ly-ln">${MH.esc(useRom ? l.roman : l.text)}</span>` : MH.esc(useRom ? l.roman : l.text);
+    if (useRom || !l.words.length) main = timed ? `<span class="ly-w ly-ln">${MH.esc(useRom ? rm : l.text)}</span>` : MH.esc(useRom ? rm : l.text);
     else main = wordHtml(l.words);
     let h = `<div class="ly-m">${main}</div>`;
-    if (mode === 'both' && l.roman) h += `<div class="ly-r">${MH.esc(l.roman)}</div>`;
-    if (S.lyTr && l.tr) h += `<div class="ly-tr">${MH.esc(l.tr)}</div>`;
+    if (mode === 'both' && rm) h += `<div class="ly-r">${MH.esc(rm)}</div>`;
+    if (S.lyTr && tr_of(l)) h += `<div class="ly-tr">${MH.esc(tr_of(l))}</div>`;
     return h;
   }
   const itemHtml = (it, i) => {
@@ -127,9 +159,9 @@
   };
 
   function render() {
-    wrap.style.setProperty('--ly-fs', S.lyFs + 'px');
-    modeBtn.hidden = !L.hasRoman; modeBtn.textContent = MODE_LABEL[S.lyMode];
-    box.dataset.align = ALIGNS.includes(S.lyAlign) ? S.lyAlign : 'left'; tools();
+    L.applyDisplay(wrap, box);
+    modeBtn.hidden = !L.hasRoman || L.status !== 'ok'; modeBtn.classList.toggle('on', S.lyMode !== 'orig'); modeBtn.setAttribute('aria-pressed', String(S.lyMode !== 'orig'));
+    tools();
     const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang].join('|');
     if (key === builtKey && !dirty) return;
     builtKey = key; dirty = false;
@@ -141,7 +173,7 @@
     L.items.forEach((it, i) => {                              // collect word refs once per render
       const el = els[i]; if (!el) return;
       const ws = [...el.querySelectorAll('.ly-w')];
-      const flat = []; (function walk(x) { if (x.type !== 'line') return; if (x.words.length && !(S.lyMode === 'romaji' && x.roman)) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); (x.bgs || []).forEach(walk); })(it);
+      const flat = []; (function walk(x) { if (x.type !== 'line') return; if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); (x.bgs || []).forEach(walk); })(it);
       it.refs = ws.map((el2, n) => ({ el: el2, s: (flat[n] || it).s, e: (flat[n] || it).e, p: -1, act: false }));
       it.dots = it.type === 'gap' ? [...el.children] : null;
     });
@@ -162,7 +194,7 @@
   };
 
   function paint(t, force) {
-    t -= off;
+    t -= off + L.cfg('offG');
     const n = L.items.length; if (!n || L.sync === 'plain' || els.length !== n) return;
     const ni = indexAt(t + 0.12);
     if (ni !== idx || force) {
@@ -213,7 +245,7 @@
     if (away !== pillOn) { pillOn = away; pill.classList.toggle('on', away); }
     const free = now < userUntil; if (free !== freeOn) { freeOn = free; box.classList.toggle('free', free); }
     if (!el || now < userUntil) { curScroll = wrap.scrollTop; return; }
-    curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5));
+    curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5 * L.cfg('speed') / 100));
     if (Math.abs(target - curScroll) < 0.3) curScroll = target;
     snap = false; wrap.scrollTop = curScroll;
   }
@@ -239,51 +271,19 @@
   L.reload = () => { if (MH.player.cur) start(MH.player.cur, true); };
   L.clearCache = () => { cache.clear(); L.upgrade = null; };
   L.providersChanged = () => { L.clearCache(); prefetched = ''; L.reload(); };
+  L.applyDisplay = (host, el) => {
+    const st = host.style;
+    st.setProperty('--ly-fs', S.lyFs + 'px'); st.setProperty('--ly-sp', L.cfg('sp') + 'px'); st.setProperty('--ly-on', L.cfg('scale') / 100);
+    st.setProperty('--ly-op', L.cfg('dim') / 100); st.setProperty('--ly-bl', L.cfg('blur') + 'px'); st.setProperty('--ly-k', 100 / L.cfg('speed'));
+    el.dataset.align = ALIGNS.includes(S.lyAlign) ? S.lyAlign : 'left'; el.dataset.wipe = L.cfg('wipe'); el.dataset.lift = L.cfg('lift') ? 'on' : 'off';
+  };
 
   // ---------- Settings > Playback > Lyrics (rendered here, mounted by settings.js) ----------
-  const SYNC = { syllable: 'Syllable', word: 'Word', line: 'Line', plain: 'Plain' };
+  L.SYNC = { syllable: 'Syllable', word: 'Word', line: 'Line', plain: 'Plain' };
   L.provs = null;
-  L.loadProviders = () => L.pp || (L.pp = MH.api('/api/muhae/lyrics/providers').then((j) => (L.provs = (j && j.providers) || [])).catch(() => { L.pp = null; return []; }));
-  const ordered = () => { const ps = L.provs || [], ord = S.lyOrder || []; return [...ord.map((id) => ps.find((p) => p.id === id)).filter(Boolean), ...ps.filter((p) => !ord.includes(p.id))]; };
-  L.summary = () => { const f = ordered().find((p) => !(S.lyOff || []).includes(p.id)); return f ? `${f.label}, ${SYNC[f.sync] || f.sync} first` : 'Automatic'; };
-  let applyT = 0;
-  const changed = () => { MH.saveSettings(); MH.emit('settings'); clearTimeout(applyT); applyT = setTimeout(L.providersChanged, 500); };
-  const PRESETS = [['best', 'Best quality', 'Syllable first'], ['fast', 'Fastest', 'Line first'], ['synced', 'Synced only', 'No plain text']];
-  L.html = (kind) => {
-    if (kind === 'lyprov') return '<div class="lyprov" id="lyProv"><div class="srow"><div class="srow-t"><span>Loading providers...</span></div></div></div>';
-    if (kind === 'lypreset') return `<div class="srow"><div class="srow-t"><b>Presets</b><span>Quick priority orders. You can still fine-tune below.</span></div><div class="srow-c lypre">${PRESETS.map(([k, t, s]) => `<button class="btn" data-lypre="${k}" title="${s}">${t}</button>`).join('')}</div></div>`;
-    if (kind === 'lyclear') return '<div class="srow"><div class="srow-t"><b>Clear lyrics cache</b><span>Forget lyrics held in memory. They are fetched again when needed.</span></div><div class="srow-c"><button class="btn" id="lyClear">Clear</button></div></div>';
-    return '';
-  };
-  function drawProviders() {
-    const el = MH.$('#lyProv'); if (!el) return;
-    const list = ordered(), off = S.lyOff || [];
-    el.innerHTML = list.length ? list.map((p, i) => `<div class="srow lyp${off.includes(p.id) ? ' off' : ''}" data-id="${MH.esc(p.id)}">
-      <span class="lymv"><button data-mv="-1" aria-label="Move up" ${i ? '' : 'disabled'}>${MH.ic('down')}</button><button data-mv="1" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>${MH.ic('down')}</button></span>
-      <div class="srow-t"><b>${MH.esc(p.label)} <em class="badge s-${p.sync}">${SYNC[p.sync] || p.sync}</em></b><span>${MH.esc(p.note || '')}</span></div>
-      <div class="srow-c"><button class="switch ${off.includes(p.id) ? '' : 'on'}" data-pv="${MH.esc(p.id)}" role="switch" aria-checked="${!off.includes(p.id)}" aria-label="${MH.esc(p.label)}"><i></i></button></div></div>`).join('')
-      : '<div class="srow"><div class="srow-t"><span>Could not load providers. Is the MuHae server up to date?</span></div></div>';
-  }
-  L.bindSettings = (page) => {
-    L.loadProviders().then(drawProviders);
-    page.addEventListener('click', (e) => {
-      const mv = e.target.closest('[data-mv]'), pv = e.target.closest('[data-pv]'), pre = e.target.closest('[data-lypre]');
-      if (mv) {
-        const ids = ordered().map((p) => p.id), id = mv.closest('.lyp').dataset.id, i = ids.indexOf(id), j = i + (+mv.dataset.mv);
-        if (j < 0 || j >= ids.length) return;
-        ids.splice(j, 0, ids.splice(i, 1)[0]); S.lyOrder = ids; drawProviders(); changed();
-      } else if (pv) {
-        const off = new Set(S.lyOff || []); off.has(pv.dataset.pv) ? off.delete(pv.dataset.pv) : off.add(pv.dataset.pv);
-        S.lyOff = [...off]; drawProviders(); changed();
-      } else if (pre) {
-        const ps = [...(L.provs || [])], k = pre.dataset.lypre, r = (p) => RANK[p.sync] || 0;
-        ps.sort((x, y) => (k === 'fast' ? (x.sync === 'plain') - (y.sync === 'plain') || r(x) - r(y) : r(y) - r(x)));
-        S.lyOrder = ps.map((p) => p.id); S.lyOff = k === 'synced' ? ps.filter((p) => p.sync === 'plain').map((p) => p.id) : [];
-        if (k === 'synced') S.lyPrefer = true;
-        drawProviders(); changed(); MH.toast('Lyrics order updated');
-      } else if (e.target.closest('#lyClear')) { L.clearCache(); MH.toast('Lyrics cache cleared'); }
-    });
-  };
+  L.loadProviders = (fresh) => (!fresh && L.pp) || (L.pp = MH.api('/api/muhae/lyrics/providers').then((j) => (L.provs = (j && j.providers) || [])).catch(() => { L.pp = null; return []; }));
+  const ordered = L.ordered = () => { const ps = L.provs || [], ord = S.lyOrder || []; return [...ord.map((id) => ps.find((p) => p.id === id)).filter(Boolean), ...ps.filter((p) => !ord.includes(p.id))]; };
+  L.summary = () => { const f = ordered().find((p) => !(S.lyOff || []).includes(p.id)); return f ? `${f.label} first, ${L.cfg('sync') === 'any' ? 'any sync' : L.cfg('sync') + ' sync'}` : 'Automatic'; };
   L.loadProviders();
 
   // Lyrics are requested the moment a track starts, whether or not the panel is open.
@@ -291,62 +291,59 @@
   MH.on('time', () => {
     const P = MH.player; if (S.lyPreload === false || !P.cur || prefetched === P.cur.id || !(a.duration > 0) || a.currentTime / a.duration < 0.2) return;
     prefetched = P.cur.id;
-    const n = P.shuffle ? null : P.queue[P.index + 1] || (P.repeat === 'all' ? P.queue[0] : null);
-    if (!n || n.id === P.cur.id || cache.has(cacheKey(n.id))) return;
-    const q = new URLSearchParams({ id: n.id, title: n.title || '', artist: n.artist || '', duration: Math.round(n.duration || 0) });
-    fetch('/api/muhae/lyrics/prefetch?' + q).catch(() => {});
+    if (P.shuffle) return;
+    const pv = provList(), n = L.cfg('pre'); if (pv && !pv.length) return;
+    for (let i = 1; i <= n; i++) {                           // next N tracks, same providers and options as a real lookup so the backend cache key matches
+      const t = P.queue[P.index + i] || (P.repeat === 'all' ? P.queue[(P.index + i) % P.queue.length] : null);
+      if (!t || t.id === P.cur.id || cache.has(cacheKey(t.id))) continue;
+      const q = new URLSearchParams({ id: t.id, title: t.title || '', artist: t.artist || '', duration: Math.round(t.duration || 0), opts: JSON.stringify(L.opts()) });
+      if (pv) q.set('providers', pv.join(','));
+      fetch('/api/muhae/lyrics/prefetch?' + q).catch(() => {});
+    }
   });
-  MH.on('settings', () => { if (visible) render(); });
+  MH.on('settings', () => { L.applyDisplay(wrap, box); if (visible) render(); });
 
   ['wheel', 'touchstart', 'pointerdown'].forEach((ev) => wrap.addEventListener(ev, () => { userUntil = performance.now() + 4000; }, { passive: true }));
   box.addEventListener('click', (e) => {
     const el = e.target.closest('[data-t]'); if (!el) return;
     if (lpFired) { lpFired = false; return; }
-    snap = false; userUntil = 0; MH.player.seek(Math.max(0, +el.dataset.t + off));
+    snap = false; userUntil = 0; MH.player.seek(Math.max(0, +el.dataset.t + off + L.cfg('offG')));
   });
   modeBtn.addEventListener('click', () => {
-    S.lyMode = MODES[(MODES.indexOf(S.lyMode) + 1) % 3]; MH.saveSettings(); render();
+    S.lyMode = S.lyMode === 'orig' ? 'both' : 'orig'; S.romanDefault = S.lyMode === 'both'; MH.saveSettings(); MH.emit('settings');
   });
-  const size = (d) => { S.lyFs = Math.max(18, Math.min(52, S.lyFs + d)); MH.saveSettings(); wrap.style.setProperty('--ly-fs', S.lyFs + 'px'); MH.emit('settings'); };
-  MH.$('#lyMinus').addEventListener('click', () => size(-4));
-  MH.$('#lyPlus').addEventListener('click', () => size(4));
 
   // ---------- QoL: toolbar, offset, translate, sources, actions ----------
   const $ = (id) => document.getElementById(id);
-  const trBtn = $('lyTr'), offGrp = $('lyOff'), offV = $('lyOffV'), alignBtn = $('lyAlign'), onlyBtn = $('lyOnly'), moreBtn = $('lyMore');
+  const trBtn = $('lyTr'), moreBtn = $('lyMore'), srcBtn = $('lySrc');
   const pill = document.createElement('button'); pill.className = 'ly-pill'; pill.textContent = 'Back to current line'; wrap.parentNode.appendChild(pill);
   pill.addEventListener('click', () => { userUntil = 0; snap = false; });
   let lpFired = false;
-  const fmtOff = () => (off > 0 ? '+' : '') + off.toFixed(1) + 's';
   const lang = () => S.lyLang || 'en';
   const provLabel = (id) => { const p = (L.provs || []).find((x) => x.id === id); return p ? p.label : id || ''; };
 
   function tools() {
     const ok = L.status === 'ok' && L.items.length, timed = ok && L.sync !== 'plain';
-    offGrp.hidden = !timed; offV.textContent = fmtOff(); offGrp.classList.toggle('nz', off !== 0);
     trBtn.hidden = !ok;
     const showTr = L.hasTr && (!L.trLang || L.trLang === lang());
     trBtn.textContent = busy === 'tr' ? 'Translating...' : showTr ? 'Translation' : 'Translate';
     trBtn.classList.toggle('on', showTr && !!S.lyTr); trBtn.setAttribute('aria-pressed', showTr ? String(!!S.lyTr) : 'false');
-    alignBtn.textContent = S.lyAlign === 'center' ? 'Center' : 'Left';
-    onlyBtn.classList.toggle('on', only); onlyBtn.setAttribute('aria-pressed', String(only));
+    moreBtn.classList.toggle('on', only || off !== 0);
+    L.timed = !!timed;
   }
   function setOffset(v) {
     off = Math.max(-10, Math.min(10, Math.round(v * 10) / 10));
-    const m = MH.store.get('lyOffs', {}); if (off) m[L.id] = off; else delete m[L.id];
+    const m = MH.store.get('lyOffs', {}); if (off && L.cfg('offMem')) m[L.id] = off; else delete m[L.id];
     const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 500)).forEach((x) => delete m[x]); MH.store.set('lyOffs', m);
     tools(); jump();
   }
-  $('lyOffM').addEventListener('click', () => setOffset(off - 0.1));
-  $('lyOffP').addEventListener('click', () => setOffset(off + 0.1));
-  offV.addEventListener('click', () => setOffset(0));
-  alignBtn.addEventListener('click', () => { S.lyAlign = S.lyAlign === 'center' ? 'left' : 'center'; MH.saveSettings(); MH.emit('settings'); });
+  L.offset = () => off; L.setOffset = setOffset; L.isOnly = () => only;
   function setOnly(v) {
     if (v === only) return;
     only = v; fsEl.toggleAttribute('data-ly-only', v); snap = true; tools();
     if (v) MH.toast('Press Esc to exit lyrics only');
   }
-  onlyBtn.addEventListener('click', () => setOnly(!only));
+  L.setOnly = setOnly;
   document.addEventListener('keydown', (e) => { if (only && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOnly(false); } }, true);
 
   // translation
@@ -364,6 +361,7 @@
     if (!n) { dirty = true; render(); return tr.some(Boolean) ? MH.toast('These lyrics are already in that language') : MH.toast('Translation is unavailable right now', 'err'); }
     items.trLang = L.trLang = lg; L.hasTr = true; S.lyTr = true; MH.saveSettings(); MH.emit('settings'); dirty = true; render();
   }
+  L.translate = translate;
   trBtn.addEventListener('click', () => {
     if (L.hasTr && (!L.trLang || L.trLang === lang())) { S.lyTr = !S.lyTr; MH.saveSettings(); MH.emit('settings'); } else translate();
   });
@@ -385,6 +383,18 @@
     setPick(t.id, was); busy = ''; dirty = true; render(); MH.toast('No other source has lyrics for this song', 'err');
   }
   function autoSource() { const t = MH.player.cur; if (!t) return; setPick(t.id, ''); start(t, true); }
+  // Switch this song to one specific provider; keeps the old pick if that provider has nothing.
+  async function useSource(id) {
+    const t = MH.player.cur; if (!t || busy) return;
+    const was = pickOf(t.id); busy = 'src:' + provLabel(id); dirty = true; render(); setPick(t.id, id);
+    const r = await request(t, true).p.catch(() => null);
+    if (!MH.player.cur || MH.player.cur.id !== t.id) { busy = ''; return; }
+    busy = '';
+    if (r && r.status === 'ok') { apply(r); return MH.toast('Lyrics from ' + provLabel(id)); }
+    setPick(t.id, was); dirty = true; render(); MH.toast(provLabel(id) + ' has no lyrics for this song', 'err');
+  }
+  L.useSource = useSource; L.autoSource = autoSource; L.pickedSource = () => (MH.player.cur ? pickOf(MH.player.cur.id) : ''); L.provLabel = provLabel;
+  L.busy = () => busy;
 
   function emptyHtml() {
     const t = MH.player.cur || {}, inst = /\b(instrumental|off vocal|karaoke)\b/i.test(t.title || '');
@@ -395,7 +405,7 @@
   function footHtml() {
     if (!L.source) return '';
     const picked = !!(MH.player.cur && pickOf(L.id));
-    return `<div class="ly-foot"><span>Lyrics source: ${MH.esc(provLabel(L.source))}</span><button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
+    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ly]'); if (!b) return;
@@ -413,7 +423,7 @@
       if (b.dataset.v !== 'ok') return o.done(null);
       const text = ta.value.trim(); if (!text) return MH.toast('Paste some lyrics first', 'err');
       b.disabled = true;
-      const j = await MH.api('/api/muhae/lyrics/local', { id: t.id, text, title: t.title, artist: t.artist }).catch(() => null);
+      const j = await MH.api('/api/muhae/lyrics/local', { id: t.id, text, title: t.title, artist: t.artist, opts: L.opts() }).catch(() => null);
       b.disabled = false;
       if (!j || !j.success) return MH.toast((j && j.error) || 'Could not save lyrics', 'err');
       o.done(true); setPick(t.id, 'local');
@@ -437,15 +447,18 @@
     a.href = 'https://github.com/fxra2heyj/MuHae/issues/new?title=' + encodeURIComponent('Wrong lyrics: ' + (t.title || '') + ' - ' + (t.artist || '')) + '&body=' + encodeURIComponent(body);
     a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   }
-  function menu(line, x, y, anchor) {
+  function actionItems(line) {
     const ok = L.status === 'ok' && L.items.length;
     const items = [];
     if (line && line.text) items.push({ label: 'Copy line', fn: () => copy(line.text, 'Line copied') });
     if (ok) items.push({ label: 'Copy all lyrics', fn: () => copy(allText(), 'Lyrics copied') });
     items.push({ label: ok ? 'Replace lyrics...' : 'Add lyrics...', fn: addLyrics }, { label: 'Try another source', fn: nextSource }, 'sep', { label: 'Report wrong lyrics', fn: report });
-    MH.menu(items, x, y, anchor);
+    return items;
   }
-  moreBtn.addEventListener('click', () => menu(null, 0, 0, moreBtn));
+  L.actionItems = actionItems;
+  const menu = (line, x, y, anchor) => MH.menu(actionItems(line), x, y, anchor);
+  moreBtn.addEventListener('click', () => L.openProps && L.openProps(moreBtn));
+  srcBtn.addEventListener('click', () => L.openSources && L.openSources(srcBtn));
   const lineOf = (e) => { const el = e.target.closest('.ly-line'); return el ? L.items[+el.dataset.i] : null; };
   box.addEventListener('contextmenu', (e) => { const l = lineOf(e); if (!l) return; e.preventDefault(); menu(l, e.clientX, e.clientY); });
   let lp = 0, lx = 0, ly = 0;
@@ -456,5 +469,5 @@
   box.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) > 10) clearTimeout(lp); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => box.addEventListener(ev, () => clearTimeout(lp)));
   tools();
-  wrap.style.setProperty('--ly-fs', S.lyFs + 'px');
+  L.applyDisplay(wrap, box);
 })();

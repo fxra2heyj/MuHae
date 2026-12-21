@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.8-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.1.9-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -139,7 +139,7 @@
     setTimeout(hide, opts.ms || (opts.action ? 5500 : 3200));
   };
 
-  const DEFAULTS = { quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, onboarded: false,
+  const DEFAULTS = { miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: true, miniTint: true, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
     perfMode: 'auto', fps: 'auto', viz: true, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
   MH.SETTINGS_V = 2;

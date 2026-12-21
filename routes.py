@@ -163,7 +163,7 @@ def register(app) -> None:
             return jsonify({"success": False, "error": "Title wajib diisi."}), 400
         import muhae_lyrics_hub as hub
         q = hub.make_query(title, artist, duration, video_id, data.get("album") or "")
-        payload = hub.lookup(q, data.get("providers") if isinstance(data.get("providers"), list) else None)
+        payload = hub.lookup(q, data.get("providers") if isinstance(data.get("providers"), list) else None, o=hub.opts_from(data.get("opts")))
         return jsonify(hub.response(payload, bool(data.get("include_ttml"))))
 
     @app.route("/api/muhae/romanize", methods=["POST"])

@@ -25,13 +25,19 @@ _HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; lyrics-client/1.0)", "Accept
 Line = dict[str, Any]
 
 
+ERR = __import__("threading").local()  # last HTTP problem on this thread; the lyrics hub reads it for its health record
+
+
 def _get(url: str, params: Optional[dict] = None) -> Optional[str]:
     """GET -> teks body atau None; tidak pernah melempar."""
     try:
         params = {k: v for k, v in (params or {}).items() if v not in (None, "", 0)}
         r = requests.get(url, params=params, headers=_HEADERS, timeout=HTTP_TIMEOUT)
+        if r.status_code != 200:
+            ERR.v = f"HTTP {r.status_code}"
         return r.text if r.status_code == 200 and r.text.strip() else None
-    except Exception:
+    except Exception as e:
+        ERR.v = type(e).__name__
         return None
 
 

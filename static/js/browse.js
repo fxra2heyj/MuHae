@@ -307,7 +307,7 @@
       rerun = () => run(q.value);
       if (!text) { data = null; chips.hidden = true; out.innerHTML = U.empty('search', 'Search MuHae', 'Find songs, albums, artists and playlists from YouTube Music.'); return; }
       ctl = new AbortController(); const sig = ctl.signal, e = encodeURIComponent(text), get = (u) => fetch(u, { signal: sig }).then((r) => r.json());
-      chips.hidden = true; out.innerHTML = `<div class="sk-grid one">${'<div class="sk sk-line"></div>'.repeat(8)}</div>`;
+      chips.hidden = true; out.innerHTML = U.skRows(8);
       try {
         const more = get('/api/muhae/search/all?q=' + e).catch(() => null);          // albums/artists/playlists/videos fold in when ready
         const s = await get('/api/muhae/search?q=' + e);

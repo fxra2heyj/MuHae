@@ -49,7 +49,9 @@
     if (!live) return;
     const c = lcfg(), st = mini.style;
     st.setProperty('--gl-tint', c.tint); st.setProperty('--gl-sh', c.shadow); st.setProperty('--gl-hl', c.highlight); st.borderRadius = c.radius + 'px';
-    live.update(c);
+    // The SVG lens runs on the CPU and re-runs on every frame the window paints (~0.5 MB each). While the lyrics / queue panel animates
+    // continuously that is 50-90 MB/s of I/O, so the bar drops to plain blur until the panel closes.
+    live.update(Object.assign({ lens: !(MH.panel && MH.panel.open) }, c));
   }
   function startLive() {
     if (live) return applyLive();
@@ -121,6 +123,7 @@
   };
   window.addEventListener('hashchange', preview);
   MH.on('glass', () => { applyConfig(); applyLive(); changed(); });
+  MH.on('panel', applyLive);
   MH.on('settings', () => { applyConfig(); sync(); });
   MH.on('track', () => { setTimeout(() => { sync(); changed(); }, 600); });
   $('#main').addEventListener('scroll', changed, { passive: true });
