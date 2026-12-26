@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import re
 import threading
 import time
@@ -248,6 +249,75 @@ def find_motion_artwork(title: str, artist: str, album: str = "", quality: str =
     return dict(val) if val else None
 
 
+# ---------------------------------------------------------------- halaman artis: logo + video
+
+def _wordmark_style(url: str) -> Optional[str]:
+    """"color" (their own colours: keep), "light"/"dark" (one tone, recoloured only to stay readable) or None."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(_session.get(url, timeout=_TIMEOUT).content)).convert("RGBA")
+        solid = im.getchannel("A").point(lambda v: 255 if v > 24 else 0)
+        box = solid.getbbox()
+        if not box or box[2] - box[0] < (box[3] - box[1]) * 1.3:   # no drawing, or a squarish symbol
+            return None
+        hist = im.convert("L").histogram(mask=solid)
+        total = sum(hist) or 1
+        dark, light = sum(hist[:90]) / total, sum(hist[170:]) / total
+        saturated = sum(im.convert("RGB").convert("HSV").getchannel("S").histogram(mask=solid)[90:]) / total
+        if saturated > 0.08 or (dark > 0.12 and light > 0.12):
+            return "color"
+        if total >= (box[2] - box[0]) * (box[3] - box[1]) * 0.8:
+            return None   # a one-colour filled box is a slab, not lettering
+        return "dark" if dark > light else "light"
+    except Exception:
+        return None
+
+
+def _artist_id(name: str) -> Optional[str]:
+    root = _catalog("search", {"term": name, "types": "artists", "limit": 3}, "us")
+    if root is None:
+        raise RuntimeError("Apple catalog unreachable")
+    for a in ((root.get("results") or {}).get("artists") or {}).get("data") or []:
+        if _norm((a.get("attributes") or {}).get("name") or "") == _norm(name):   # exact name only: never another artist
+            return a.get("id")
+    return None
+
+
+def _logo_url(art: dict) -> Optional[str]:
+    """Apple's trimmed colour wordmark as a transparent PNG."""
+    w, h, url = art.get("width") or 0, art.get("height") or 0, art.get("url") or ""
+    if not (w and h and url):
+        return None
+    url = url.replace("{w}", "900").replace("{h}", str(round(900 * h / w))).replace("{f}", "png").replace("{c}", "bb")
+    return url.replace("bb.jpg", "bb.png")
+
+
+def find_artist_visual(name: str) -> dict:
+    """{"logo", "style", "video"} from Apple Music; all None when Apple has nothing. Cached."""
+    key = ("artist", _norm(name))
+    hit, val = _cache_get(key)
+    if hit and val:
+        return val
+    val = {"logo": None, "style": None, "video": None}
+    try:
+        aid = _artist_id(name)
+        # the logo is missing from some storefronts, so try the artist's home markets too
+        for sf in ("us", "kr", "jp") if aid else ():
+            data = (_catalog(f"artists/{aid}", {"extend": "editorialVideo,editorialArtwork"}, sf) or {}).get("data") or [{}]
+            attrs = data[0].get("attributes") or {}
+            video = attrs.get("editorialVideo") or {}
+            val["video"] = val["video"] or _asset(video, "motionArtistWide16x9") or _asset(video, "motionArtistFullscreen16x9")
+            url = _logo_url((attrs.get("editorialArtwork") or {}).get("musicContentColorLogoTrimmed") or {})
+            val["style"] = _wordmark_style(url) if url else None
+            if val["style"]:
+                val["logo"] = url
+                break
+        _cache_put(key, val)
+    except Exception:
+        pass
+    return val
+
+
 # ---------------------------------------------------------------- proxy HLS
 
 def _allowed(url: str) -> bool:
@@ -337,6 +407,13 @@ def register_routes(app: Any) -> None:
                             "poster": m["poster"], "kind": m["kind"]})
         except Exception as e:
             return jsonify({"success": False, "found": False, "error": str(e)[:120]}), 500
+
+    @app.get("/api/muhae/artist-visual")
+    def muhae_artist_visual():  # type: ignore[no-untyped-def]
+        name = (request.args.get("name", "") or "").strip()[:120]
+        v = find_artist_visual(name) if name else {"logo": None, "video": None}
+        return jsonify({"success": True, "logo": v["logo"], "style": v.get("style"),
+                        "hls": _proxied(v["video"]["url"]) if v["video"] else None})
 
     @app.get(_PROXY_PATH)
     def muhae_motion_proxy():  # type: ignore[no-untyped-def]

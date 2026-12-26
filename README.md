@@ -23,7 +23,7 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 ## Install
 
-1. Download `MuHae-Setup-0.2.1-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.2.2-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
@@ -37,6 +37,10 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 - A compact mini player with its own options (tint, cover pulse and compact mode are off by default).
 - Queue, shuffle, repeat, autoplay, sleep timer, crossfade, a 10-band equalizer and loudness normalization.
 - Artist, album and playlist pages, a command palette on **Ctrl+K**, and offline downloads.
+
+**Artist pages**
+- The artist's own name logo and a moving background from Apple Music, when it has them.
+- A soft ambient light in the artist's colors that carries into the sidebar.
 
 **Lyrics**
 - Syllable-synced lyrics that are ready as soon as a song starts, from 14 providers that you can order in Settings.

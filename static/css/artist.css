@@ -85,3 +85,43 @@
 html.amb-on .sidebar::before { opacity: .17; }
 html[data-fx="lite"] .sidebar, html[data-fx="lite"] .sidebar::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .sidebar, .sidebar::before { transition: none; } }
+
+/* artist wordmark + hero video */
+.pg-logo { display: block; max-width: min(620px, 80vw, 100%); max-height: clamp(72px, 11vw, 168px); margin: 0 auto;
+  filter: drop-shadow(0 0 34px color-mix(in srgb, var(--amb) 70%, #fff)) drop-shadow(0 3px 10px rgba(0, 0, 0, .65)); animation: pg-logo-in .6s var(--ease) both; }
+.pg-logo.dark { filter: brightness(0) invert(1) drop-shadow(0 0 34px color-mix(in srgb, var(--amb) 70%, #fff)) drop-shadow(0 3px 10px rgba(0, 0, 0, .55)); }   /* black lettering on a dark hero */
+.pg.pale .pg-logo { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .75)) drop-shadow(0 0 22px rgba(0, 0, 0, .35)); }
+.pg.pale .pg-logo.light { filter: brightness(0) drop-shadow(0 0 24px rgba(255, 255, 255, .8)); }
+.pg.pale .pg-logo.dark { filter: drop-shadow(0 0 22px rgba(255, 255, 255, .9)); }
+@keyframes pg-logo-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+.pg-hvid { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(#000 50%, transparent 100%); mask-image: linear-gradient(#000 50%, transparent 100%); pointer-events: none; }
+.pg-hvid .cv-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; border-radius: 0; }
+
+/* live ambient light: three soft colour fields drifting behind the artist page (gradients + transform only, no blur filter) */
+.pg-artist { position: relative; isolation: isolate; }
+.pg-aura { position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 1300px; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.pg-aura i { position: absolute; width: 75%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen; opacity: .75; }
+.pg-aura i:nth-child(1) { left: -30%; top: 220px; background: radial-gradient(closest-side, color-mix(in srgb, var(--amb) 55%, #7c5cff), transparent); }
+.pg-aura i:nth-child(2) { right: -25%; top: 360px; background: radial-gradient(closest-side, color-mix(in srgb, var(--amb) 50%, #ff4d8d), transparent); }
+.pg-aura i:nth-child(3) { left: 18%; top: 560px; background: radial-gradient(closest-side, color-mix(in srgb, var(--amb) 50%, #22d3ee), transparent); opacity: .55; }
+.pg.pale .pg-aura { opacity: .35; }
+html[data-perf="full"] .pg-aura i { animation: pg-drift 14s ease-in-out infinite alternate; }
+html[data-perf="full"] .pg-aura i:nth-child(2) { animation-duration: 18s; animation-delay: -7s; }
+html[data-perf="full"] .pg-aura i:nth-child(3) { animation-duration: 22s; animation-delay: -11s; }
+@keyframes pg-drift { from { transform: translate3d(-6%, -5%, 0) scale(.9); } to { transform: translate3d(16%, 12%, 0) scale(1.18); } }
+
+/* the light carries on from the page into the sidebar: it enters from the shared edge */
+html.amb-on.amb-artist .sidebar::before { opacity: .62;
+  background: radial-gradient(120% 42% at 100% 30%, color-mix(in srgb, var(--amb) 60%, #7c5cff), transparent 100%), radial-gradient(110% 40% at 100% 78%, color-mix(in srgb, var(--amb) 65%, #ff4d8d), transparent 100%),
+    linear-gradient(270deg, var(--amb), transparent 90%); }
+html[data-perf="full"].amb-artist .sidebar::before { animation: pg-side 9s ease-in-out infinite alternate; }
+@keyframes pg-side { from { opacity: .42; } to { opacity: .68; } }
+html[data-fx="lite"] .pg-aura, html[data-perf="lite"] .pg-aura { display: none; }
+@media (prefers-reduced-motion: reduce) { .pg-aura i, .pg-logo, .amb-artist .sidebar::before { animation: none !important; } }
+.pg-hero .pg-himg { transition: opacity .6s var(--ease); }
+.pg-hero:has(.pg-hvid .cv-motion.on) .pg-himg { opacity: 0; }   /* no double exposure under the video's fade */
+html.amb-artist:has(.main.pg-pale) .sidebar::before { animation: none; opacity: .28; }
+
+/* sidebar icons and the active item take the open artist's accent, lightened so they stay readable on the dark sidebar */
+html.amb-artist .sidebar .ic { color: color-mix(in srgb, var(--amb-ac) 78%, #fff); transition: color .5s var(--ease); }
+html.amb-artist .sidebar .nav.active, html.amb-artist .sidebar .nav[aria-current="page"] { background: color-mix(in srgb, var(--amb-ac) 28%, transparent); }

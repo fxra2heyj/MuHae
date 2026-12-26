@@ -125,7 +125,7 @@
     if (!th) return MH.clearTint();
     tintOn = true; main.classList.add('pg-on'); main.classList.toggle('pg-pale', th.pale);
     main.style.setProperty('--pg-a', th.a); main.style.setProperty('--pg-b', th.b);
-    const de = document.documentElement; de.style.setProperty('--amb', th.a); de.classList.add('amb-on');
+    const de = document.documentElement; de.style.setProperty('--amb', th.a); de.style.setProperty('--amb-ac', th.vars['--ac']); de.classList.add('amb-on');
   };
   MH.clearTint = () => {
     if (!tintOn) return; tintOn = false; document.documentElement.classList.remove('amb-on');
@@ -174,6 +174,7 @@
     const mine = lib && lib.tracks ? prep(lib.tracks).filter((t) => t.artist.toLowerCase().includes(j.name.toLowerCase())).slice(0, 16) : [];
     const releases = [...j.albums, ...j.singles].filter((x) => x.id), latest = j.latest;
     const stats = [j.subscribers && j.subscribers + ' subscribers', j.monthly && String(j.monthly).replace(/ monthly.*/i, '') + ' monthly listeners'].filter(Boolean).join(' \u00b7 ');
+    const aura = '<div class="pg-aura" aria-hidden="true"><i></i><i></i><i></i></div>';
     const hero = `<div class="pg-hero ${wide ? 'wide' : 'sq'}" id="pgHero">${wide ? imgFade(j.banner, 'pg-himg', 0, j.avatar)
       : `${j.avatar ? imgFade(j.avatar, 'pg-blur') : ''}${j.avatar ? imgFade(j.avatar, 'pg-av', 0) : ''}`}
       <div class="pg-hero-in"><h1 id="pgName">${esc(j.name)}</h1>
@@ -194,10 +195,10 @@
     ].join('');
     const empty = !body.trim() ? U.empty('mic', 'Nothing here yet', `YouTube Music has no content for ${j.name}.`) : '';
     return {
-      html: `<div class="pg pg-artist${th && th.pale ? ' pale' : ''}" style="${th ? esc(th.style) : ''}">${bar(j.name)}${hero}<div class="pg-body">${skip(body)}${empty}</div></div>`,
+      html: `<div class="pg pg-artist${th && th.pale ? ' pale' : ''}" style="${th ? esc(th.style) : ''}">${aura}${bar(j.name)}${hero}<div class="pg-body">${skip(body)}${empty}</div></div>`,
       after() {
         const pg = root(); if (!pg) return;
-        MH.applyTint(th); stickyBar(pg, '#pgName'); fitTop(pg, top, tid);
+        MH.applyTint(th); stickyBar(pg, '#pgName'); fitTop(pg, top, tid); liven(pg, j.name);
         let last = cols(); const onResize = () => { if (!document.body.contains(pg)) return removeEventListener('resize', onResize); const c = cols(); if (c !== last) { last = c; fitTop(pg, top, tid); } };
         addEventListener('resize', onResize);
         const d = $('#pgDesc', pg); if (d && d.scrollHeight > d.clientHeight + 2) $('.pg-more', pg).hidden = false;
@@ -205,6 +206,35 @@
       },
     };
   };
+  // Logo wordmark, hero video (when the artist has one) and the live ambient light; all undone when the page goes away.
+  function liven(pg, name) {
+    const de = document.documentElement; let video = null, seen = true, gone = false;
+    const sync = () => video && video.play(seen && !document.hidden);
+    const ambient = (on) => { de.classList.toggle('amb-artist', on); MH.ambLive = on; MH.emit('ambient'); };
+    const leave = () => {
+      if (gone || $('#view').contains(pg)) return;   // the old page may live on for a moment as a transition ghost
+      gone = true; obs.disconnect(); document.removeEventListener('visibilitychange', sync); if (video) video.stop();
+      if (!$('#view .pg-artist')) ambient(false);
+    };
+    const obs = new MutationObserver(leave); obs.observe($('#view'), { childList: true, subtree: true });
+    ambient(true);
+    MH.api('/api/muhae/artist-visual?name=' + enc(name)).then((v) => {
+      if (gone || !v || !v.success) return;
+      if (v.logo) {
+        const im = new Image(); im.className = 'pg-logo ' + (v.style || 'color'); im.alt = name; im.referrerPolicy = 'no-referrer';
+        im.onload = () => { const h = $('#pgName', pg); if (h && !gone) { h.textContent = ''; h.appendChild(im); } };   // text name stays until the logo really loaded
+        im.src = v.logo;
+      }
+      const hero = $('#pgHero', pg);
+      if (v.hls && hero && MH.videoLayer && MH.settings.motion !== false && !MH.lite()) {
+        const host = document.createElement('div'); host.className = 'pg-hvid'; hero.insertBefore(host, $('.pg-hero-in', hero));
+        video = MH.videoLayer(host, false); video.start(v.hls, !document.hidden);
+        document.addEventListener('visibilitychange', sync);
+        new IntersectionObserver(([e]) => { if (!gone) { seen = e.isIntersecting; sync(); } }).observe(hero);
+      }
+    }).catch(() => {});
+  }
+
   A.aboutmore = (el) => { const d = $('#pgDesc'), on = d.classList.toggle('open'); el.textContent = on ? 'Less' : 'More'; el.setAttribute('aria-expanded', String(on)); };
 
   // ================= album =================

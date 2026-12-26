@@ -57,6 +57,7 @@
     return api;
   }
 
+  MH.videoLayer = layer;   // the artist page reuses it for the hero video
   const fsL = layer(MH.$('#fsCoverWrap'), false), miniL = layer(MH.$('#miniCv'), true);
   const on = (kind) => S.motion !== false && !MH.lite() && (kind === 'fs' || S.motionMini === true);
 
