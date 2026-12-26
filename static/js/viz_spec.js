@@ -56,6 +56,7 @@
     R('nationParticles', 'Nation', 'Nation: particle amount', 'Fewer are drawn on Balanced and Lite.', 0, 300, 10, 100),
     R('nationPSize', 'Nation', 'Nation: particle size', 'Size of each particle.', 25, 300, 5, 100),
     R('nationPSpeed', 'Nation', 'Nation: particle speed', 'How fast particles drift out. They speed up with the bass.', 25, 300, 5, 100),
+    W('nationCover', 'Nation', 'Nation: match album cover colors', 'Layers 2 to 8 take their colors from the current cover. The custom colors below are not used while this is on.', false),
     C('nationC1', 'Nation', 'Nation: layer 1 color', 'Front layer.', '#ffffff'),
     C('nationC2', 'Nation', 'Nation: layer 2 color', 'Color of layer 2.', '#ffff00'),
     C('nationC3', 'Nation', 'Nation: layer 3 color', 'Color of layer 3.', '#ff0000'),

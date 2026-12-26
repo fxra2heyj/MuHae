@@ -2,8 +2,8 @@
   'use strict';
   // Settings sub-page for the audio visualizer: master switch, live preview, presets, searchable grouped controls.
   const MH = window.MH, S = MH.settings, V = MH.VIZ, esc = MH.esc, $ = MH.$;
-  const GROUPS = ['Style', 'Reactivity', 'Geometry', 'Color', 'Behaviour', 'Performance', 'Nation'];
-  const NT_PREV = () => `<div class="nt-prev" data-g="Nation"><div class="nt-stage" id="ntStage"><div class="nt-disc">${MH.ic('note')}</div></div></div>`;
+  const GROUPS = ['Style', 'Reactivity', 'Geometry', 'Color', 'Behaviour', 'Performance'];
+  const NT_PREV = () => `<div class="nt-prev"><div class="nt-stage" id="ntStage"><div class="nt-disc">${MH.ic('note')}</div></div></div>`;
   const fmt = (sp, v) => (sp.k === 'vizSpinSpeed' ? (v ? String(v) : 'Off') : v + (sp.u || ''));
   let tm = 0;
   const emitSoon = () => { if (!tm) tm = requestAnimationFrame(() => { tm = 0; MH.emit('settings'); }); };
@@ -24,11 +24,21 @@
       <div class="vz-prev"><div class="vz-stage"><div class="vz-cover" id="vzCover">${MH.ic('note')}</div></div><div class="vz-cap" id="vzCap"></div></div>
       <div class="vz-bar" id="vzBar">${chips}<span class="grow"></span><button class="btn ghost" id="vzReset">Reset to defaults</button></div>
       <label class="searchbox">${MH.ic('search')}<input id="vzQ" type="search" placeholder="Search visualizer settings" autocomplete="off" aria-label="Search visualizer settings"></label>
-      <div id="vzList">${GROUPS.map((g) => `${g === 'Nation' ? NT_PREV() : ''}<div class="sgroup-l" data-g="${g}">${g}</div><div class="slist" data-g="${g}">${V.SPEC.filter((s) => s.g === g).map(row).join('')}</div>`).join('')}</div><div class="vz-bar"><span class="grow"></span><button class="btn ghost" id="ntReset">Reset Nation to default</button></div><p class="set-empty" id="vzNone" hidden>No visualizer settings match your search.</p></div>`;
+      <div id="vzList">${GROUPS.map((g) => `<div class="sgroup-l" data-g="${g}">${g}</div><div class="slist" data-g="${g}">${V.SPEC.filter((s) => s.g === g).map(row).join('')}</div>`).join('')}</div><p class="set-empty" id="vzNone" hidden>No visualizer settings match your search.</p></div>`;
   }
-  function bind(root) {
+  // Nation has its own page: same rows and search, none of the classic visualizer's controls
+  const ntRows = () => V.SPEC.filter((s) => s.g === 'Nation' && s.k !== 'nation').map((s) => row({ ...s, l: s.l.replace(/^Nation: (.)/, (m, c) => c.toUpperCase()) })).join('');
+  function nationHtml() {
+    return `<div class="vz-page"><div class="slist vz-master"><div class="srow"><span class="tile t-purple">${MH.ic('disc')}</span><div class="srow-t"><b>Nation visualizer</b><span>Round cover with a layered ring in the full-screen player. It takes the audio visualizer's place while on.</span></div><div class="srow-c">${sw('nation', !!S.nation, 'Nation visualizer')}</div></div></div>
+      ${NT_PREV()}
+      <div class="vz-bar"><span class="grow"></span><button class="btn ghost" id="ntReset">Reset to defaults</button></div>
+      <label class="searchbox">${MH.ic('search')}<input id="vzQ" type="search" placeholder="Search Nation settings" autocomplete="off" aria-label="Search Nation settings"></label>
+      <div class="slist" data-g="Nation">${ntRows()}</div><p class="set-empty" id="vzNone" hidden>No Nation settings match your search.</p></div>`;
+  }
+  function bind(root, nation) {
     const pg = root.querySelector('.vz-page'), cap = $('#vzCap'), q = $('#vzQ');
     const capText = () => {
+      if (!cap) return;
       cap.textContent = !MH.viz.wants() ? (S.viz === false ? 'The visualizer is switched off. The preview still shows your settings.' : 'The visualizer is off in Lite mode. The preview still shows your settings.')
         : MH.player.playing ? 'Live: reacting to the song that is playing.' : 'Sample spectrum. Play a song to see it react to the real audio.';
     };
@@ -56,19 +66,19 @@
       else if (t.matches('input[type=color][data-vk]')) put(t.dataset.vk, t.value);
     });
     pg.addEventListener('change', (e) => { if (e.target.matches('select[data-vk]')) put(e.target.dataset.vk, e.target.value); });
-    $('#vzReset').addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k !== 'viz' && !k.startsWith('nation')) S[k] = V.DEF[k]; }); MH.saveSettings(); MH.refreshRoute(); emitSoon(); });
-    $('#ntReset').addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k.startsWith('nation') && k !== 'nation') S[k] = V.DEF[k]; }); MH.saveSettings(); fill(); emitSoon(); });
+    $('#vzReset')?.addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k !== 'viz' && !k.startsWith('nation')) S[k] = V.DEF[k]; }); MH.saveSettings(); MH.refreshRoute(); emitSoon(); });
+    $('#ntReset')?.addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k.startsWith('nation') && k !== 'nation') S[k] = V.DEF[k]; }); MH.saveSettings(); fill(); emitSoon(); });
     q.addEventListener('input', () => {
       const t = q.value.trim().toLowerCase(); let any = false;
       pg.querySelectorAll('.vz-row').forEach((r) => { const ok = !t || r.dataset.t.includes(t); r.hidden = !ok; any = any || ok; });
-      pg.querySelectorAll('.slist[data-g]').forEach((l) => { const has = !!l.querySelector('.vz-row:not([hidden])'); l.hidden = !has; l.previousElementSibling.hidden = !has; });
-      $('#vzNone').hidden = any; pg.querySelector('.nt-prev').hidden = !!t;
+      pg.querySelectorAll('.slist[data-g]').forEach((l) => { const has = !!l.querySelector('.vz-row:not([hidden])'); l.hidden = !has; if (!nation) l.previousElementSibling.hidden = !has; });
+      $('#vzNone').hidden = any; const pv = pg.querySelector('.nt-prev'); if (pv) pv.hidden = !!t;
     });
+    if (nation) { MH.nation.preview.mount($('#ntStage')); return; }
     MH.on('state', capText);
     sync();
     MH.vizPreview.mount($('#vzCover'));
-    MH.nation.preview.mount($('#ntStage'));
   }
-  const index = () => V.SPEC.map((s) => ({ page: 'viz', icon: 'eq', title: s.l, sum: s.s, where: 'Audio visualizer settings' }));
-  MH.vizUi = { html, bind, index };
+  const index = () => V.SPEC.map((s) => (s.g === 'Nation' ? { page: 'nation', icon: 'disc', title: s.l, sum: s.s, where: 'Nation visualizer settings' } : { page: 'viz', icon: 'eq', title: s.l, sum: s.s, where: 'Audio visualizer settings' }));
+  MH.vizUi = { html, nationHtml, bind, index };
 })();

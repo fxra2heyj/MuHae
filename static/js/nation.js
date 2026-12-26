@@ -11,6 +11,21 @@
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.documentElement.dataset.safe;
   const fpsOpt = () => { let m = S.vizFps === 'auto' ? 0 : +S.vizFps || 0; if (tier() === 'lite') m = Math.min(m || 30, 30); return m ? { maxFps: m } : undefined; };
 
+  // "match album cover": layers 2..8 are shades around the cover's accent color, the front one stays white
+  const HUE = [0, 0, -16, 16, -32, 32, -48, 48], LIT = [100, 82, 68, 58, 50, 42, 62, 74];
+  let palKey = '', palCols = null;
+  function coverColor(l) {
+    const p = S.nationCover && l && MH.palette;
+    if (!p || !p.accent) return S['nationC' + (l + 1)];
+    if (p.accent !== palKey) {
+      const [r, gr, b] = p.accent.split(',').map((v) => v / 255), max = Math.max(r, gr, b), min = Math.min(r, gr, b), d = max - min;
+      const h = !d ? 0 : 60 * (max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4);
+      const sat = !d || p.neutral ? 0 : Math.max(55, 100 * d / (1 - Math.abs(max + min - 1)));
+      palKey = p.accent; palCols = LIT.map((li, i) => `hsl(${Math.round(h + HUE[i] + 360) % 360}, ${Math.round(sat)}%, ${li}%)`);
+    }
+    return palCols[l];
+  }
+
   // ---- one ring. host = the element the canvas goes into; its width is the cover slot ----
   function Ring(host) {
     const cv = document.createElement('canvas'); cv.className = 'nt-cv'; cv.setAttribute('aria-hidden', 'true'); host.prepend(cv);
@@ -99,7 +114,7 @@
         g.lineTo(0, Y[NPT - 1]);
         for (let i = NPT - 2; i > 0; i--) g.quadraticCurveTo(-X[i], Y[i], -(X[i] + X[i - 1]) / 2, (Y[i] + Y[i - 1]) / 2);
         g.closePath();
-        const col = S['nationC' + (l + 1)];
+        const col = coverColor(l);
         g.fillStyle = col; g.shadowColor = col; g.shadowBlur = q === 'full' ? 25 * s * dpr * S.nationGlow / 100 : 0; g.fill();
       }
       g.restore();
@@ -140,6 +155,7 @@
   }
   const resync = () => { was = ''; stop(); sync(); preview(); };
   btn.addEventListener('click', () => { S.nation = !S.nation; MH.saveSettings(); MH.emit('settings'); });
+  MH.on('palette', () => { if (still()) resync(); });   // a running ring picks new colors up on its next frame
   MH.on('state', sync); MH.on('track', sync); MH.on('settings', resync); MH.on('perf', resync);
   document.addEventListener('visibilitychange', sync);
   new MutationObserver(sync).observe(fs, { attributes: true, attributeFilter: ['hidden', 'data-side'] });

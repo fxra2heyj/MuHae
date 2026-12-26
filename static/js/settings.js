@@ -51,6 +51,7 @@
       { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Animation smoothness. Auto follows your display' + (MH.perf ? ' (detected ' + MH.perf.hz + ' Hz)' : '') + '. Higher frame rates use more CPU and GPU. Balanced is capped at 60, Lite at 30.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
       { kind: 'toggle', key: 'viz', icon: 'eq', title: 'Audio visualizer', sum: 'A spectrum that moves with the music around the album cover in the full-screen player. Spectrum, equalizer, waveform.' },
       { kind: 'link', to: 'viz', icon: 'eq', title: 'Audio visualizer settings', sum: 'Style, impact, geometry, color, presets and a live preview.' },
+      { kind: 'link', to: 'nation', icon: 'disc', title: 'Nation visualizer', sum: 'The Trap Nation style ring, with its own colors, motion and particles.' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
       { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
@@ -69,7 +70,7 @@
   if (MH.miniItems) PAGES.appearance.items.push(...MH.miniItems);   // mini.js
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
   const glassItems = () => [{ kind: 'sliders', title: 'Liquid glass', sum: '' }];
-  const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() }, viz: { title: 'Audio visualizer', raw: true, items: [{ kind: 'viz' }] } }, PAGES);
+  const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() }, viz: { title: 'Audio visualizer', raw: true, items: [{ kind: 'viz' }] }, nation: { title: 'Nation visualizer', raw: true, items: [{ kind: 'nation' }] } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
   const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
@@ -79,6 +80,7 @@
 
   function itemHtml(it) {
     if (it.kind === 'viz') return MH.vizUi.html();
+    if (it.kind === 'nation') return MH.vizUi.nationHtml();
     if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'care') return MH.care.html(it.page);
     if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
@@ -133,7 +135,7 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' || arg === 'viz' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
+      const back = arg === 'glass' || arg === 'viz' || arg === 'nation' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
       return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div>${page.raw ? page.items.map(itemHtml).join('') : `<div class="slist">${page.items.map(itemHtml).join('')}</div>`}</div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
@@ -174,7 +176,7 @@
       f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
       $('#logoReset').addEventListener('click', () => { set('appLogo', ''); $('#logoPrev').src = MH.DEFAULT_ICON; });
     }
-    if (arg === 'viz') MH.vizUi.bind(root);
+    if (arg === 'viz' || arg === 'nation') MH.vizUi.bind(root, arg === 'nation');
     if (arg === 'desktop') bindDesktop(root);
     if (arg === 'recovery') MH.recovery.bind(root);
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
