@@ -259,27 +259,30 @@
   function clearInline() {
     ['clipPath', 'opacity', 'background'].forEach((k) => { fs.style[k] = ''; });
     fsBg.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = '';
-    fsSide.style.opacity = ''; fsSide.style.transform = '';
+    fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.opacity = '';
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
   function measure() {
     clearInline();
     const m = mini.getBoundingClientRect(), mc = miniCover.getBoundingClientRect(), fc = fsCover.getBoundingClientRect();
-    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0, cr: parseFloat(getComputedStyle(miniCover).borderTopLeftRadius) || 8, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1 };
+    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0, cr: parseFloat(getComputedStyle(miniCover).borderTopLeftRadius) || 8, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1, has: fc.width > 0 };
   }
   function apply(p) {
     const q = clamp01(p);
     if (MH.lite() || !geo) { fs.style.opacity = q; return; }
-    const g = geo, ip = 1 - q, sc = 1 - (1 - g.s) * ip;
+    const g = geo, ip = 1 - q;
+    // size and x lead y, so the cover drops into the thumb from above instead of sweeping over the mini bar controls
+    const ix = 1 - Math.pow(q, 2.4), iy = 1 - Math.pow(q, 1.5), sc = 1 - (1 - g.s) * ix;
     fs.style.background = 'transparent';   // the real mini bar shows through while the pill expands: no pop
     fs.style.clipPath = `inset(${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px round ${g.rad * clamp01(1 - q * 1.6)}px)`;
-    fsBg.style.opacity = clamp01(q / 0.15);   // reference: colour wash is already there on the first grown frame
+    fsBg.style.opacity = clamp01(q / (target ? 0.15 : 0.5));   // closing: the mini bar shows through gradually
+    if (g.has) miniCover.style.opacity = 0;   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     fsCover.style.transformOrigin = '0 0';
-    fsCover.style.transform = `translate3d(${g.dx * ip}px,${g.dy * ip}px,0) scale(${sc})`;
-    fsCover.style.borderRadius = `${(g.cr * ip + 14 * q) / sc}px`;
+    fsCover.style.transform = `translate3d(${g.dx * ix}px,${g.dy * iy}px,0) scale(${sc})`;
+    fsCover.style.borderRadius = `${(g.cr * ix + 14 * (1 - ix)) / sc}px`;
     const out = target === 0;   // collapse: content is gone within the first ~40ms; open: it lands once the sheet is ~40% grown
     kidsEls().forEach((el, i) => {
-      const e = out ? clamp01((q - 0.7) / 0.3) : 1 - Math.pow(1 - clamp01((q - 0.4 - i * 0.03) / 0.45), 3);
+      const e = out ? clamp01((q - 0.6) / 0.4) : 1 - Math.pow(1 - clamp01((q - 0.4 - i * 0.03) / 0.45), 3);
       el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14}px,0)`;
     });
   }
@@ -297,7 +300,7 @@
   function stepFrame(dt) {
     // reference video: open ~230ms to near-full + settle (decelerating, no overshoot); close ~170ms. Critically damped springs; Balanced is snappier.
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
-    const k = (target ? 320 : 700) * bal, c = 2 * Math.sqrt(k) * (target ? 0.95 : 1), n = Math.ceil(dt * 240), h = dt / n;
+    const k = (target ? 320 : 230) * bal, c = 2 * Math.sqrt(k) * (target ? 0.95 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();

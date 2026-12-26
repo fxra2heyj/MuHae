@@ -49,16 +49,20 @@
     if (!G) return;
     const on = !!S.loudNorm; if (G.loud === on) return; G.loud = on;
     const last = G.f[9]; last.disconnect(); last.connect(on ? G.comp : G.ctx.destination);
-    if (AN && G.tap) last.connect(AN);   // disconnect() above dropped the visualizer tap
+    if (AN && G.tap) { last.connect(AN); last.connect(LP); }   // disconnect() above dropped the visualizer tap
   }
   // Visualizer tap: an analyser hanging off the master (post-EQ, both crossfade decks). Connected only while the visualizer runs.
-  let AN = null;
+  let AN = null, LP = null;
   fx.tap = (on) => {
     if (on && !G && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) ensure();   // never route audio into a context that autoplay rules would keep silent
     if (!G) return null;
-    if (!AN) { AN = G.ctx.createAnalyser(); AN.fftSize = 512; AN.smoothingTimeConstant = 0.8; AN.minDecibels = -85; AN.maxDecibels = -25; }
-    if (on && !G.tap) { G.f[9].connect(AN); G.tap = true; resume(); }
-    else if (!on && G.tap) { try { G.f[9].disconnect(AN); } catch (_) { /* already gone */ } G.tap = false; }
+    if (!AN) { AN = G.ctx.createAnalyser(); AN.fftSize = 512; AN.smoothingTimeConstant = 0.6; AN.minDecibels = -85; AN.maxDecibels = -25;
+      // kick/bass path: low-passed waveform, far sharper in time than the FFT bins
+      LP = G.ctx.createBiquadFilter(); LP.type = 'lowpass'; LP.frequency.value = 110;
+      AN.bass = G.ctx.createAnalyser(); AN.bass.fftSize = 1024; LP.connect(AN.bass);
+    }
+    if (on && !G.tap) { G.f[9].connect(AN); G.f[9].connect(LP); G.tap = true; resume(); }
+    else if (!on && G.tap) { try { G.f[9].disconnect(AN); G.f[9].disconnect(LP); } catch (_) { /* already gone */ } G.tap = false; }
     return AN;
   };
   fx.loudness = () => !!S.loudNorm;

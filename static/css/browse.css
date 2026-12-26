@@ -61,7 +61,9 @@ body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 .sec-link { color: var(--mu); font-size: 13px; font-weight: 600; } .sec-link:hover { color: var(--tx); }
 
 /* home */
-.page-h.home-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page-h.home-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.home-h > div { display: flex; align-items: center; gap: 8px; line-height: 1; }
+.home-h > div > .ib { margin-right: -7px; }   /* icon edge lines up with "Show all" */
 .home-h .upd { color: var(--mu); font-size: 12.5px; margin-right: 10px; }
 .home-h .ib.spin .ic { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

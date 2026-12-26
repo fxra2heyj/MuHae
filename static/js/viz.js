@@ -53,11 +53,24 @@
   function tapReq(who, on) {
     on ? owners.add(who) : owners.delete(who);
     const want = owners.size > 0;
-    if (want !== tapped) { tapped = want; if (want) { an = MH.fx && MH.fx.tap(true) || null; } else { if (MH.fx && MH.fx.tap) MH.fx.tap(false); } }
+    if (want !== tapped || (want && !an)) { tapped = want; if (want) { an = MH.fx && MH.fx.tap(true) || null; } else { if (MH.fx && MH.fx.tap) MH.fx.tap(false); } }
     return an;
   }
   const bLo = new Float32Array(NB), bHi = new Float32Array(NB);
   const F = { B: new Float32Array(NB), bass: 0, kick: 0, en: 0, avg: 0, kickAt: 0, hit: false, stamp: -1 };
+  const wave = new Float32Array(1024), K = { peak: 0, avg: 0, prev: 0, at: 0 };
+  // level is relative to the recent peak, so quiet and loud masters (and volume) react alike
+  // RMS of the waveform's slope: favours the kick's pitch sweep over a sustained sub, so ducked (sidechained) bass still hits
+  function kickLevel(x, sr) {
+    let sq = 0; for (let i = 1; i < x.length; i++) { const d = x[i] - x[i - 1]; sq += d * d; }
+    return Math.sqrt(sq / (x.length - 1)) * sr / (2 * Math.PI * 80);   // 1:1 with plain RMS at 80 Hz
+  }
+  function kickStep(s, rms, dt, now) {
+    s.peak = Math.max(rms, s.peak * Math.exp(-dt * 0.6), 0.04);
+    const lvl = rms / s.peak, hit = lvl > 0.55 && lvl - s.prev > 0.12 && lvl > s.avg * 1.2 && now - s.at > 140;
+    s.avg += (lvl - s.avg) * (1 - Math.exp(-dt * 3)); s.prev = lvl; if (hit) s.at = now;
+    return { lvl, hit };
+  }
   function bandsFor() {
     const sr = an.context.sampleRate, nb = an.frequencyBinCount, key = sr + '|' + nb; if (key === bKey) return; bKey = key;
     if (!bytes || bytes.length !== nb) bytes = new Uint8Array(nb);
@@ -84,7 +97,13 @@
     } else B.fill(0);
     let bs = 0, en = 0; for (let b = 0; b < 8; b++) bs += B[b]; for (let b = 0; b < NB; b++) en += B[b];
     F.bass = bs / 8; F.en = en / NB;
-    if (mode) {
+    if (mode === 1 && an.bass) {
+      an.bass.getFloatTimeDomainData(wave);
+      const r = kickStep(K, kickLevel(wave, an.context.sampleRate), dt, now);
+      F.bass = r.lvl * r.lvl;   // squared: more contrast between the hit and the gap
+      for (let b = 0; b < 8; b++) B[b] = cl(B[b] * (0.45 + 0.8 * F.bass), 0, 1);
+      if (r.hit) { F.kick = 0.6 + 0.4 * r.lvl; F.hit = true; }
+    } else if (mode) {
       F.avg += (F.bass - F.avg) * (1 - Math.exp(-dt * 1.4));
       if (F.bass > F.avg * 1.2 + 0.05 && F.bass > 0.22 && now - F.kickAt > 160) { F.kickAt = now; F.kick = Math.max(F.kick, Math.min(1, 0.55 + F.bass * 0.6)); F.hit = true; }
     }

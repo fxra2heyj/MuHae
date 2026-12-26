@@ -4,7 +4,7 @@
           ~165ms ~97% x 90%; ~230ms full; cover settles ~330ms. Decelerating (ease-out), no overshoot.
           Corner radius leaves by ~40% progress. Cover rides inside the sheet (FLIP from the mini cover, transform only).
           Title/controls/lyrics fade in (+14px rise, 30ms stagger) only once the sheet is ~40% grown (~100ms).
-   CLOSE  reverse shape, shorter (~170ms), content gone in the first ~40ms, sheet shrinks back into the pill. Page behind untouched.
-   Impl: playerui.js spring on MH.frame (open k=320, close k=700, critically damped, x1.5 on Balanced; Lite = 150ms fade). */
+   CLOSE  reverse shape, ~330ms so the morph reads; cover lands on the thumb from above (size/x lead y). Page behind untouched.
+   Impl: playerui.js spring on MH.frame (open k=320, close k=230, critically damped, x1.5 on Balanced; Lite = 150ms fade). */
 body.fs-morph .fs { will-change: clip-path, opacity; }
 body.fs-morph .fs-bg, body.fs-morph .fs-cover, body.fs-morph .fs-info > *, body.fs-morph .fs-top, body.fs-morph .fs-foot, body.fs-morph .fs-side { will-change: transform, opacity; }

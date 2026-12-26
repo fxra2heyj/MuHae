@@ -70,8 +70,8 @@
   const skCmp = () => `<div class="sk-cmp">${sk('', 'width:48px;height:48px;border-radius:6px;flex:none')}<div class="sk-lines">${sk('', 'width:70%;height:12px')}${sk('', 'width:45%;height:10px')}</div></div>`;
   const skRow = () => `<div class="sk-trow">${sk('', 'width:44px;height:44px;border-radius:6px')}<div class="sk-lines">${sk('', 'width:42%;height:12px')}${sk('', 'width:26%;height:10px')}</div></div>`;
   const rep = (f, n) => Array.from({ length: n }, () => f()).join('');
-  const skCars = () => `<div class="car-wrap sk-car"><div class="car">${rep(skCard, 8)}</div></div>`;
-  const skCmpCar = () => `<div class="car-wrap sk-car"><div class="cmp-grid g4 car">${rep(skCmp, 20)}</div></div>`;
+  const skCars = () => `<div class="car-wrap sk-car no-scroll"><div class="car">${rep(skCard, 8)}</div></div>`;
+  const skCmpCar = () => `<div class="car-wrap sk-car no-scroll"><div class="cmp-grid g4 car">${rep(skCmp, 20)}</div></div>`;
   const skRows = (n = 8) => `<div class="tlist sk-rows">${rep(skRow, n)}</div>`;
   const skLib = (inner, btns) => `<div class="lib-bar sk-libbar">${sk('', 'width:280px;height:36px;border-radius:10px')}${sk('', 'width:150px;height:36px;border-radius:10px')}<span class="grow"></span>${btns ? sk('', 'width:196px;height:36px;border-radius:10px') : ''}</div><div class="sk-count">${sk('', 'width:90px;height:10px')}</div><div>${inner}</div>`;
   const pgWrap = (cls, inner) => `<div class="page"><div class="pg ${cls} sk-pg">${inner}</div></div>`;
@@ -345,7 +345,11 @@
   A.retry = () => { homeCache = null; render(); };
   A.settings = () => { location.hash = '#/settings/account'; };
   const scrollCar = (el, d) => { const c = el.parentElement.querySelector('.car'); c.scrollBy({ left: d * c.clientWidth * 0.85, behavior: MH.lite() ? 'auto' : 'smooth' }); };
+  // re-check arrows/fade when a row changes size (window resize, collapsed section reopened)
+  const carRO = new ResizeObserver((es) => es.forEach((e) => carState(e.target)));
+  MH.carState = carState;
   function carState(c) {
+    carRO.observe(c);
     const w = c.parentElement, max = c.scrollWidth - c.clientWidth - 2;
     w.classList.toggle('at-start', c.scrollLeft < 2); w.classList.toggle('at-end', c.scrollLeft > max); w.classList.toggle('no-scroll', max < 0);
   }

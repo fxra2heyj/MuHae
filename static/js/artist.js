@@ -236,7 +236,7 @@
         if (by && by.id) MH.api('/api/muhae/artist/' + enc(by.id)).then((a) => {
           const more = a && a.success ? [...a.albums, ...a.singles].filter((x) => x.id && x.id !== id).slice(0, 14) : [], box = $('#alMore', pg);
           if (more.length && box) box.innerHTML = sec(`More by ${esc(by.name)}`, car(more.map(albumCard).join('')), `<a class="sec-more" href="#/artist/${enc(by.id)}">Show all${ic('right')}</a>`);
-          if (box) $$('.car', box).forEach((c) => { const w = c.parentElement; w.classList.add('at-start'); w.classList.toggle('no-scroll', c.scrollWidth <= c.clientWidth + 2); });
+          if (box) $$('.car', box).forEach(MH.carState);
         }).catch(() => {});
       },
     };
