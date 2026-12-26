@@ -27,13 +27,22 @@
       <div id="vzList">${GROUPS.map((g) => `<div class="sgroup-l" data-g="${g}">${g}</div><div class="slist" data-g="${g}">${V.SPEC.filter((s) => s.g === g).map(row).join('')}</div>`).join('')}</div><p class="set-empty" id="vzNone" hidden>No visualizer settings match your search.</p></div>`;
   }
   // Nation has its own page: same rows and search, none of the classic visualizer's controls
-  const ntRows = () => V.SPEC.filter((s) => s.g === 'Nation' && s.k !== 'nation').map((s) => row({ ...s, l: s.l.replace(/^Nation: (.)/, (m, c) => c.toUpperCase()) })).join('');
+  const NT_SECTIONS = [
+    ['Cover', 'Size CoverSpin Pulse Shake'],
+    ['Reaction to sound', 'Sens Range BassStart Span Smooth Spatial'],
+    ['Layers', 'Layers Height Sharp Reach Gap Delay Style Line Opacity Glow Spin'],
+    ['Colors', 'Cover C1 C2 C3 C4 C5 C6 C7 C8'],
+    ['Particles', 'Particles PSize PSpeed PBoost POpacity PColor'],
+  ];
+  const ntRows = () => NT_SECTIONS.map(([title, keys]) => `<div class="sgroup-l">${title}</div><div class="slist" data-g="Nation">${keys.split(' ').map((k) => {
+    const s = V.BY['nation' + k]; return row({ ...s, l: s.l.replace(/^Nation: (.)/, (m, c) => c.toUpperCase()) });
+  }).join('')}</div>`).join('');
   function nationHtml() {
     return `<div class="vz-page"><div class="slist vz-master"><div class="srow"><span class="tile t-purple">${MH.ic('disc')}</span><div class="srow-t"><b>Nation visualizer</b><span>Round cover with a layered ring in the full-screen player. It takes the audio visualizer's place while on.</span></div><div class="srow-c">${sw('nation', !!S.nation, 'Nation visualizer')}</div></div></div>
       ${NT_PREV()}
       <div class="vz-bar"><span class="grow"></span><button class="btn ghost" id="ntReset">Reset to defaults</button></div>
       <label class="searchbox">${MH.ic('search')}<input id="vzQ" type="search" placeholder="Search Nation settings" autocomplete="off" aria-label="Search Nation settings"></label>
-      <div class="slist" data-g="Nation">${ntRows()}</div><p class="set-empty" id="vzNone" hidden>No Nation settings match your search.</p></div>`;
+      ${ntRows()}<p class="set-empty" id="vzNone" hidden>No Nation settings match your search.</p></div>`;
   }
   function bind(root, nation) {
     const pg = root.querySelector('.vz-page'), cap = $('#vzCap'), q = $('#vzQ');
@@ -71,7 +80,7 @@
     q.addEventListener('input', () => {
       const t = q.value.trim().toLowerCase(); let any = false;
       pg.querySelectorAll('.vz-row').forEach((r) => { const ok = !t || r.dataset.t.includes(t); r.hidden = !ok; any = any || ok; });
-      pg.querySelectorAll('.slist[data-g]').forEach((l) => { const has = !!l.querySelector('.vz-row:not([hidden])'); l.hidden = !has; if (!nation) l.previousElementSibling.hidden = !has; });
+      pg.querySelectorAll('.slist[data-g]').forEach((l) => { const has = !!l.querySelector('.vz-row:not([hidden])'); l.hidden = !has; l.previousElementSibling.hidden = !has; });
       $('#vzNone').hidden = any; const pv = pg.querySelector('.nt-prev'); if (pv) pv.hidden = !!t;
     });
     if (nation) { MH.nation.preview.mount($('#ntStage')); return; }

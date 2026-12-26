@@ -2,7 +2,7 @@
 .nt-cv { position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); pointer-events: none; }
 body.fs-morph .fs-cover > .nt-cv { display: none; }
 body:not(.fs-morph) .fs.nation .fs-cover > .cv, body:not(.fs-morph) .fs.nation .fs-cover > .cv-motion, .nt-stage > .nt-disc {
-  border-radius: 50%; box-shadow: none; scale: var(--nt-size, .52); transform: translate(var(--nt-x, 0px), var(--nt-y, 0px)) scale(var(--nt-k, 1)); }
+  border-radius: 50%; box-shadow: none; scale: var(--nt-size, .52); rotate: var(--nt-rot, 0deg); transform: translate(var(--nt-x, 0px), var(--nt-y, 0px)) scale(var(--nt-k, 1)); }
 body:not(.fs-morph) .fs.nation .fs-cover > .cv, body:not(.fs-morph) .fs.nation .fs-cover > .cv-motion {
   transition: scale var(--d4) var(--e-spring), border-radius var(--d4) var(--e-std), opacity var(--d3); }
 .fs.nation .fs-cover > .cv { position: relative; z-index: 1; }

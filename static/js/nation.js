@@ -35,7 +35,7 @@
     const LEN = Array.from({ length: 8 }, () => new Float32Array(NPT));
     const axis = () => ({ p: 0, v: 1, a: 1, f: Math.sin });
     const sx = axis(), sy = axis(), parts = [];
-    let an = null, db = null, peak = -30, hi = 0, mult = 0, rot = 0, W = 0, dot = null;
+    let an = null, db = null, peak = -30, hi = 0, mult = 0, rot = 0, W = 0, dot = null, dotColor = '', spin = 0;
 
     // an analyser of its own (js.nation's long FFT), fed by the shared tap, which passes audio through
     function listen(tap) {
@@ -45,11 +45,12 @@
     function sample(now, mode) {   // mode: 0 silent, 1 audio, 2 sample spectrum (settings preview)
       if (mode === 1 && an) {
         an.smoothingTimeConstant = cl(S.nationSmooth / 100, 0, 0.95); an.getFloatFrequencyData(db);
-        let top = -100; for (let i = 0; i < NPT; i++) top = Math.max(top, db[BIN0 + i]);
+        const bin = (i) => db[Math.min(db.length - 1, S.nationBassStart + Math.round(i * S.nationSpan / 100))];
+        let top = -100; for (let i = 0; i < NPT; i++) top = Math.max(top, bin(i));
         peak = Math.max(top, peak - 0.05, -70);
         // the window follows the loudest bin both ways: a fixed one clips loud songs, which turns the layers into flat arcs
         const ceil = peak + 1 - (S.nationSens - 100) / 8;
-        for (let i = 0; i < NPT; i++) raw[i] = cl((db[BIN0 + i] - ceil + 14) * 255 / 14, 0, 255);
+        for (let i = 0; i < NPT; i++) raw[i] = cl((bin(i) - ceil + S.nationRange) * 255 / S.nationRange, 0, 255);
       } else if (mode === 2) {
         const t = now / 1000, beat = Math.exp(-((t * 2.1) % 1) * 5), k = S.nationSens / 100;
         for (let i = 0; i < NPT; i++) raw[i] = cl((60 + 190 * beat) * (0.55 + 0.45 * Math.sin(i * 0.5 + t * 3)) * (1 - i / NPT * 0.5) * k, 0, 255);
@@ -73,16 +74,20 @@
       const n = Math.round(1200 * side * side / 2073600 * S.nationParticles / 100 * (q === 'lite' ? 0.3 : q === 'balanced' ? 0.6 : 1));
       while (parts.length < n) { const p = {}; spawn(p, rnd(0, 190)); parts.push(p); }
       parts.length = n;
-      if (!dot) { dot = document.createElement('canvas'); dot.width = dot.height = 32; const d = dot.getContext('2d'), gr = d.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); d.fillStyle = gr; d.fillRect(0, 0, 32, 32); }
+      if (dotColor !== S.nationPColor) {
+        dotColor = S.nationPColor; dot = document.createElement('canvas'); dot.width = dot.height = 32;
+        const d = dot.getContext('2d'), gr = d.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gr.addColorStop(0, dotColor); gr.addColorStop(0.45, dotColor + 'cc'); gr.addColorStop(1, dotColor + '00'); d.fillStyle = gr; d.fillRect(0, 0, 32, 32);
+      }
       const f = dt * 60, speed = S.nationPSpeed / 100;
       for (let i = 0; i < n; i++) {
         const p = parts[i];
-        p.z += Math.max(p.v * mult, 0.15) * f * speed; p.ph = (p.ph + p.w * (0.025 + 0.375 * mult) * f) % 1;
+        p.z += Math.max(p.v * mult * S.nationPBoost / 100, 0.15) * f * speed; p.ph = (p.ph + p.w * (0.025 + 0.375 * mult) * f) % 1;
         const r = R * 1.6 * p.tan * p.z / Math.max(1, 200 - p.z);
         if (p.z >= 199 || r >= R) { spawn(p, 0); continue; }
         const wob = Math.sin(TAU * p.ph) * p.amp * (0.1 + 0.9 * mult) * R * 0.04;
         const x = Math.cos(p.a) * r + wob, y = Math.sin(p.a) * r + wob, sz = p.s * s * (0.4 + 0.8 * r / R) * S.nationPSize / 100;
-        g.globalAlpha = cl((1 - r / R) * 3, 0, 0.95);
+        g.globalAlpha = cl((1 - r / R) * 3, 0, 0.95) * S.nationPOpacity / 100;
         g.drawImage(dot, c + x - sz / 2, c + y - sz / 2, sz, sz); g.drawImage(dot, c - x - sz / 2, c + y - sz / 2, sz, sz);
       }
       g.globalAlpha = 1;
@@ -115,9 +120,9 @@
         for (let i = 0; i < NPT; i++) { let sum = 0; for (let j = -m; j <= m; j++) sum += v[cl(i + j, 0, NPT - 1)]; tmp[i] = sum / (2 * m + 1); }
         for (let i = 0; i < NPT; i++) {
           // rear layers reach a bit further with sharper peaks; only the very top is rounded, so none saturates into a flat arc
-          const y = (0.62 + 0.38 * l / 7) * Math.pow(tmp[i] / 255, EXP[l]) * H, soft = y < 0.8 ? y : 0.8 + 0.2 * Math.tanh((y - 0.8) / 0.2);
+          const y = (0.62 + 0.38 * l / 7 * S.nationReach / 100) * Math.pow(tmp[i] / 255, EXP[l] * S.nationSharp / 100) * H, soft = y < 0.8 ? y : 0.8 + 0.2 * Math.tanh((y - 0.8) / 0.2);
           let len = Math.max(0, room - 2) * soft;
-          if (l) { const p = LEN[l - 1][i]; len = Math.max(len, Math.min(room - 2, p + Math.min(p * 0.18, room * 0.045))); }
+          if (l) { const p = LEN[l - 1][i]; len = Math.max(len, Math.min(room - 2, p + Math.min(p * 0.18, room * 0.045) * S.nationGap / 100)); }
           LEN[l][i] = len;
         }
       }
@@ -132,16 +137,20 @@
         for (let i = NPT - 2; i > 0; i--) g.quadraticCurveTo(-X[i], Y[i], -(X[i] + X[i - 1]) / 2, (Y[i] + Y[i - 1]) / 2);
         g.closePath();
         const col = coverColor(l);
-        g.fillStyle = col; g.shadowColor = col; g.shadowBlur = q === 'full' ? 25 * s * dpr * S.nationGlow / 100 : 0; g.fill();
+        g.fillStyle = col; g.shadowColor = col; g.shadowBlur = q === 'full' ? 25 * s * dpr * S.nationGlow / 100 : 0; g.globalAlpha = S.nationOpacity / 100;
+        if (S.nationStyle === 'line') { g.strokeStyle = col; g.lineWidth = S.nationLine; g.stroke(); } else g.fill();
+        g.globalAlpha = 1;
       }
       g.restore();
-      return { size, k: r / r0, dx, dy, mult };
+      spin = calm ? 0 : (spin + dt * S.nationCoverSpin * 1.2) % 360;   // 100 = 20 rpm
+      return { size, k: r / r0, dx, dy, mult, spin };
     }
     return { listen, frame, remove: () => cv.remove() };
   }
   const place = (el, p) => {
     el.style.setProperty('--nt-size', p.size); el.style.setProperty('--nt-k', p.k.toFixed(4));
     el.style.setProperty('--nt-x', p.dx.toFixed(2) + 'px'); el.style.setProperty('--nt-y', p.dy.toFixed(2) + 'px');
+    el.style.setProperty('--nt-rot', p.spin.toFixed(2) + 'deg');
   };
 
   // ---- full screen ----
