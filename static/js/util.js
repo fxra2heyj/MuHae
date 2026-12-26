@@ -144,15 +144,17 @@
   };
 
   const DEFAULTS = { miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: false, miniTint: false, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
-    perfMode: 'auto', fps: 'auto', viz: true, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
+    perfMode: 'full', fps: 'auto', viz: false, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
-  MH.SETTINGS_V = 3;
+  MH.SETTINGS_V = 5;
   MH.DEFAULTS = DEFAULTS;
   MH.migrateSettings = (raw) => {
     const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
     const had = Object.keys(s).length > 0, v = +s._v || 1;
     if (v < 2 && had && s.onboarded === undefined) s.onboarded = true;      // existing installs skip the first-run welcome
     if (v < 3) { delete s.miniPulse; delete s.miniTint; delete s.miniCompact; }   // new defaults (off) also reach existing installs, once
+    if (v < 4) delete s.viz;                                                // visualizer is now off by default
+    if (v < 5) { delete s.perfMode; delete s.fx; delete s.glassOn; }       // full visuals + liquid glass are now the default
     for (const k of Object.keys(DEFAULTS)) {                                // wrong-typed values fall back to the default
       const d = DEFAULTS[k], x = s[k];
       if (x !== undefined && (typeof x !== typeof d || (d && typeof d === 'object' && (!x || Array.isArray(x))))) delete s[k];

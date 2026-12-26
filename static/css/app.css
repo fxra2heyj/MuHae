@@ -757,3 +757,8 @@ html[data-perf="lite"] .fs-viz canvas:first-child { display: none; }
 .fs.viz-on .fs-viz { -webkit-mask-image: linear-gradient(to top, transparent calc(var(--cw) * .17 - 24px), #000 calc(var(--cw) * .17 - 8px)); mask-image: linear-gradient(to top, transparent calc(var(--cw) * .17 - 24px), #000 calc(var(--cw) * .17 - 8px)); }
 html[data-fx="lite"] .fs-viz { transition: none; }
 
+
+/* romanization under each syllable */
+.ly-u { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; }
+.ly-u small { font-size: .42em; font-weight: 600; line-height: 1.3; letter-spacing: 0; padding: 0 .12em; opacity: .75; white-space: nowrap; }
+.ly .ly-line.on .ly-w.ly-ln small { color: #fff; }   /* an inline parent cannot clip its gradient into the columns */

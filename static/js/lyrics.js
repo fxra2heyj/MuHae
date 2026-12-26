@@ -50,14 +50,14 @@
   // ---------- normalize payloads (new contract and the legacy shape) ----------
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   function mkWords(ws, s, e) {
-    return (ws || []).map((w) => ({ s: num(w.start, s), e: num(w.end, e), t: w.text || '', pw: !!w.part_of_word })).filter((w) => w.t !== '');
+    return (ws || []).map((w) => ({ s: num(w.start, s), e: num(w.end, e), t: w.text || '', pw: !!w.part_of_word, rb: w.ruby || null })).filter((w) => w.t !== '');
   }
   function mkItem(l, i) {
     const s = num(l.start, 0), words = mkWords(l.words, s, num(l.end, s + 3));
     const text = l.text || words.map((w) => w.t + (w.pw ? '' : ' ')).join('').trim();
     let e = num(l.end, 0); if (words.length) e = Math.max(e, words[words.length - 1].e);
     const bgs = Array.isArray(l.bg) ? l.bg.map((b) => mkItem(b, i)) : [];
-    return { type: 'line', s, e, text, words, roman: l.roman || l.romaji || '', tr: l.translation || '', bgLine: l.bg === true, bgs, agent: l.agent || '' };
+    return { type: 'line', s, e, text, words, roman: l.roman || l.romaji || '', tr: l.translation || '', bgLine: l.bg === true, bgs, agent: l.agent || '', rb: l.ruby || null };
   }
   const CREDIT = /^\s*[\[(]?\s*(lyrics?|words?|music|composed?|composer|written|writer|arrang\w*|produc\w*|mix(?:ed|ing)?|master(?:ed|ing)?|translat\w*|synced?|lrc|作词|作曲|编曲|作詞|編曲|歌詞|가사|작사|작곡|편곡|詞|曲)\s*(by|:|：|-)/i;
   const INSTR = /^[\s\[(（♪♫*~-]*(instrumental|inst\.?|interlude|intro|outro|solo|music|纯音乐[^\n]*|間奏|간주|♪+)?[\s\])）♪♫*~-]*$/i;
@@ -131,11 +131,13 @@
   }
 
   // ---------- rendering ----------
-  const wordHtml = (words) => {
+  // one column per syllable: the original characters with their reading underneath
+  const rubyHtml = (rb) => rb.map(([o, r]) => (r ? `<span class="ly-u">${MH.esc(o)}<small>${MH.esc(r)}</small></span>` : MH.esc(o))).join('');
+  const wordHtml = (words, ruby) => {
     let h = '', open = false;
     words.forEach((w, i) => {
       if (!open) { h += '<span class="ly-g">'; open = true; }
-      h += `<span class="ly-w">${MH.esc(w.t.replace(/\s+$/, ''))}</span>`;
+      h += `<span class="ly-w">${ruby && w.rb && w.rb.length ? rubyHtml(w.rb).replace(/\s+$/, '') : MH.esc(w.t.replace(/\s+$/, ''))}</span>`;
       const sp = /\s$/.test(w.t) || (!w.pw && i < words.length - 1);
       if (!w.pw) { h += '</span>'; open = false; if (sp) h += ' '; }
     });
@@ -144,11 +146,12 @@
   function bodyHtml(l, rom) {
     const mode = S.lyMode, rm = roman_of(l), useRom = mode === 'romaji' && !!rm;
     const timed = L.sync !== 'plain';
+    const ruby = mode === 'both' && !!rm && (l.words.length ? l.words.some((w) => w.rb && w.rb.length) : !!(l.rb && l.rb.length));
     let main;
-    if (useRom || !l.words.length) main = timed ? `<span class="ly-w ly-ln">${MH.esc(useRom ? rm : l.text)}</span>` : MH.esc(useRom ? rm : l.text);
-    else main = wordHtml(l.words);
+    if (useRom || !l.words.length) { const x = ruby ? rubyHtml(l.rb) : MH.esc(useRom ? rm : l.text); main = timed ? `<span class="ly-w ly-ln">${x}</span>` : x; }
+    else main = wordHtml(l.words, ruby);
     let h = `<div class="ly-m">${main}</div>`;
-    if (mode === 'both' && rm) h += `<div class="ly-r">${MH.esc(rm)}</div>`;
+    if (mode === 'both' && rm && !ruby) h += `<div class="ly-r">${MH.esc(rm)}</div>`;
     if (S.lyTr && tr_of(l)) h += `<div class="ly-tr">${MH.esc(tr_of(l))}</div>`;
     return h;
   }

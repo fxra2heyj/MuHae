@@ -312,6 +312,15 @@ def romanize_japanese(text: str) -> str:
         return text
 
 
+def ruby_parts(text: str) -> list:
+    """[[original, roman], ...] so each syllable's reading can sit under its own characters; roman is "" where none is needed."""
+    if is_korean(text):
+        return [[c, romanize_korean(c) if "\uAC00" <= c <= "\uD7A3" else ""] for c in text]
+    if is_japanese(text) and _kakasi:
+        return [[i["orig"], "" if i["orig"].isascii() else i.get("hepburn", "").strip()] for i in _kakasi.convert(text)]
+    return []
+
+
 def romanize_text(text: str) -> Dict[str, Any]:
     text_clean = text.strip()
     if not text_clean:
