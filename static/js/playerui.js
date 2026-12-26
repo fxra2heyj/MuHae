@@ -40,6 +40,11 @@
   bindScrub($('#miniScrub')); bindScrub($('#fsScrub'));
 
   // ---- renderers ----
+  // one-shot entrance with a slight settle; only the start frame is given, so it ends on whatever the stylesheet says
+  const enter = (el, from, delay = 0) => {
+    if (MH.lite()) return MH.fadeIn(el);
+    el.animate([{ opacity: 0, transform: from, offset: 0 }, {}], { duration: 460, delay, easing: MH.EASE.soft, fill: 'backwards' });
+  };
   function renderTrack() {
     const t = P.cur; if (!t) return;
     mini.hidden = false; document.body.classList.add('has-track');
@@ -50,7 +55,7 @@
     $('#fsTitle').textContent = t.title;
     $('#fsSub').textContent = [t.artist, t.album].filter(Boolean).join(' \u2022 ');
     $('#fsQuality').textContent = P.offline ? 'Downloaded \u2022 offline' : '';
-    if (swapped) { ['miniTitle', 'miniArtist', 'fsTitle', 'fsSub'].forEach((id, i) => MH.slideIn($('#' + id), i % 2 * 40)); [miniCover, fsCover].forEach(MH.fadeIn); }
+    if (swapped) { ['miniTitle', 'miniArtist', 'fsTitle', 'fsSub'].forEach((id, i) => enter($('#' + id), 'translateY(10px)', i % 2 * 50)); [miniCover, fsCover].forEach((el) => enter(el, 'scale(.88)')); }
     renderLike(); applyPalette(t.thumbnail);
   }
   function renderState() {
@@ -114,7 +119,7 @@
       <p class="q-hint">${S().autoplay ? 'Autoplay is on. Similar songs keep playing when the queue ends.' : 'Autoplay is off. Playback stops when the queue ends.'}
         <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
     const list = $('.q-list', q), now = $('.q-row.now', list); qProgress();
-    if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
+    if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { if (lastQId && !qEnter) enter(now, 'translateY(14px)'); lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
     if (!deep && upRows.length > CH) {
       let at = CH; const idle = window.requestIdleCallback || ((f) => setTimeout(f, 30));
       const more = () => { const hint = my === qTok && $('.q-hint', list); if (!hint) return; hint.insertAdjacentHTML('beforebegin', upRows.slice(at, at + CH).join('')); at += CH; if (at < upRows.length) idle(more); };
@@ -252,20 +257,23 @@
   MH.toggleFsSide = toggleSide; MH.renderQueue = renderQueue; MH.isFS = () => !fs.hidden && !closing;
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
+  const PAUSED = 0.88;
   let closing = false, prog = 0, vel = 0, target = 0, raf = 0, geo = null, waiters = [];
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   function clearInline() {
     ['clipPath', 'opacity', 'background'].forEach((k) => { fs.style[k] = ''; });
-    fsBg.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = '';
+    fsBg.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
     fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.opacity = '';
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
   function measure() {
     clearInline();
+    fsCover.style.scale = '1';   // measure the layout box, not the paused (shrunk) cover
     const m = mini.getBoundingClientRect(), mc = miniCover.getBoundingClientRect(), fc = fsCover.getBoundingClientRect();
-    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0, cr: parseFloat(getComputedStyle(miniCover).borderTopLeftRadius) || 8, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1, has: fc.width > 0 };
+    geo = { t: m.top, r: innerWidth - m.right, b: innerHeight - m.bottom, l: m.left, rad: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 0, cr: parseFloat(getComputedStyle(miniCover).borderTopLeftRadius) || 8, dx: mc.left - fc.left, dy: mc.top - fc.top, s: fc.width ? mc.width / fc.width : 1, has: fc.width > 0, w: fc.width };
+    fsCover.style.scale = '';
   }
   function apply(p) {
     const q = clamp01(p);
@@ -277,19 +285,23 @@
     fs.style.clipPath = `inset(${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px round ${g.rad * clamp01(1 - q * 1.6)}px)`;
     fsBg.style.opacity = clamp01(q / (target ? 0.15 : 0.5));   // closing: the mini bar shows through gradually
     if (g.has) miniCover.style.opacity = 0;   // no cover to fly (narrow layout with lyrics open): the thumb stays put
-    fsCover.style.transformOrigin = '0 0';
-    fsCover.style.transform = `translate3d(${g.dx * ix}px,${g.dy * iy}px,0) scale(${sc})`;
-    fsCover.style.borderRadius = `${(g.cr * ix + 14 * (1 - ix)) / sc}px`;
+    // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot adds a small swell.
+    // Both are gone at p = 0, so the close lands exactly on the thumb.
+    const over = Math.max(0, p - 1), rest = document.body.classList.contains('is-playing') ? 1 : PAUSED;
+    const f = (1 - (1 - rest) * (1 - ix)) * (1 + over * 0.6), pad = g.w * sc * (1 - f) / 2;
+    fsCover.style.transformOrigin = '0 0'; fsCover.style.scale = '1';
+    fsCover.style.transform = `translate3d(${g.dx * ix + pad}px,${g.dy * iy + pad}px,0) scale(${sc * f})`;
+    fsCover.style.borderRadius = `${(g.cr * ix + 14 * f * (1 - ix)) / (sc * f)}px`;
     const out = target === 0;   // collapse: content is gone within the first ~40ms; open: it lands once the sheet is ~40% grown
     kidsEls().forEach((el, i) => {
       const e = out ? clamp01((q - 0.6) / 0.4) : 1 - Math.pow(1 - clamp01((q - 0.4 - i * 0.03) / 0.45), 3);
-      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14}px,0)`;
+      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14 - over * 120}px,0)`;
     });
   }
   function finish() {
     raf = 0; morph.stop(); prog = target; vel = 0;
+    clearInline(); void fsCover.offsetWidth;   // settle styles while transitions are still off, or the paused cover jumps to full size first
     document.body.classList.remove('fs-morph');
-    clearInline();
     if (!target) {
       fs.hidden = true; document.body.classList.remove('fs-open'); closing = false; MH.panel.fsClosed();
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -298,9 +310,9 @@
   }
   const morph = MH.frame.on('morph', (ms) => stepFrame(Math.min(0.05, ms / 1000 || 0.016)));   // spring runs at the Frame rate setting
   function stepFrame(dt) {
-    // reference video: open ~230ms to near-full + settle (decelerating, no overshoot); close ~170ms. Critically damped springs; Balanced is snappier.
+    // open: slightly under-damped (about 4% overshoot, shown by the cover and controls); close: critically damped, so it never passes the thumb. Balanced is snappier.
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
-    const k = (target ? 320 : 230) * bal, c = 2 * Math.sqrt(k) * (target ? 0.95 : 1), n = Math.ceil(dt * 240), h = dt / n;
+    const k = (target ? 320 : 230) * bal, c = 2 * Math.sqrt(k) * (target ? 0.72 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
@@ -345,6 +357,10 @@
     ['mShuffle', () => P.setShuffle(!P.shuffle)], ['fShuffle', () => P.setShuffle(!P.shuffle)],
     ['mRepeat', P.cycleRepeat], ['fRepeat', P.cycleRepeat], ['mLike', () => MH.toggleLike(P.cur)], ['fsLike', () => MH.toggleLike(P.cur)],
     ['fMute', () => P.setMuted(!P.muted)]].forEach(([id, fn]) => $('#' + id).addEventListener('click', fn));
+  // skip buttons: the arrow kicks in its own direction and springs back
+  [['mPrev', -4], ['fPrev', -4], ['mNext', 4], ['fNext', 4]].forEach(([id, x]) => $('#' + id).addEventListener('click', (e) => {
+    const svg = e.currentTarget.querySelector('svg'); if (svg && !MH.lite()) svg.animate([{ translate: '0' }, { translate: x + 'px', offset: .3 }, { translate: '0' }], { duration: 300, easing: MH.EASE.spring });
+  }));
   $('#fVol').addEventListener('input', (e) => { P.setVolume(+e.target.value); volFill(); });
   // full-screen "..." menu: the track menu plus player-only items
   const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];

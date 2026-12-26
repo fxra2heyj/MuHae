@@ -268,8 +268,8 @@
   function stagger(pg) {
     if (MH.lite()) return;   // lite: no entrance animation (CSS) so skip the ~60 querySelector/setProperty calls too
     let i = 0;
-    MH.$$(':scope > *', pg).forEach((el) => { el.classList.add('stg'); el.style.setProperty('--i', Math.min(i++, 6)); });
-    [['.tlist > .trow', 16], ['.grid-art > .card', 18], ['.car > .card', 8], ['.cmp-grid > .cmp', 16], ['.slist > .srow', 10]].forEach(([sel, max]) => {
+    MH.$$(':scope > :not(.pg)', pg).forEach((el) => { el.classList.add('stg'); el.style.setProperty('--i', Math.min(i++, 6)); });   // .pg heroes stagger their parts, not one block
+    [['.tlist > .trow', 16], ['.grid-art > .card', 18], ['.car > .card', 8], ['.cmp-grid > .cmp', 16], ['.slist > .srow', 10], ['.al-cv', 1], ['.al-info > *', 6], ['.pg-hero-in > *', 4], ['.pg-body > :not(header)', 6]].forEach(([sel, max]) => {
       MH.$$(sel, pg).slice(0, max).forEach((el, k) => { el.classList.add('stg'); el.style.setProperty('--i', k + 2); });
     });
   }
@@ -282,7 +282,7 @@
       clipPath: `inset(${Math.max(0, m.top - r.top)}px 0 ${Math.max(0, r.bottom - m.bottom)}px 0)` });
     el.classList.remove('enter', 'push', 'pop'); el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true');
     document.body.appendChild(el);
-    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx || 0}px)` }], { duration: dx ? 220 : 160, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx || 0}px) scale(.985)` }], { duration: dx ? 260 : 220, easing: MH.EASE.emph, fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
   }
   // opts.soft: in-place refresh (rename, delete, undo): no skeleton, no enter animation, rows glide to their new spots.
   async function render(opts) {

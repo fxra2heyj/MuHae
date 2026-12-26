@@ -1,0 +1,13 @@
+/* Shared motion standard (loaded after app.css): real spring curves as CSS linear(). Use these, not new cubic-beziers.
+   --e-emph smooth, no overshoot: layout, size, sheets, pages.   --e-soft slight settle: panels, cards, list rows.
+   --e-spring bouncy: buttons, popovers, menus, chips, toggles.  --e-pop playful: tiny icons and badges only.
+   Durations: a spring needs room to settle, so use --d2..--d4 (--d1 only for press-down). */
+:root { --d1: 140ms; --d2: 300ms; --d3: 460ms; --d4: 620ms;
+  --e-std: cubic-bezier(.2, 0, 0, 1);
+  --e-emph: linear(0, 0.028, 0.094, 0.179, 0.272, 0.365, 0.453, 0.534, 0.606, 0.669, 0.724, 0.771, 0.811, 0.844, 0.872, 0.895, 0.915, 0.931, 0.944, 0.954, 0.963, 0.97, 0.976, 0.981, 0.985, 0.988, 0.99, 0.992, 0.994, 0.995, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1);
+  --e-soft: linear(0, 0.024, 0.084, 0.167, 0.261, 0.358, 0.454, 0.543, 0.625, 0.698, 0.761, 0.815, 0.86, 0.897, 0.927, 0.951, 0.969, 0.983, 0.993, 1, 1.005, 1.009, 1.01, 1.011, 1.011, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1.002, 1.002, 1);
+  --e-spring: linear(0, 0.042, 0.146, 0.284, 0.435, 0.582, 0.715, 0.828, 0.919, 0.987, 1.035, 1.064, 1.079, 1.084, 1.08, 1.071, 1.059, 1.047, 1.034, 1.023, 1.014, 1.006, 1.001, 0.997, 0.995, 0.993, 0.993, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.999, 0.999, 1, 1);
+  --e-pop: linear(0, 0.07, 0.239, 0.453, 0.671, 0.862, 1.011, 1.111, 1.164, 1.179, 1.166, 1.135, 1.097, 1.058, 1.024, 0.997, 0.98, 0.97, 0.968, 0.97, 0.976, 0.983, 0.99, 0.996, 1.001, 1.004, 1.005, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1, 0.999, 0.999, 1);
+  --ease: var(--e-emph); }
+html[data-fx="lite"] { --d1: 90ms; --d2: 150ms; --d3: 150ms; --d4: 150ms; --e-std: ease-out; --e-emph: ease-out; --e-soft: ease-out; --e-spring: ease-out; --e-pop: ease-out; }
+@media (prefers-reduced-motion: reduce) { :root { --e-emph: ease-out; --e-soft: ease-out; --e-spring: ease-out; --e-pop: ease-out; } }

@@ -18,7 +18,9 @@
     // Keep inside the viewport; flip above when there is no room below.
     const w = m.offsetWidth, h = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
-    m.style.top = Math.max(8, y + h > innerHeight - 8 ? (anchor ? anchor.getBoundingClientRect().top - h - 6 : innerHeight - h - 8) : y) + 'px';
+    const up = y + h > innerHeight - 8;
+    m.style.top = Math.max(8, up ? (anchor ? anchor.getBoundingClientRect().top - h - 6 : innerHeight - h - 8) : y) + 'px';
+    m.style.transformOrigin = (up ? 'bottom ' : 'top ') + (anchor ? 'right' : 'left');   // grow out of the thing that opened it
     m.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mi]'); if (!b) return;
       const it = items[+b.dataset.mi]; closeMenu(); it.fn && it.fn();

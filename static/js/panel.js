@@ -61,6 +61,7 @@
   }
   function setTab(t) {
     st.tab = t; if (!fs.hidden) return;
+    if (st.open) MH.slideIn(fsSide);
     place(); buttons(); MH.syncLy();
     if (t === 'queue') MH.queueEnter();
     persist();

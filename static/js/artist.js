@@ -206,14 +206,42 @@
       },
     };
   };
+  // The three strongest colours of a picture (RGBA pixels), so the ambient light matches the banner / video and nothing else.
+  function palette(px) {
+    const bins = Array.from({ length: 12 }, () => [0, 0, 0, 0]), flat = [0, 0, 0, 0];
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+      flat[0] += r; flat[1] += g; flat[2] += b; flat[3]++;
+      if (max < 40 || d < max * 0.22) continue;   // near black / grey carries no hue
+      const h = (max === r ? (g - b) / d + 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6, w = (d / max) * (max / 255), bin = bins[(h * 2) | 0];
+      bin[0] += r * w; bin[1] += g * w; bin[2] += b * w; bin[3] += w;
+    }
+    const min = (px.length / 4) * 0.004;
+    const out = bins.filter((x) => x[3] > min).sort((p, q) => q[3] - p[3]).slice(0, 3).map((x) => [0, 1, 2].map((k) => x[k] / x[3]));
+    if (!out.length) out.push([0, 1, 2].map((k) => flat[k] / (flat[3] || 1)));   // monochrome art stays monochrome
+    const lift = (c, to) => { const m = Math.max(...c, 1); return `rgb(${c.map((v) => Math.round(Math.min(255, v * to / m))).join(',')})`; };
+    return [lift(out[0], 210), lift(out[1] || out[0], out[1] ? 210 : 150), lift(out[2] || out[0], out[2] ? 210 : 255)];
+  }
+  const sampler = document.createElement('canvas'); sampler.width = 32; sampler.height = 18;
+  function ambientFrom(source) {
+    try {
+      const x = sampler.getContext('2d', { willReadFrequently: true }); x.drawImage(source, 0, 0, 32, 18);
+      palette(x.getImageData(0, 0, 32, 18).data).forEach((c, i) => document.documentElement.style.setProperty('--amb' + (i + 1), c));
+    } catch (_) { /* unreadable frame: keep the current colours */ }
+  }
+
   // Logo wordmark, hero video (when the artist has one) and the live ambient light; all undone when the page goes away.
   function liven(pg, name) {
     const de = document.documentElement; let video = null, seen = true, gone = false;
     const sync = () => video && video.play(seen && !document.hidden);
+    let timer = 0;
+    ['--amb1', '--amb2', '--amb3'].forEach((k) => de.style.removeProperty(k));
+    const banner = $('.pg-himg, .pg-blur', pg);
+    if (banner) { if (banner.complete && banner.naturalWidth) ambientFrom(banner); else banner.addEventListener('load', () => { if (!gone && !timer) ambientFrom(banner); }, { once: true }); }
     const ambient = (on) => { de.classList.toggle('amb-artist', on); MH.ambLive = on; MH.emit('ambient'); };
     const leave = () => {
       if (gone || $('#view').contains(pg)) return;   // the old page may live on for a moment as a transition ghost
-      gone = true; obs.disconnect(); document.removeEventListener('visibilitychange', sync); if (video) video.stop();
+      gone = true; clearInterval(timer); obs.disconnect(); document.removeEventListener('visibilitychange', sync); if (video) video.stop();
       if (!$('#view .pg-artist')) ambient(false);
     };
     const obs = new MutationObserver(leave); obs.observe($('#view'), { childList: true, subtree: true });
@@ -229,6 +257,7 @@
       if (v.hls && hero && MH.videoLayer && MH.settings.motion !== false && !MH.lite()) {
         const host = document.createElement('div'); host.className = 'pg-hvid'; hero.insertBefore(host, $('.pg-hero-in', hero));
         video = MH.videoLayer(host, false); video.start(v.hls, !document.hidden);
+        timer = setInterval(() => { const el = $('video', host); if (el && el.readyState >= 2 && !el.paused) ambientFrom(el); }, 2500);   // the light follows the video
         document.addEventListener('visibilitychange', sync);
         new IntersectionObserver(([e]) => { if (!gone) { seen = e.isIntersecting; sync(); } }).observe(hero);
       }

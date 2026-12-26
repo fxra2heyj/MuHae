@@ -382,12 +382,17 @@
   A.homerefresh = async (el) => { el.classList.add('spin'); await MH.getHome(true).catch(() => null); MH.render(); };
   A.sectoggle = (el) => {
     const s = el.closest('.sec'), body = $('.sec-body', s), on = !s.classList.contains('collapsed'), col = MH.store.get('home.collapsed', {});
-    // one-off height glide (not per-frame JS); the chevron turns right away via .folding
-    const E = 'cubic-bezier(.22,1,.36,1)', fin = () => { body.style.overflow = ''; s.classList.remove('folding'); };
-    if (body && !MH.lite()) {
-      body.style.overflow = 'hidden';
-      if (on) { s.classList.add('folding'); body.animate([{ height: body.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 260, easing: E }).finished.then(() => { s.classList.add('collapsed'); fin(); }, fin); }
-      else { s.classList.remove('collapsed'); const h = body.offsetHeight; body.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 260, easing: E }).finished.then(fin, fin); }
+    // one-off grid-rows glide (not per-frame JS); the chevron turns right away via .folding
+    const kid = body && body.firstElementChild;
+    if (kid && !MH.lite()) {
+      const fin = () => { body.style.display = kid.style.minHeight = kid.style.overflow = ''; s.classList.remove('folding'); };
+      const glide = (open) => {
+        body.style.display = 'grid'; kid.style.minHeight = '0'; kid.style.overflow = 'hidden';
+        const f = [{ gridTemplateRows: '0fr', opacity: 0 }, { gridTemplateRows: '1fr', opacity: 1 }];
+        return body.animate(open ? f : f.reverse(), { duration: 420, easing: MH.EASE.emph }).finished;
+      };
+      if (on) { s.classList.add('folding'); glide(false).then(() => { s.classList.add('collapsed'); fin(); }, fin); }
+      else { s.classList.remove('collapsed'); glide(true).then(fin, fin); }
     } else s.classList.toggle('collapsed', on);
     on ? (col[s.dataset.sec] = 1) : delete col[s.dataset.sec]; MH.store.set('home.collapsed', col); el.setAttribute('aria-expanded', String(!on));
   };

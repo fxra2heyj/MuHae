@@ -17,7 +17,7 @@
       bar.innerHTML = `${ic('info')}<span>You're offline - Downloads still work</span><button class="btn" id="netRetry">Retry</button>`;
       document.body.appendChild(bar);
       const c = 'translateX(-50%)';   // the banner is centred with a transform, so the slide keeps it
-      bar.animate(MH.lite() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: c + ' translateY(-10px)' }, { opacity: 1, transform: c }], { duration: MH.lite() ? 150 : 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+      bar.animate(MH.lite() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: c + ' translateY(-10px)' }, { opacity: 1, transform: c }], { duration: MH.lite() ? 150 : 460, easing: MH.lite() ? 'ease-out' : MH.EASE.spring });
       $('#netRetry', bar).addEventListener('click', retry);
     } else if (!off && bar) {
       const b = bar; bar = null; b.style.pointerEvents = 'none';

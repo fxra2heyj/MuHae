@@ -7,7 +7,8 @@
   MH.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   MH.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   // Motion helpers (WAAPI; durations/eases mirror the CSS tokens). All are plain fades under data-fx=lite / reduced motion.
-  const EMPH = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.32,1.22,.6,1)';
+  const EMPH = 'linear(0, 0.028, 0.094, 0.179, 0.272, 0.365, 0.453, 0.534, 0.606, 0.669, 0.724, 0.771, 0.811, 0.844, 0.872, 0.895, 0.915, 0.931, 0.944, 0.954, 0.963, 0.97, 0.976, 0.981, 0.985, 0.988, 0.99, 0.992, 0.994, 0.995, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1)', SOFT = 'linear(0, 0.024, 0.084, 0.167, 0.261, 0.358, 0.454, 0.543, 0.625, 0.698, 0.761, 0.815, 0.86, 0.897, 0.927, 0.951, 0.969, 0.983, 0.993, 1, 1.005, 1.009, 1.01, 1.011, 1.011, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1.002, 1.002, 1)', SPRING = 'linear(0, 0.042, 0.146, 0.284, 0.435, 0.582, 0.715, 0.828, 0.919, 0.987, 1.035, 1.064, 1.079, 1.084, 1.08, 1.071, 1.059, 1.047, 1.034, 1.023, 1.014, 1.006, 1.001, 0.997, 0.995, 0.993, 0.993, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.999, 0.999, 1, 1)', POP = 'linear(0, 0.07, 0.239, 0.453, 0.671, 0.862, 1.011, 1.111, 1.164, 1.179, 1.166, 1.135, 1.097, 1.058, 1.024, 0.997, 0.98, 0.97, 0.968, 0.97, 0.976, 0.983, 0.99, 0.996, 1.001, 1.004, 1.005, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1, 0.999, 0.999, 1)';
+  MH.EASE = { emph: EMPH, soft: SOFT, spring: SPRING, pop: POP };   // same curves as static/css/motion.css
   const lite = () => document.documentElement.dataset.fx === 'lite' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   MH.pop = (el) => { if (el && !lite()) el.animate([{ transform: 'scale(.78)' }, { transform: 'scale(1.12)', offset: .5 }, { transform: 'none' }], { duration: 340, easing: SPRING }); };
   // FLIP: run mutate() (a synchronous re-render of root's children) and glide the rows that survive from their old position to the new one.
@@ -126,11 +127,14 @@
   MH.on = (n, fn) => bus.addEventListener(n, (e) => fn(e.detail));
   MH.emit = (n, d) => bus.dispatchEvent(new CustomEvent(n, { detail: d }));
 
+  let toastSeq = 0;
   // opts: { action: { label, fn }, ms } adds a button (Undo, Skip) and keeps the toast a little longer.
   MH.toast = (msg, kind = '', opts = {}) => {
     const box = MH.$('#toasts'), t = document.createElement('div');
-    t.className = 'toast ' + kind; t.textContent = msg; t.setAttribute('role', kind === 'err' ? 'alert' : 'status'); box.appendChild(t);
-    const hide = () => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); };
+    const glide = (fn) => MH.flip(box, '.toast', fn, (el) => el.dataset.k);   // the rest of the stack slides instead of jumping
+    t.dataset.k = ++toastSeq;
+    t.className = 'toast ' + kind; t.textContent = msg; t.setAttribute('role', kind === 'err' ? 'alert' : 'status'); glide(() => box.appendChild(t));
+    const hide = () => { t.classList.remove('in'); setTimeout(() => { if (t.isConnected) glide(() => t.remove()); }, 300); };
     if (opts.action) {
       const b = document.createElement('button'); b.className = 'toast-act'; b.textContent = opts.action.label;
       b.addEventListener('click', () => { hide(); opts.action.fn(); }); t.appendChild(b);

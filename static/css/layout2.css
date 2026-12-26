@@ -26,3 +26,57 @@ body.glass-live .sk { animation: none; }   /* a shimmer under the live-glass bar
 .sk-libbar { display: flex; gap: 10px; align-items: center; height: 36px; margin-bottom: 12px; } .sk-libbar .grow { flex: 1; }
 .sk-count { height: 18px; margin: 0 0 10px 10px; display: flex; align-items: center; }
 .sk-img.round { border-radius: 50%; }
+
+/* ---- Springy motion for pages, sidebar, cards, rows, carousels and heroes. Curves: motion.css.
+   :where() keeps fx-lite out without outranking perf.css (balanced/lite still win). ---- */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html:not([data-fx="lite"])) .page.enter .stg { animation: stg-in var(--d4) var(--e-soft) backwards; animation-delay: calc(min(var(--i, 0), 10) * 36ms); }
+  :where(html:not([data-fx="lite"])) .page.enter .stg:is(.card, .al-cv) { animation-name: stg-card; animation-timing-function: var(--e-spring); }
+  :where(html:not([data-fx="lite"])) .page.enter.push .stg, :where(html:not([data-fx="lite"])) .page.enter.pop .stg { animation: none; }
+  :where(html:not([data-fx="lite"])) .trow:hover .tr-play { animation: tr-pop var(--d3) var(--e-pop); }
+
+  /* sidebar */
+  .sb-ind.anim { transition: transform var(--d3) var(--e-soft), opacity var(--d2); }
+  .sb-ind::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--amb-ac, var(--ac)); }
+  .nav .sb-text { transition: transform var(--d3) var(--e-spring); }
+  :where(html:not([data-fx="lite"])) .nav:hover .ic { transform: scale(1.2) rotate(-4deg); }
+  :where(html:not([data-fx="lite"])) .nav:hover .sb-text { transform: translateX(3px); }
+  :where(html:not([data-fx="lite"])) .nav:active { transform: scale(.94); transition-duration: var(--d1); }
+  html.amb-artist .sidebar .nav .ic { transition: color .5s var(--ease), transform var(--d3) var(--e-spring); }
+
+  /* cards, covers in rows (full-width rows themselves never bounce) */
+  .card { transition: background var(--d2), transform var(--d3) var(--e-spring); }
+  :where(html:not([data-fx="lite"])) .card:hover { transform: translateY(-5px) scale(1.015); }
+  :where(html:not([data-fx="lite"])) .card:active { transform: scale(.95); transition-duration: var(--d1); }
+  :where(html:not([data-fx="lite"])) .card:hover .card-img .cv { transform: scale(1.08); }
+  .card-play { transition: opacity var(--d2), transform var(--d3) var(--e-pop), background var(--d2); }
+  .cmp .cv, .trow .cv { transition: transform var(--d3) var(--e-spring), opacity var(--d2); }
+  :where(html:not([data-fx="lite"])) .cmp:hover .cv, :where(html:not([data-fx="lite"])) .trow:hover .cv { transform: scale(1.09); }
+  .trow .ib { transition: opacity var(--d2), color var(--d2), background var(--d2), transform var(--d3) var(--e-spring); }
+  /* head room inside the scroller so the lift is not clipped; the negative margin keeps the layout where it was */
+  .car-wrap > .car:not(.cmp-grid) { padding-top: 12px; margin-top: -8px; }
+
+  /* carousel arrows, section chevron */
+  .car-btn .ic { transition: transform var(--d3) var(--e-spring); }
+  .car-btn.l:hover .ic { transform: translateX(-2px); } .car-btn.r:hover .ic { transform: translateX(2px); }
+  :where(html:not([data-fx="lite"])) .car-btn:hover { transform: scale(1.18) !important; }
+  :where(html:not([data-fx="lite"])) .car-btn:active { transform: scale(.86) !important; }
+  .sec-tg .ic { transition: transform var(--d3) var(--e-spring), color var(--d2); }
+
+  /* artist / album / playlist heroes */
+  .pg-back, .pg-play, .pg-circ { transition: transform var(--d3) var(--e-spring), background var(--d2), filter var(--d2); }
+  :where(html:not([data-fx="lite"])) .pg-back:hover, :where(html:not([data-fx="lite"])) .pg-play:hover, :where(html:not([data-fx="lite"])) .pg-circ:hover { transform: scale(1.1); }
+  :where(html:not([data-fx="lite"])) .pg-back:active, :where(html:not([data-fx="lite"])) .pg-play:active, :where(html:not([data-fx="lite"])) .pg-circ:active { transform: scale(.9); transition-duration: var(--d1); }
+  .pg-bar-t { transition: opacity var(--d2), transform var(--d3) var(--e-spring); }
+  .pg-latest { transition: background var(--d2), transform var(--d3) var(--e-spring); }
+  .pg-latest .cv { transition: transform var(--d3) var(--e-spring), opacity var(--d2); }
+  :where(html:not([data-fx="lite"])) .pg-latest:hover .cv { transform: scale(1.06); }
+  :where(html:not([data-fx="lite"])) .pg-latest:active { transform: scale(.98); }
+  :where(html:not([data-fx="lite"])) .pg-hero .pg-himg:not(.ld) { transform: scale(1.08); }
+  .pg-hero .pg-himg { transition: opacity .6s var(--e-std), transform 1.2s var(--e-emph); }
+  .pg-logo { animation: stg-card var(--d4) var(--e-spring) both; }
+}
+@keyframes stg-in { from { opacity: 0; transform: translateY(20px); } }
+@keyframes stg-card { from { opacity: 0; transform: translateY(24px) scale(.9); } }
+@keyframes tr-pop { from { transform: scale(.4); } }
+html[data-perf="balanced"] .card:hover { transform: translateY(-2px); }

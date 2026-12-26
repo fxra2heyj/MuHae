@@ -66,3 +66,24 @@ html[data-fx="lite"] .q-sec { backdrop-filter: none; background: rgba(30, 30, 32
 html[data-fx="lite"] .cmdk, html[data-fx="lite"] .cmdk-card { animation: fadein 120ms ease-out; transition: none; }
 html[data-fx="lite"] .cmdk-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(40, 40, 44, .98); }
 @media (prefers-reduced-motion: reduce) { .cmdk, .cmdk-card { animation: none; transition: none; } }
+/* queue rows: springy press, rows settle on entry */
+#qBox .q-row { transition: background var(--d2), transform var(--d3) var(--e-spring); }
+#qBox .q-row:active { transform: scale(.975); transition-duration: var(--d1); }
+.q-wrap.q-enter .q-list .q-row { animation-timing-function: var(--e-soft); }
+
+/* ---------- overlay motion (curves: motion.css). Base state = exit (quick, no bounce), open state = spring ---------- */
+.menu { animation: popin var(--d3) var(--e-spring); }
+.vol-pop, .eq-pop { animation: popin var(--d3) var(--e-spring); }
+.welcome { animation: popin var(--d3) var(--e-soft); }
+.menu.out, .vol-pop.out, .eq-pop.out, .welcome.out, .modal.out, .modal.out .modal-card { animation: none; pointer-events: none; transition-duration: var(--d1); }
+.cmdk-card { transition: transform var(--d1) var(--e-std); }
+.cmdk.out .cmdk-card { animation: none; transform: scale(.97) translateY(-6px); }
+.toast { transition: opacity var(--d1), transform var(--d1) var(--e-std); }
+.toast.in { transition: opacity var(--d2), transform var(--d3) var(--e-spring); }
+.upbar { transition: opacity var(--d1), transform var(--d1) var(--e-std); }
+.upbar.in { transition: opacity var(--d2), transform var(--d3) var(--e-spring); }
+.toast:not(.in), .toast:not(.in) .toast-act, .upbar:not(.in) { pointer-events: none; }
+.seg button, .lp-tabs button { transition: background var(--d3) var(--e-std), color var(--d3) var(--e-std), transform var(--d2) var(--e-spring); }
+.up-x, .toast-act, .cmdk-it, .sel { transition: background var(--d2), color var(--d2), border-color var(--d2), box-shadow var(--d2), transform var(--d2) var(--e-spring); }
+.up-x:active, .toast-act:active { transform: scale(.9); }
+.cmdk-it:active, .sel:active { transform: scale(.98); }
