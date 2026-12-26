@@ -95,9 +95,9 @@
   const attrs = (lid, i, t) => `data-list="${lid}" data-i="${i}" data-id="${esc(t.id)}"`;
   const nowCls = (t) => (P.cur && P.cur.id === t.id ? ' now' : '');
 
-  const compact = (t, lid, i) => `<div class="cmp${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>${MH.img(t.thumbnail, 96)}<div class="cmp-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></div>`;
+  const compact = (t, lid, i) => `<div class="cmp${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>${MH.img(t.thumbnail, 96)}<div class="cmp-t"><b>${esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : esc(t.artist)}</span></div></div>`;
   const card = (t, lid, i, act = 'playrow') => `<div class="card${nowCls(t)}" role="button" tabindex="0" data-act="${act}" ${attrs(lid, i, t)}>
-    <div class="card-img">${MH.img(t.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(t.title)}</b><span>${esc(t.artist || t.subtitle || '')}</span></div>`;
+    <div class="card-img">${MH.img(t.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(t.title)}</b><span>${t.artist && MH.artistLinks ? MH.artistLinks(t) : esc(t.artist || t.subtitle || '')}</span></div>`;
   const albumCard = (al) => `<div class="card" role="button" tabindex="0" data-act="album" data-aid="${esc(al.id)}"><div class="card-img">${MH.img(al.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(al.title)}</b><span>${esc(al.artist || '')}</span></div>`;
 
   const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="selrow" ${attrs(lid, i, t)}>

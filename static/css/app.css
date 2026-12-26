@@ -424,7 +424,6 @@ html[data-fx="lite"] { --d1: 90ms; --d2: 150ms; --d3: 150ms; --d4: 150ms; --e-st
 .cmp, .trow, .q-row { transition: background var(--d2), transform var(--d2) var(--e-std); }
 .cmp:active, .trow:active, .q-row:active { transform: scale(.992); }
 .cmp .cv, .trow .cv, .q-row .cv { transition: transform var(--d3) var(--e-emph), opacity var(--d2); }
-.cmp:hover .cv, .trow:hover .cv { transform: scale(1.06); }
 .trow .ib { transition: opacity var(--d2), color var(--d2), background var(--d2), transform var(--d2) var(--e-spring); }
 .like .ic { transition: fill var(--d2), color var(--d2); }
 .chip, .seg button, .back, .wc { transition: background var(--d2), color var(--d2), transform var(--d2) var(--e-spring); }
