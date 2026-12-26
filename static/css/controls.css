@@ -17,8 +17,8 @@
 .q-tools { display: flex; gap: 6px; flex: none; }
 .q-tools .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px 0 9px; }
 .q-tools .chip .ic { width: 14px; height: 14px; }
-.q-sec { position: sticky; top: 0; z-index: 2; margin: 0; padding: 14px 10px 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: none; color: rgba(255, 255, 255, .62);
-  background: rgba(0, 0, 0, .12); backdrop-filter: blur(14px); border-radius: 8px; }
+/* plain headings: a sticky, tinted bar showed as a dark band over the album-colored background */
+.q-sec { margin: 0; padding: 14px 10px 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: none; color: rgba(255, 255, 255, .62); background: none; }
 .q-fold { width: 100%; justify-content: flex-start; } .q-fold .ic { margin-left: auto; }
 .q-list { padding: 0 6px 12px 6px; }
 .q-row { position: relative; gap: 10px; padding: 6px 8px; margin-bottom: 1px; }
@@ -43,7 +43,6 @@
 .q-none .ic { width: 34px; height: 34px; opacity: .6; margin-bottom: 4px; } .q-none b { color: #fff; font-size: 15px; } .q-none span { font-size: 12.5px; }
 .lp .q-head { padding-left: 10px; }
 .lp .q-row.now { background: rgba(var(--pal), .42); }
-html[data-fx="lite"] .q-sec { backdrop-filter: none; background: rgba(30, 30, 32, .96); }
 
 /* Command palette (Ctrl+K) */
 .kbd-hint { display: inline-flex; gap: 3px; flex: none; opacity: .55; transition: opacity var(--d2, .2s); } .kbd-hint:hover, .kbd-hint:focus-visible { opacity: 1; }

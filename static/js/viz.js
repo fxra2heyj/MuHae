@@ -408,9 +408,9 @@
     h$ = register('viz', (ms, now) => frame(now, Math.min(0.1, ms / 1000)), fpsOpt()); h$.start();
   }
   function stop() { if (h$) { h$.stop(); h$.off && h$.off(); h$ = null; } tapReq('fs', false); }
-  const visible = () => enabled() && !fs.hidden && !document.hidden && MH.isFS && MH.isFS() && wrap.offsetWidth > 0 && !document.body.classList.contains('fs-morph');
+  const visible = () => enabled() && !S.nation && !fs.hidden && !document.hidden && MH.isFS && MH.isFS() && wrap.offsetWidth > 0 && !document.body.classList.contains('fs-morph');
   function sync() {
-    fs.classList.toggle('viz-on', enabled());
+    fs.classList.toggle('viz-on', enabled() && !S.nation);
     if (!visible()) { stop(); cv.classList.remove('on'); react(false); return; }
     readCfgIfStale(); fsV.layout();
     cv.classList.add('on');
@@ -463,5 +463,5 @@
   }
 
   MH.vizPreview = { mount: prevMount, unmount: prevUnmount };
-  MH.viz = { wants: enabled, debug: () => ({ on: loop.on, css: fsV.css, dpr: fsV.dpr, N: fsV.N, M: fsV.M, style: CF.style, settled, kick: +F.kick.toFixed(2), bass: +F.bass.toFixed(2), cur0: Array.from(fsV.cur[0].slice(0, fsV.M)).map((v) => +v.toFixed(2)), prev: !!prev }) };
+  MH.viz = { wants: enabled, tap: tapReq, debug: () => ({ on: loop.on, css: fsV.css, dpr: fsV.dpr, N: fsV.N, M: fsV.M, style: CF.style, settled, kick: +F.kick.toFixed(2), bass: +F.bass.toFixed(2), cur0: Array.from(fsV.cur[0].slice(0, fsV.M)).map((v) => +v.toFixed(2)), prev: !!prev }) };
 })();

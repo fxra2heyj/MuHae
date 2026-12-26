@@ -260,12 +260,14 @@
   const PAUSED = 0.88;
   let closing = false, prog = 0, vel = 0, target = 0, raf = 0, geo = null, waiters = [];
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
+  // outline + lift of the growing capsule (clip-path cuts off the sheet's own border and shadow)
+  const rim = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'fs-rim', hidden: true }));
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   function clearInline() {
     ['clipPath', 'opacity', 'background'].forEach((k) => { fs.style[k] = ''; });
     fsBg.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
-    fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.opacity = '';
+    fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.visibility = ''; rim.hidden = true;
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
   function measure() {
@@ -282,9 +284,12 @@
     // size and x lead y, so the cover drops into the thumb from above instead of sweeping over the mini bar controls
     const ix = 1 - Math.pow(q, 2.4), iy = 1 - Math.pow(q, 1.5), sc = 1 - (1 - g.s) * ix;
     fs.style.background = 'transparent';   // the real mini bar shows through while the pill expands: no pop
-    fs.style.clipPath = `inset(${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px round ${g.rad * clamp01(1 - q * 1.6)}px)`;
-    fsBg.style.opacity = clamp01(q / (target ? 0.15 : 0.5));   // closing: the mini bar shows through gradually
-    if (g.has) miniCover.style.opacity = 0;   // no cover to fly (narrow layout with lyrics open): the thumb stays put
+    // the corners stay round (and swell a little) through most of the flight, so it reads as the pill changing shape
+    const box = `${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px`, rad = `${(g.rad + 24 * Math.min(1, q * 2)) * (1 - q ** 3)}px`;
+    fs.style.clipPath = `inset(${box} round ${rad})`;
+    rim.hidden = false; rim.style.inset = box; rim.style.borderRadius = rad; rim.style.opacity = Math.min(1, q * 6) * (1 - q ** 4);   // 0 at both ends: no pop
+    fsBg.style.opacity = clamp01(q / 0.15);   // solid almost at once, both ways: a see-through sheet shows no shape
+    if (g.has) miniCover.style.visibility = 'hidden';   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot adds a small swell.
     // Both are gone at p = 0, so the close lands exactly on the thumb.
     const over = Math.max(0, p - 1), rest = document.body.classList.contains('is-playing') ? 1 : PAUSED;
@@ -312,7 +317,7 @@
   function stepFrame(dt) {
     // open: slightly under-damped (about 4% overshoot, shown by the cover and controls); close: critically damped, so it never passes the thumb. Balanced is snappier.
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
-    const k = (target ? 320 : 230) * bal, c = 2 * Math.sqrt(k) * (target ? 0.72 : 1), n = Math.ceil(dt * 240), h = dt / n;
+    const k = (target ? 170 : 200) * bal, c = 2 * Math.sqrt(k) * (target ? 0.72 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();

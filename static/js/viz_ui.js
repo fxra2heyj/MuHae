@@ -2,7 +2,8 @@
   'use strict';
   // Settings sub-page for the audio visualizer: master switch, live preview, presets, searchable grouped controls.
   const MH = window.MH, S = MH.settings, V = MH.VIZ, esc = MH.esc, $ = MH.$;
-  const GROUPS = ['Style', 'Reactivity', 'Geometry', 'Color', 'Behaviour', 'Performance'];
+  const GROUPS = ['Style', 'Reactivity', 'Geometry', 'Color', 'Behaviour', 'Performance', 'Nation'];
+  const NT_PREV = () => `<div class="nt-prev" data-g="Nation"><div class="nt-stage" id="ntStage"><div class="nt-disc">${MH.ic('note')}</div></div></div>`;
   const fmt = (sp, v) => (sp.k === 'vizSpinSpeed' ? (v ? String(v) : 'Off') : v + (sp.u || ''));
   let tm = 0;
   const emitSoon = () => { if (!tm) tm = requestAnimationFrame(() => { tm = 0; MH.emit('settings'); }); };
@@ -23,7 +24,7 @@
       <div class="vz-prev"><div class="vz-stage"><div class="vz-cover" id="vzCover">${MH.ic('note')}</div></div><div class="vz-cap" id="vzCap"></div></div>
       <div class="vz-bar" id="vzBar">${chips}<span class="grow"></span><button class="btn ghost" id="vzReset">Reset to defaults</button></div>
       <label class="searchbox">${MH.ic('search')}<input id="vzQ" type="search" placeholder="Search visualizer settings" autocomplete="off" aria-label="Search visualizer settings"></label>
-      <div id="vzList">${GROUPS.map((g) => `<div class="sgroup-l" data-g="${g}">${g}</div><div class="slist" data-g="${g}">${V.SPEC.filter((s) => s.g === g).map(row).join('')}</div>`).join('')}</div><p class="set-empty" id="vzNone" hidden>No visualizer settings match your search.</p></div>`;
+      <div id="vzList">${GROUPS.map((g) => `${g === 'Nation' ? NT_PREV() : ''}<div class="sgroup-l" data-g="${g}">${g}</div><div class="slist" data-g="${g}">${V.SPEC.filter((s) => s.g === g).map(row).join('')}</div>`).join('')}</div><div class="vz-bar"><span class="grow"></span><button class="btn ghost" id="ntReset">Reset Nation to default</button></div><p class="set-empty" id="vzNone" hidden>No visualizer settings match your search.</p></div>`;
   }
   function bind(root) {
     const pg = root.querySelector('.vz-page'), cap = $('#vzCap'), q = $('#vzQ');
@@ -55,16 +56,18 @@
       else if (t.matches('input[type=color][data-vk]')) put(t.dataset.vk, t.value);
     });
     pg.addEventListener('change', (e) => { if (e.target.matches('select[data-vk]')) put(e.target.dataset.vk, e.target.value); });
-    $('#vzReset').addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k !== 'viz') S[k] = V.DEF[k]; }); MH.saveSettings(); MH.refreshRoute(); emitSoon(); });
+    $('#vzReset').addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k !== 'viz' && !k.startsWith('nation')) S[k] = V.DEF[k]; }); MH.saveSettings(); MH.refreshRoute(); emitSoon(); });
+    $('#ntReset').addEventListener('click', () => { Object.keys(V.DEF).forEach((k) => { if (k.startsWith('nation') && k !== 'nation') S[k] = V.DEF[k]; }); MH.saveSettings(); fill(); emitSoon(); });
     q.addEventListener('input', () => {
       const t = q.value.trim().toLowerCase(); let any = false;
       pg.querySelectorAll('.vz-row').forEach((r) => { const ok = !t || r.dataset.t.includes(t); r.hidden = !ok; any = any || ok; });
       pg.querySelectorAll('.slist[data-g]').forEach((l) => { const has = !!l.querySelector('.vz-row:not([hidden])'); l.hidden = !has; l.previousElementSibling.hidden = !has; });
-      $('#vzNone').hidden = any;
+      $('#vzNone').hidden = any; pg.querySelector('.nt-prev').hidden = !!t;
     });
     MH.on('state', capText);
     sync();
     MH.vizPreview.mount($('#vzCover'));
+    MH.nation.preview.mount($('#ntStage'));
   }
   const index = () => V.SPEC.map((s) => ({ page: 'viz', icon: 'eq', title: s.l, sum: s.s, where: 'Audio visualizer settings' }));
   MH.vizUi = { html, bind, index };

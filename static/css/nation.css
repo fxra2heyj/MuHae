@@ -1,0 +1,17 @@
+/* Nation visualizer (nation.js): the cover becomes a circle inside the ring. Off = none of this applies. */
+.nt-cv { position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); pointer-events: none; }
+body.fs-morph .fs-cover > .nt-cv { display: none; }
+body:not(.fs-morph) .fs.nation .fs-cover > .cv, body:not(.fs-morph) .fs.nation .fs-cover > .cv-motion, .nt-stage > .nt-disc {
+  border-radius: 50%; box-shadow: none; scale: var(--nt-size, .52); transform: translate(var(--nt-x, 0px), var(--nt-y, 0px)) scale(var(--nt-k, 1)); }
+body:not(.fs-morph) .fs.nation .fs-cover > .cv, body:not(.fs-morph) .fs.nation .fs-cover > .cv-motion {
+  transition: scale var(--d4) var(--e-spring), border-radius var(--d4) var(--e-std), opacity var(--d3); }
+.fs.nation .fs-cover > .cv { position: relative; z-index: 1; }
+.fs.nation .fs-cover > .cv-motion { z-index: 2; }
+.fs.nation .fs-foot #fNation.on::after { content: ""; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translateY(14px); }
+/* sticks over the general preview (viz.css .vz-prev) while the Nation section is on screen */
+.nt-prev { position: sticky; top: 0; z-index: 7; display: flex; justify-content: center; padding: 28px 0; background: #0b0b0e; border-radius: 14px; margin-bottom: 10px; }
+.nt-prev[hidden] { display: none; }
+.nt-stage { position: relative; width: 220px; height: 220px; }
+.nt-disc { position: relative; z-index: 1; width: 100%; height: 100%; background: #26262c; display: grid; place-items: center; }
+.nt-disc .ic { width: 64px; height: 64px; }
+@media (prefers-reduced-motion: reduce) { body:not(.fs-morph) .fs.nation .fs-cover > .cv, body:not(.fs-morph) .fs.nation .fs-cover > .cv-motion { transition: none; } }

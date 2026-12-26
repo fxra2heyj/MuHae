@@ -17,7 +17,6 @@ html[data-perf="balanced"] .fs.neutral .bg-layer { filter: blur(40px) saturate(1
 html[data-perf="balanced"] .pg-blur { filter: blur(24px) saturate(1.35); }
 html[data-perf="balanced"] .ly-line { filter: none; will-change: auto; }
 html[data-perf="balanced"] .ly-line.on { will-change: transform, opacity; }
-html[data-perf="balanced"] .q-sec { backdrop-filter: none; background: rgba(30, 30, 32, .94); }
 html[data-perf="balanced"] .mini, html[data-perf="balanced"] .menu, html[data-perf="balanced"] .toast, html[data-perf="balanced"] .modal-card, html[data-perf="balanced"] .drawer { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 html[data-perf="balanced"] .page.enter .stg { animation: none; }   /* no per-card rise stagger; the page itself still fades in */
 html[data-perf="balanced"] .page.enter, html[data-perf="balanced"] .page.enter.push, html[data-perf="balanced"] .page.enter.pop { animation: fadein 160ms ease-out; }
