@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.2.0-alpha' };
+  const MH = window.MH = { lists: new Map(), acts: {}, VERSION: '0.2.1-alpha' };
 
   MH.$ = (s, r = document) => r.querySelector(s);
   MH.$$ = (s, r = document) => [...r.querySelectorAll(s)];

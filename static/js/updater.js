@@ -40,13 +40,15 @@
   // Banner shown after the silent startup check. Never installs by itself.
   function banner() {
     const i = U.info;
-    if (!i || !i.available || MH.store.get('updateDismissed', '') === i.version || MH.$('#upBar')) return;
+    // dismissing only snoozes that version for a day, so an update is never forgotten
+    const snooze = MH.store.get('updateSnooze', {});
+    if (!i || !i.available || MH.$('#upBar') || (snooze.v === i.version && Date.now() - snooze.at < DAY)) return;
     const b = document.createElement('div');
     b.id = 'upBar'; b.className = 'upbar'; b.setAttribute('role', 'status');
     b.innerHTML = `<span>MuHae ${esc(i.version)} is available</span><button class="btn primary" data-a="go">Update</button><button class="up-x" data-a="x" aria-label="Dismiss">${MH.ic('close')}</button>`;
     b.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]'); if (!a) return;
-      MH.store.set('updateDismissed', i.version);
+      MH.store.set('updateSnooze', { v: i.version, at: Date.now() });
       b.classList.remove('in'); setTimeout(() => b.remove(), 300);
       if (a.dataset.a === 'go') { location.hash = '#/settings/about'; U.start(); }
     });
@@ -84,8 +86,17 @@
     draw(); MH.on('update', h);
   };
 
-  setTimeout(async () => {
-    if (S.autoUpdate === false || Date.now() - MH.store.get('updateChecked', 0) < DAY) return;
-    if (await U.check(false, true)) banner();
-  }, 8000);
+  // Windows notification, once per version (the desktop shell skips it while MuHae is in front: the banner is visible then).
+  function notify() {
+    const i = U.info, api = window.pywebview && window.pywebview.api;
+    if (!i || !i.available || !api || !api.notify_update || MH.store.get('updateNotified', '') === i.version) return;
+    MH.store.set('updateNotified', i.version); api.notify_update(i.version);
+  }
+  // At every launch, then every 6 hours while running (the app can sit in the tray for days). The server caches GitHub for 6 hours.
+  async function auto() {
+    if (S.autoUpdate === false) return;
+    await U.check(false, true); banner(); notify();
+  }
+  setTimeout(auto, 8000);
+  setInterval(auto, DAY / 4);
 })();

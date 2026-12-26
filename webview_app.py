@@ -194,6 +194,9 @@ def _hwnd() -> int:
 
 
 class Api:
+    def notify_update(self, version):
+        _notify(f"MuHae {str(version)[:40]} is available", "Open MuHae to update")
+
     """Dipanggil dari JS: pywebview.api.<nama>()."""
 
     def minimize(self):
