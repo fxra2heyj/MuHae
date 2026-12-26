@@ -81,6 +81,11 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", t)).strip()
 
 
+def _album(name: str) -> str:
+    """Apple calls it "X - EP" / "X - Single"; YouTube Music says just "X"."""
+    return _norm(re.sub(r"\s+-\s+(?:single|ep)\s*$", "", name or "", flags=re.I))
+
+
 def _artists(raw: str) -> list[str]:
     return [a for a in (_norm(p) for p in _SEP.split(raw or "") if p) if a]
 
@@ -95,7 +100,7 @@ def _matches(f_title: Optional[str], f_artist: Optional[str], f_album: Optional[
     title_ok = f_title is None or not title.strip() or _norm(f_title) == _norm(title)
     wanted, ours = _artists(artist), _artists(f_artist or "")
     artist_ok = f_artist is None or not artist.strip() or (bool(wanted) and bool(ours) and all(w in ours for w in wanted))
-    album_ok = not (f_album or "").strip() or not album.strip() or _norm(f_album) == _norm(album)
+    album_ok = not (f_album or "").strip() or not album.strip() or _album(f_album) == _album(album)
     return title_ok and artist_ok and album_ok
 
 
@@ -116,7 +121,7 @@ def _score(hit: dict, title: str, artist: str, album: str) -> Optional[int]:
     else:
         total -= 10
     if album and h_album:
-        wa, ga = _norm(album), _norm(h_album)
+        wa, ga = _album(album), _album(h_album)
         if ga == wa:
             total += 20
         elif ga in wa or wa in ga:
