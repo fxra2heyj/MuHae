@@ -48,8 +48,8 @@
         const bin = (i) => db[Math.min(db.length - 1, S.nationBassStart + Math.round(i * S.nationSpan / 100))];
         let top = -100; for (let i = 0; i < NPT; i++) top = Math.max(top, bin(i));
         peak = Math.max(top, peak - 0.05, -70);
-        // the window follows the loudest bin both ways: a fixed one clips loud songs, which turns the layers into flat arcs
-        const ceil = peak + 1 - (S.nationSens - 100) / 8;
+        // js.nation's fixed -40..-30 dB window; it only follows quieter audio down, so a low volume still moves the ring
+        const ceil = Math.min(-30, peak - 4) - (S.nationSens - 100) / 8;
         for (let i = 0; i < NPT; i++) raw[i] = cl((bin(i) - ceil + S.nationRange) * 255 / S.nationRange, 0, 255);
       } else if (mode === 2) {
         const t = now / 1000, beat = Math.exp(-((t * 2.1) % 1) * 5), k = S.nationSens / 100;
@@ -98,7 +98,7 @@
       const w = host.clientWidth; if (!w) return null;
       const size = S.nationSize / 100, r0 = w * size / 2;
       // the canvas grows with the cover, so a big cover keeps the same room for its spikes as the default size
-      const bleed = Math.ceil(Math.max(BLEED, r0 + 0.24 * w + 22 - w / 2));
+      const bleed = Math.ceil(Math.max(BLEED, Math.min(0.8 * w, r0 * (1.25 + 0.75 * S.nationHeight / 100 * S.nationReach / 100) + 40 - w / 2)));
       const calm = still(), q = tier(), side = w + bleed * 2, dpr = Math.min(devicePixelRatio || 1, q === 'full' ? 1.5 : 1), px = Math.round(side * dpr);
       if (px !== cv.width || w !== W) {
         W = w; cv.width = cv.height = px;
@@ -113,17 +113,18 @@
       if (!calm) particles(c, R, s, dt);
       rot = (rot + dt * S.nationSpin / 100 * 1.5) % TAU;
       g.save(); g.translate(c + dx, c + dy); g.rotate(rot);
-      const n = S.nationLayers, H = S.nationHeight / 100;
-      // spike lengths front to back first: a rear layer always shows a rim around the one in front, even after its heavier smoothing
+      const n = S.nationLayers, H = 0.4 * S.nationHeight / 100;
+      // js.nation's own math, scaled from its 1080p radius (REF): height = (level * 0.4) ^ exponent, levels 0..255
       for (let l = 0; l < n; l++) {
-        const v = past(l * S.nationDelay), m = Math.round(MARGIN[l] * S.nationSpatial / 100);
-        for (let i = 0; i < NPT; i++) { let sum = 0; for (let j = -m; j <= m; j++) sum += v[cl(i + j, 0, NPT - 1)]; tmp[i] = sum / (2 * m + 1); }
+        const v = past(l * S.nationDelay), m = Math.round(MARGIN[l] * S.nationSpatial / 100), top = 255 * H, lim = Math.max(1, room - 2);
         for (let i = 0; i < NPT; i++) {
-          // rear layers reach a bit further with sharper peaks; only the very top is rounded, so none saturates into a flat arc
-          const y = (0.62 + 0.38 * l / 7 * S.nationReach / 100) * Math.pow(tmp[i] / 255, EXP[l] * S.nationSharp / 100) * H, soft = y < 0.8 ? y : 0.8 + 0.2 * Math.tanh((y - 0.8) / 0.2);
-          let len = Math.max(0, room - 2) * soft;
-          if (l) { const p = LEN[l - 1][i]; len = Math.max(len, Math.min(room - 2, p + Math.min(p * 0.18, room * 0.045) * S.nationGap / 100)); }
-          LEN[l][i] = len;
+          // its smoothing also shrinks the rear layers (the weights count more than the samples), which keeps their rims apart
+          let sum = 0, den = 0;
+          for (let j = 0; j <= m && i - j >= 0 && i + j < NPT; j++) { sum += v[i - j] + v[i + j]; den += (m - j + 1) * 2; }
+          const x = (m ? sum / den : v[i]) * H;
+          let len = Math.pow(x / top, EXP[l] * S.nationSharp / 100) * Math.pow(top, EXP[l]) * s * (1 + (S.nationReach / 100 - 1) * l / 7);
+          if (l && S.nationGap) { const p = LEN[l - 1][i]; len = Math.max(len, p + Math.min(p * 0.18, room * 0.045) * S.nationGap / 100); }
+          LEN[l][i] = len > lim * 0.85 ? lim * (0.85 + 0.15 * Math.tanh((len / lim - 0.85) / 0.15)) : len;   // only near the canvas edge
         }
       }
       for (let l = n - 1; l >= 0; l--) {

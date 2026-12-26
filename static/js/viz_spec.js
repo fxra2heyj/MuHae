@@ -48,7 +48,7 @@
     R('nationSmooth', 'Nation', 'Nation: smoothing over time', 'Higher makes the spikes move more slowly.', 0, 90, 5, 10),
     R('nationSpatial', 'Nation', 'Nation: shape smoothing', 'Rounds off the back layers. 0 keeps every spike sharp.', 0, 300, 10, 100),
     R('nationLayers', 'Nation', 'Nation: layers', 'Number of stacked colour layers.', 1, 8, 1, 8, ''),
-    R('nationDelay', 'Nation', 'Nation: layer delay', 'How far each layer lags behind the one above it.', 0, 100, 1, 17, ' ms'),
+    R('nationDelay', 'Nation', 'Nation: layer delay', 'How far each layer lags behind the one above it.', 0, 100, 1, 21, ' ms'),
     R('nationGlow', 'Nation', 'Nation: glow', 'Soft light around the layers. Full performance mode only.', 0, 200, 5, 100),
     R('nationPulse', 'Nation', 'Nation: bass pulse', 'How much the centre grows with the bass.', 0, 200, 5, 100),
     R('nationShake', 'Nation', 'Nation: shake', 'Light shake on heavy bass. 0 turns it off.', 0, 200, 5, 100),
@@ -58,12 +58,12 @@
     R('nationPSpeed', 'Nation', 'Nation: particle speed', 'How fast particles drift out. They speed up with the bass.', 25, 300, 5, 100),
     W('nationCover', 'Nation', 'Nation: match album cover colors', 'Layers 2 to 8 take their colors from the current cover. The custom colors below are not used while this is on.', false),
     R('nationCoverSpin', 'Nation', 'Nation: cover rotation', 'Spins the round cover like a record. 0 keeps it still.', -100, 100, 5, 0, ''),
-    R('nationRange', 'Nation', 'Nation: dynamic range', 'Lower shows only the loudest peaks, higher lets quiet sounds move the ring.', 6, 40, 1, 14, ' dB'),
+    R('nationRange', 'Nation', 'Nation: dynamic range', 'Lower shows only the loudest peaks, higher lets quiet sounds move the ring.', 6, 40, 1, 10, ' dB'),
     R('nationBassStart', 'Nation', 'Nation: lowest frequency', 'Where the ring starts listening. Low is deep bass.', 2, 60, 1, 8, ''),
     R('nationSpan', 'Nation', 'Nation: frequency width', 'How much of the spectrum goes around the ring.', 50, 600, 10, 100),
     R('nationSharp', 'Nation', 'Nation: peak sharpness', 'Higher makes thinner, pointier peaks.', 50, 200, 5, 100),
     R('nationReach', 'Nation', 'Nation: rear layer reach', 'How much further the back layers stretch than the front one.', 0, 250, 5, 100),
-    R('nationGap', 'Nation', 'Nation: layer spacing', 'Width of the rim each layer shows around the one in front. 0 lets them overlap.', 0, 300, 10, 100),
+    R('nationGap', 'Nation', 'Nation: layer spacing', 'Forces a rim around the layer in front. 0 is the original js.nation look.', 0, 300, 10, 0),
     R('nationOpacity', 'Nation', 'Nation: layer opacity', 'Lower makes the layers see-through.', 10, 100, 5, 100),
     O('nationStyle', 'Nation', 'Nation: layer style', 'Solid shapes or outlines only.', [['fill', 'Filled'], ['line', 'Outline']], 'fill'),
     R('nationLine', 'Nation', 'Nation: outline width', 'Used by the outline style.', 1, 12, 1, 3, ' px'),
@@ -103,6 +103,8 @@
   // Old builds stored vizSpin (on/off) and a narrower sensitivity range: keep the owner's values.
   const fix = (s) => {
     if (s.vizSpin === true && s.vizSpinSpeed === undefined) s.vizSpinSpeed = 15;
+    // once: put every Nation option back to the js.nation defaults (the on/off switch stays)
+    if (s.nationRev !== 2) { SPEC.forEach((sp) => { if (sp.g === 'Nation' && sp.k !== 'nation') delete s[sp.k]; }); s.nationRev = 2; }
     SPEC.forEach((sp) => { const v = s[sp.k]; s[sp.k] = v === undefined ? sp.d : clampKey(sp.k, v); });
     return s;
   };
