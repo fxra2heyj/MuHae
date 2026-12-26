@@ -19,6 +19,17 @@
     return p.catch(() => null);
   }
 
+  // Apple ships up to 2160px; 1080 is sharp on any cover here without the 20 Mbit/s decode. Returns -1 to leave hls.js in charge.
+  function sharpest(levels) {
+    let best = -1;
+    levels.forEach((l, i) => {
+      if (Math.min(l.width, l.height) > 1080 || l.bitrate > 8e6) return;
+      const b = levels[best];
+      if (!b || l.width > b.width || (l.width === b.width && l.bitrate > b.bitrate)) best = i;
+    });
+    return best;
+  }
+
   // One looping muted <video> laid over a cover; crossfades in once the first frame plays, silently gone on any failure.
   function layer(host, low) {
     const v = document.createElement('video');
@@ -46,7 +57,10 @@
         v.onerror = fail;
         host.appendChild(v);
         if (Hls && Hls.isSupported()) {
-          hls = new Hls({ maxBufferLength: 12, capLevelToPlayerSize: true, startLevel: low ? 0 : -1 });
+          const sharp = !low && document.documentElement.dataset.perf === 'full';
+          // sharp: keep the whole loop buffered so a high bitrate is downloaded once, not on every repeat
+          hls = new Hls({ maxBufferLength: sharp ? 60 : 12, capLevelToPlayerSize: !sharp, startLevel: low ? 0 : -1 });
+          if (sharp) hls.on(Hls.Events.MANIFEST_PARSED, () => { const i = sharpest(hls.levels); if (i >= 0) hls.loadLevel = i; });
           hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); });
           hls.loadSource(url); hls.attachMedia(v);
         } else if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = url;
