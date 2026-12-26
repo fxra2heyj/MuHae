@@ -1,5 +1,6 @@
 """Rute API MuHae (diekstrak dari dashboard JoeeJu Suite)."""
 from __future__ import annotations
+import importlib
 
 import logging
 import os
@@ -10,9 +11,9 @@ from urllib.parse import urlparse
 import requests
 from flask import Response, jsonify, request
 
-import muhae_account
-import muhae_engine
-from muhae_discord_rpc import muhae_rpc, DEFAULT_CFG, PRESETS, TEXT_LIMIT
+from muhae import account as muhae_account
+from muhae import engine as muhae_engine
+from muhae.discord_rpc import muhae_rpc, DEFAULT_CFG, PRESETS, TEXT_LIMIT
 
 logger = logging.getLogger("MuHae.routes")
 
@@ -72,9 +73,9 @@ def register(app) -> None:
         except Exception as e:
             return jsonify({"error": f"Gagal streaming audio: {str(e)}"}), 500
 
-    for _mod in ("muhae_lyrics_ttml", "muhae_lyrics_hub", "muhae_motion", "muhae_google_oauth", "muhae_care"):          # lirik per kata (am-lyrics) dan sampul bergerak
+    for _mod in ("lyrics_ttml", "lyrics_hub", "motion", "google_oauth", "care"):          # lirik per kata (am-lyrics) dan sampul bergerak
         try:
-            __import__(_mod).register_routes(app)
+            importlib.import_module("muhae." + _mod).register_routes(app)
         except Exception as _e:                                  # modul opsional: dashboard tetap jalan tanpanya
             logger.warning("Modul %s tidak dimuat: %s", _mod, _e)
 
@@ -161,7 +162,7 @@ def register(app) -> None:
         video_id = (data.get("id") or data.get("videoId") or "").strip()
         if not title:
             return jsonify({"success": False, "error": "Title wajib diisi."}), 400
-        import muhae_lyrics_hub as hub
+        from muhae import lyrics_hub as hub
         q = hub.make_query(title, artist, duration, video_id, data.get("album") or "")
         payload = hub.lookup(q, data.get("providers") if isinstance(data.get("providers"), list) else None, o=hub.opts_from(data.get("opts")))
         return jsonify(hub.response(payload, bool(data.get("include_ttml"))))

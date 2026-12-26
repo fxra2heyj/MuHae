@@ -33,7 +33,7 @@ def is_oauth_file(path: str) -> bool:
 
 def register_routes(app) -> None:
     from flask import jsonify, request
-    import muhae_engine
+    from muhae import engine as muhae_engine
 
     @app.route("/api/muhae/google/oauth/config", methods=["GET"])
     def google_oauth_config():
@@ -90,7 +90,7 @@ def register_routes(app) -> None:
             logger.error("Gagal menyimpan token OAuth: %s", e)
             return jsonify({"success": False, "error": f"Gagal menyimpan token: {e}"})
         _pending.clear()
-        import muhae_account
+        from muhae import account as muhae_account
         muhae_account.invalidate()
         st = muhae_engine.get_google_account_status()
         if st.get("logged_in"):

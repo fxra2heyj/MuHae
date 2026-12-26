@@ -23,7 +23,7 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 ## Install
 
-1. Download `MuHae-Setup-0.1.9-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.2.0-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
@@ -33,14 +33,16 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 
 **Listening**
 - A floating mini player and a full-screen player with a background that follows the album colors.
-- An audio visualizer around the cover in full screen, with three styles that you can switch off.
+- An audio visualizer around the cover in full screen that follows the kick drum: nine styles, presets including **Bass**, a live preview and its own settings page.
+- A compact mini player with its own options (tint, cover pulse and compact mode are off by default).
 - Queue, shuffle, repeat, autoplay, sleep timer, crossfade, a 10-band equalizer and loudness normalization.
 - Artist, album and playlist pages, a command palette on **Ctrl+K**, and offline downloads.
 
 **Lyrics**
 - Syllable-synced lyrics that are ready as soon as a song starts, from 14 providers that you can order in Settings.
 - Translation, and romanization for Korean and Japanese.
-- Lyrics and the queue can dock to a side panel.
+- A **Lyric Sources** menu in the player, and romanization shown only for non-Latin lines.
+- Lyrics and the queue open in a side panel over the page, so the layout behind it stays put.
 
 **Your account**
 - Sign in with Google to bring your playlists and library.
@@ -96,17 +98,20 @@ cd MuHae
 .\muhae_app.bat
 ```
 
-Dependencies install on first launch. To run without the desktop window, use `python server.py` and open `http://127.0.0.1:5001`. See [RELEASING.md](RELEASING.md) to build the installer.
+Dependencies install on first launch. To run without the desktop window, use `python server.py` and open `http://127.0.0.1:5001`. See [RELEASING.md](docs/RELEASING.md) to build the installer.
 
 ```
-server.py              Flask app: pages and API
-routes.py              search, stream, lyrics, playlists, RPC
-library.py             Recently Played, Artists, Albums, New
-muhae_engine.py        YouTube Music engine (yt-dlp, ytmusicapi, lyrics)
-muhae_recovery.py      crash-loop detection, safe mode, self-repair
-muhae_discord_rpc.py   Discord Rich Presence
-webview_app.py         desktop window, tray and watchdog
+webview_app.py         desktop window, tray and watchdog (app entry point)
+server.py              Flask app entry point: pages and API
+muhae/                 backend package
+  engine.py            YouTube Music engine (yt-dlp, ytmusicapi, lyrics)
+  routes.py            search, stream, lyrics, playlists, RPC
+  library.py           Recently Played, Artists, Albums, New
+  recovery.py          crash-loop detection, safe mode, self-repair
+  discord_rpc.py       Discord Rich Presence
 templates/ static/     interface (HTML, CSS, JS)
+packaging/             PyInstaller spec, Inno Setup script, build.ps1
+tests/                 tests (plain scripts)
 ```
 
 ## Credits

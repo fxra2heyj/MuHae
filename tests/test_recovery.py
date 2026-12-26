@@ -23,7 +23,7 @@ SEED = "localStorage.setItem('muhae.session',JSON.stringify({queue:[%s],index:0,
 def use_data(d):
     """Point the muhae_* modules of THIS process at data dir d (the backend subprocess gets it through env)."""
     os.environ["MUHAE_DATA"] = d
-    import muhae_paths, muhae_recovery, muhae_watchdog
+    from muhae import paths as muhae_paths, recovery as muhae_recovery, watchdog as muhae_watchdog
     for m in (muhae_paths, muhae_recovery, muhae_watchdog):
         importlib.reload(m)
     return muhae_recovery, muhae_watchdog

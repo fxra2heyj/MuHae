@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import requests
 from flask import jsonify, request
 
-import muhae_paths
+from muhae import paths as muhae_paths
 
 logger = logging.getLogger("MuHae.updater")
 REPO = "fxra2heyj/MuHae"

@@ -10,9 +10,7 @@ from typing import Dict, Any, List, Optional, Tuple
 import requests
 import yt_dlp
 
-import sys as _sys, os as _os
-_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) if _os.path.basename(_os.path.dirname(_os.path.abspath(__file__))) == 't3t0' else _os.path.dirname(_os.path.abspath(__file__)))
-import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
+from muhae import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
 try:
     from ytmusicapi import YTMusic
     from ytmusicapi.setup import setup_browser
@@ -35,7 +33,7 @@ logger = logging.getLogger("muhae_engine")
 logger.setLevel(logging.INFO)
 
 # File paths
-from muhae_paths import DATA_DIR as BASE_DIR
+from muhae.paths import DATA_DIR as BASE_DIR
 GOOGLE_AUTH_FILE = os.path.join(BASE_DIR, "muhae_google_auth.json")
 LOCAL_PLAYLISTS_FILE = os.path.join(BASE_DIR, "muhae_local_playlists.json")
 USER_TASTE_FILE = os.path.join(BASE_DIR, "muhae_user_taste.json")
@@ -53,7 +51,7 @@ HEADERS = {
 
 def _open_authed(path: str) -> Any:
     """YTMusic dari file auth: format OAuth (authorize Google) atau header browser (cookie)."""
-    import muhae_google_oauth
+    from muhae import google_oauth as muhae_google_oauth
     if muhae_google_oauth.is_oauth_file(path):
         return YTMusic(path, oauth_credentials=muhae_google_oauth.saved_credentials())
     return YTMusic(path)
@@ -78,7 +76,7 @@ def probe_google_auth(ytm: Any, path: Optional[str] = None) -> Tuple[str, str]:
     if not ytm:
         return "error", "YTMusic client tidak tersedia"
     try:
-        import muhae_google_oauth
+        from muhae import google_oauth as muhae_google_oauth
         if muhae_google_oauth.is_oauth_file(path or GOOGLE_AUTH_FILE):  # OAuth: uji dengan permintaan terautentikasi
             ytm.get_library_playlists(limit=1)
             return "ok", "Google Connected (OAuth)"
@@ -102,7 +100,7 @@ def _check_ytmusic_authenticated(ytm: Any, path: Optional[str] = None) -> Tuple[
 
 def get_google_account_status() -> Dict[str, Any]:
     """Cached/persisted status (see muhae_account): never flips to logged out on a single failed live check."""
-    import muhae_account
+    from muhae import account as muhae_account
     return muhae_account.status()
 
 
@@ -269,7 +267,7 @@ def logout_google_account() -> bool:
         except Exception as e:
             logger.error(f"Error removing auth file: {e}")
             ok = False
-    import muhae_account
+    from muhae import account as muhae_account
     muhae_account.reset()
     return ok
 
@@ -955,7 +953,7 @@ def get_all_playlists() -> Dict[str, Any]:
     google_status = get_google_account_status()
 
     # Check Google library (MUHAE_FAKE_PLAYLISTS=<json file of ytmusicapi-shaped library items> is a test fixture)
-    import muhae_meta
+    from muhae import meta as muhae_meta
     fake = os.environ.get("MUHAE_FAKE_PLAYLISTS")
     if fake and os.path.isfile(fake):
         try:
@@ -1072,7 +1070,7 @@ def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
                     "duration_str": t.get("duration") or "--:--",
                     "thumbnail": thumb
                 })
-            import muhae_meta
+            from muhae import meta as muhae_meta
             return {
                 "success": True,
                 "title": pl_data.get("title") or "Playlist",

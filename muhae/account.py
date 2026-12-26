@@ -10,8 +10,8 @@ from typing import Any, Optional
 
 import logging
 
-import muhae_engine
-import muhae_paths
+from muhae import engine as muhae_engine
+from muhae import paths as muhae_paths
 
 log = logging.getLogger("muhae_account")
 

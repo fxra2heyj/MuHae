@@ -9,9 +9,9 @@ from typing import Any, Dict, List
 
 from flask import jsonify, request
 
-import muhae_engine
-import muhae_meta
-from muhae_meta import best_thumb
+from muhae import engine as muhae_engine
+from muhae import meta as muhae_meta
+from muhae.meta import best_thumb
 
 logger = logging.getLogger("MuHae.library")
 

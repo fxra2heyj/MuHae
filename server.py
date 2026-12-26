@@ -7,7 +7,7 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
-import muhae_paths
+from muhae import paths as muhae_paths
 
 BASE = muhae_paths.RES_DIR
 load_dotenv(os.path.join(muhae_paths.DATA_DIR, ".env"))
@@ -20,7 +20,7 @@ PORT = int(os.environ.get("MUHAE_PORT", "5001"))
 def create_app() -> Flask:
     app = Flask(__name__, template_folder=os.path.join(BASE, "templates"), static_folder=os.path.join(BASE, "static"))
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "muhae-local")
-    import muhae_recovery
+    from muhae import recovery as muhae_recovery
     if os.environ.get("MUHAE_STANDALONE") == "1":       # no desktop shell (tests, browser): this process does the crash-loop bookkeeping itself
         muhae_recovery.begin_start(os.environ.get("MUHAE_SAFE") == "1")
     else:
@@ -49,11 +49,11 @@ def create_app() -> Flask:
         return jsonify({"ok": True, "app": "muhae"})
 
     muhae_recovery.register_routes(app)
-    import routes
+    from muhae import routes
     routes.register(app)
-    import library
+    from muhae import library
     library.register(app)
-    import updater
+    from muhae import updater
     updater.register(app)
     return app
 

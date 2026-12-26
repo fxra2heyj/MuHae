@@ -9,9 +9,9 @@ import threading
 import time
 import urllib.request
 
-import muhae_paths
-import muhae_recovery
-import muhae_watchdog
+from muhae import paths as muhae_paths
+from muhae import recovery as muhae_recovery
+from muhae import watchdog as muhae_watchdog
 
 FROZEN = muhae_paths.FROZEN
 if FROZEN:   # exe tanpa konsol: stdout/stderr kosong; arahkan ke log agar print/yt-dlp tidak crash
@@ -551,8 +551,8 @@ def _exit() -> None:
     _save_geometry()
     _flush_state()
     try:
-        if "muhae_discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
-            sys.modules["muhae_discord_rpc"].muhae_rpc.clear_presence()
+        if "muhae.discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
+            sys.modules["muhae.discord_rpc"].muhae_rpc.clear_presence()
     except Exception:
         pass
     try:

@@ -1,7 +1,7 @@
 import os, sys, tempfile
 os.environ["MUHAE_DATA"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import muhae_meta as m
+from muhae import meta as m
 
 
 class FakeYtm:

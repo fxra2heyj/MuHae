@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 
-import muhae_paths
+from muhae import paths as muhae_paths
 
 logger = logging.getLogger("MuHae.recovery")
 D = muhae_paths.DATA_DIR

@@ -15,8 +15,8 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from html.parser import HTMLParser
 from typing import Any, Callable, Optional
 
-import muhae_lyrics_ttml as T
-from muhae_paths import DATA_DIR
+from muhae import lyrics_ttml as T
+from muhae.paths import DATA_DIR
 
 logger = logging.getLogger("MuHae.lyrics")
 T.HTTP_TIMEOUT = 4
@@ -269,7 +269,7 @@ def p_apple(q: dict) -> Optional[dict]:
     tok = os.environ.get("MUHAE_APPLE_MUSIC_TOKEN")  # Apple only serves lyrics with a signed-in media-user-token
     if not tok:
         return None
-    import muhae_motion as mm
+    from muhae import motion as mm
     sf = os.environ.get("MUHAE_APPLE_STOREFRONT", "us")
     d = mm._catalog("search", {"term": f"{q['title']} {q['artist']}", "types": "songs", "limit": 8}, sf) or {}
     for s in (d.get("results", {}).get("songs", {}).get("data") or []):
@@ -781,7 +781,7 @@ def _payload(res: Optional[dict], pid: Optional[str]) -> dict:
     if not res:
         return {"source": None, "sync": None, "lines": [], "lyrics": {
             "found": False, "synced": False, "lines": [], "plain_lines": [], "has_romanization": False, "raw_synced": "", "raw_plain": ""}}
-    import muhae_engine
+    from muhae import engine as muhae_engine
     lines, info = res["lines"], {}
     for l in lines:
         try:

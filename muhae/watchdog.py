@@ -11,8 +11,8 @@ import threading
 import time
 import urllib.request
 
-import muhae_paths
-import muhae_recovery
+from muhae import paths as muhae_paths
+from muhae import recovery as muhae_recovery
 
 FREEZE_S = float(os.environ.get("MUHAE_FREEZE_S", "12"))      # no heartbeat this long while the window is visible = frozen
 BOOT_S = float(os.environ.get("MUHAE_BOOT_S", "20"))          # app scripts did not finish booting this long after the page loaded

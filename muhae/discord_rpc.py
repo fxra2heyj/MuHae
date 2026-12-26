@@ -223,7 +223,7 @@ class DiscordIPCClient:
 
     @staticmethod
     def _cfg_path() -> str:
-        from muhae_paths import DATA_DIR
+        from muhae.paths import DATA_DIR
         return os.path.join(DATA_DIR, "muhae_discord_rpc.json")
 
     def _load_cfg(self) -> Dict[str, Any]:

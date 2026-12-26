@@ -1,7 +1,7 @@
 import os, sys, tempfile
 os.environ["MUHAE_DATA"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import muhae_lyrics_hub as h
+from muhae import lyrics_hub as h
 
 IDS = ["local", "lrc-red", "lrclib", "genius"]  # syllable, syllable, line, plain
 

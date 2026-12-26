@@ -11,7 +11,7 @@ from importlib import metadata
 
 from flask import jsonify, request
 
-import muhae_paths
+from muhae import paths as muhae_paths
 
 logger = logging.getLogger("MuHae.care")
 
@@ -68,7 +68,7 @@ def register_routes(app) -> None:
     @app.route("/api/muhae/diagnostics", methods=["GET"])
     def api_muhae_diagnostics():
         try:
-            import muhae_engine
+            from muhae import engine as muhae_engine
             logged_in = bool(muhae_engine.get_google_account_status().get("logged_in"))
         except Exception:
             logged_in = False
