@@ -12,7 +12,7 @@
   const fpsOpt = () => { let m = S.vizFps === 'auto' ? 0 : +S.vizFps || 0; if (tier() === 'lite') m = Math.min(m || 30, 30); return m ? { maxFps: m } : undefined; };
 
   // "match album cover": layers 2..8 are shades around the cover's accent color, the front one stays white
-  const HUE = [0, 0, -16, 16, -32, 32, -48, 48], LIT = [100, 82, 68, 58, 50, 42, 62, 74];
+  const HUE = [0, 0, -16, 16, -32, 32, -48, 48], LIT = [100, 82, 68, 58, 50, 42, 62, 74], GRAY = [100, 72, 92, 48, 82, 32, 64, 20];   // grays need light/dark steps to stay apart
   let palKey = '', palCols = null;
   function coverColor(l) {
     const p = S.nationCover && l && MH.palette;
@@ -21,7 +21,7 @@
       const [r, gr, b] = p.accent.split(',').map((v) => v / 255), max = Math.max(r, gr, b), min = Math.min(r, gr, b), d = max - min;
       const h = !d ? 0 : 60 * (max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4);
       const sat = !d || p.neutral ? 0 : Math.max(55, 100 * d / (1 - Math.abs(max + min - 1)));
-      palKey = p.accent; palCols = LIT.map((li, i) => `hsl(${Math.round(h + HUE[i] + 360) % 360}, ${Math.round(sat)}%, ${li}%)`);
+      palKey = p.accent; palCols = (sat ? LIT : GRAY).map((li, i) => `hsl(${Math.round(h + HUE[i] + 360) % 360}, ${Math.round(sat)}%, ${li}%)`);
     }
     return palCols[l];
   }
@@ -32,6 +32,7 @@
     const g = cv.getContext('2d');
     const hist = Array.from({ length: HIST }, () => ({ t: -1e9, v: new Float32Array(NPT) }));
     const raw = new Float32Array(NPT), tmp = new Float32Array(NPT), X = new Float32Array(NPT), Y = new Float32Array(NPT);
+    const LEN = Array.from({ length: 8 }, () => new Float32Array(NPT));
     const axis = () => ({ p: 0, v: 1, a: 1, f: Math.sin });
     const sx = axis(), sy = axis(), parts = [];
     let an = null, db = null, peak = -30, hi = 0, mult = 0, rot = 0, W = 0, dot = null;
@@ -46,9 +47,9 @@
         an.smoothingTimeConstant = cl(S.nationSmooth / 100, 0, 0.95); an.getFloatFrequencyData(db);
         let top = -100; for (let i = 0; i < NPT; i++) top = Math.max(top, db[BIN0 + i]);
         peak = Math.max(top, peak - 0.05, -70);
-        // js.nation's fixed -40..-30 dB window at normal loudness; it follows the signal down when the volume is low
-        const ceil = Math.min(-30, peak - 4) - (S.nationSens - 100) / 8;
-        for (let i = 0; i < NPT; i++) raw[i] = cl((db[BIN0 + i] - ceil + 10) * 25.5, 0, 255);
+        // the window follows the loudest bin both ways: a fixed one clips loud songs, which turns the layers into flat arcs
+        const ceil = peak + 1 - (S.nationSens - 100) / 8;
+        for (let i = 0; i < NPT; i++) raw[i] = cl((db[BIN0 + i] - ceil + 14) * 255 / 14, 0, 255);
       } else if (mode === 2) {
         const t = now / 1000, beat = Math.exp(-((t * 2.1) % 1) * 5), k = S.nationSens / 100;
         for (let i = 0; i < NPT; i++) raw[i] = cl((60 + 190 * beat) * (0.55 + 0.45 * Math.sin(i * 0.5 + t * 3)) * (1 - i / NPT * 0.5) * k, 0, 255);
@@ -90,10 +91,16 @@
     // draws one frame and returns how to place the cover: size (of the slot), pulse factor, shake offset
     function frame(now, dt, mode) {
       const w = host.clientWidth; if (!w) return null;
-      const calm = still(), q = tier(), side = w + BLEED * 2, dpr = Math.min(devicePixelRatio || 1, q === 'full' ? 1.5 : 1), px = Math.round(side * dpr);
-      if (px !== cv.width || w !== W) { W = w; cv.width = cv.height = px; }
+      const size = S.nationSize / 100, r0 = w * size / 2;
+      // the canvas grows with the cover, so a big cover keeps the same room for its spikes as the default size
+      const bleed = Math.ceil(Math.max(BLEED, r0 + 0.24 * w + 22 - w / 2));
+      const calm = still(), q = tier(), side = w + bleed * 2, dpr = Math.min(devicePixelRatio || 1, q === 'full' ? 1.5 : 1), px = Math.round(side * dpr);
+      if (px !== cv.width || w !== W) {
+        W = w; cv.width = cv.height = px;
+        cv.style.left = cv.style.top = -bleed + 'px'; cv.style.width = cv.style.height = side + 'px';
+      }
       sample(now, calm ? 0 : mode); if (calm) mult = 0;
-      const c = side / 2, R = c - 2, size = S.nationSize / 100, r0 = w * size / 2, s = r0 / REF;
+      const c = side / 2, R = c - 2, s = r0 / REF;
       const k = calm ? 0 : S.nationShake / 100, step = Math.PI / 3 * mult * dt * 60, limit = 0.04 * w;
       const dx = cl(shake(sx, step) * s * k, -limit, limit), dy = cl(shake(sy, step) * s * k, -limit, limit);
       const max = R - Math.hypot(dx, dy) - 3 - 10 * s * S.nationGlow / 100, r = Math.min(max - 6, r0 * (1 + 0.25 * mult * S.nationPulse / 100)), room = max - r;
@@ -101,12 +108,22 @@
       if (!calm) particles(c, R, s, dt);
       rot = (rot + dt * S.nationSpin / 100 * 1.5) % TAU;
       g.save(); g.translate(c + dx, c + dy); g.rotate(rot);
-      const n = S.nationLayers, H = 0.4 * S.nationHeight / 100;
-      for (let l = n - 1; l >= 0; l--) {
+      const n = S.nationLayers, H = S.nationHeight / 100;
+      // spike lengths front to back first: a rear layer always shows a rim around the one in front, even after its heavier smoothing
+      for (let l = 0; l < n; l++) {
         const v = past(l * S.nationDelay), m = Math.round(MARGIN[l] * S.nationSpatial / 100);
         for (let i = 0; i < NPT; i++) { let sum = 0; for (let j = -m; j <= m; j++) sum += v[cl(i + j, 0, NPT - 1)]; tmp[i] = sum / (2 * m + 1); }
         for (let i = 0; i < NPT; i++) {
-          const t = Math.PI * i / (NPT - 1) - Math.PI / 2, rad = r + 2 + Math.max(0, room - 2) * Math.tanh(Math.pow(tmp[i] * H, EXP[l]) * s / room);
+          // rear layers reach a bit further with sharper peaks; only the very top is rounded, so none saturates into a flat arc
+          const y = (0.62 + 0.38 * l / 7) * Math.pow(tmp[i] / 255, EXP[l]) * H, soft = y < 0.8 ? y : 0.8 + 0.2 * Math.tanh((y - 0.8) / 0.2);
+          let len = Math.max(0, room - 2) * soft;
+          if (l) { const p = LEN[l - 1][i]; len = Math.max(len, Math.min(room - 2, p + Math.min(p * 0.18, room * 0.045))); }
+          LEN[l][i] = len;
+        }
+      }
+      for (let l = n - 1; l >= 0; l--) {
+        for (let i = 0; i < NPT; i++) {
+          const t = Math.PI * i / (NPT - 1) - Math.PI / 2, rad = r + 2 + LEN[l][i];
           X[i] = Math.cos(t) * rad; Y[i] = Math.sin(t) * rad;
         }
         g.beginPath(); g.moveTo(0, Y[0]);
