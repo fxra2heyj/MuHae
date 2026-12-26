@@ -1180,7 +1180,9 @@ def main() -> None:
     # appended to pywebview's own flags (last --disable-features wins, so ElasticOverscroll is repeated); no autofill/translate/SmartScreen/sync work for a music app
     extra = "--disable-features=ElasticOverscroll,Translate,msSmartScreenProtection,AutofillServerCommunication,msEdgeSync --disable-sync --no-pings"
     os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "") + " " + extra).strip()
-    webview.start(debug=bool(os.environ.get("JOJU_DEBUG")), private_mode=False, storage_path=DATA)
+    # development build: DevTools on F12 / Ctrl+Shift+I; it only opens by itself with JOJU_DEBUG set. The exe stays locked.
+    webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = bool(os.environ.get("JOJU_DEBUG"))
+    webview.start(debug=not FROZEN or bool(os.environ.get("JOJU_DEBUG")), private_mode=False, storage_path=DATA)
 
 
 def _report(err: str) -> None:
