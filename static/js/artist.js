@@ -179,7 +179,7 @@
       : `${j.avatar ? imgFade(j.avatar, 'pg-blur') : ''}${j.avatar ? imgFade(j.avatar, 'pg-av', 0) : ''}`}
       <div class="pg-hero-in"><h1 id="pgName">${esc(j.name)}</h1>
       ${stats ? `<p class="pg-stats">${esc(stats)}</p>` : ''}
-      ${top.length ? `<div class="pg-hero-act"><button class="pg-play" data-act="playall" data-list="${tid}" aria-label="Play ${esc(j.name)}">${ic('play', 'f')}</button><button class="pg-circ" data-act="shuffleall" data-list="${tid}" aria-label="Shuffle">${ic('shuffle')}</button></div>` : ''}</div></div>`;
+      ${top.length ? `<div class="pg-hero-act"><button class="pg-play" data-act="playall" data-list="${tid}" aria-label="Play ${esc(j.name)}">${ic('play', 'f')}</button><button class="pg-circ" data-act="shuffleall" data-list="${tid}" aria-label="Shuffle">${ic('shuffle')}</button><button class="pg-circ" data-act="lradio" data-list="${tid}" aria-label="Start a radio" title="Start a radio">${ic('spark')}</button></div>` : ''}</div></div>`;
     const topSec = top.length ? `<section class="sec pg-topsec"><div class="sec-h"><h2>Top songs</h2></div><div class="pg-top"></div></section>` : '';
     const latestSec = latest ? `<section class="sec pg-latest-sec"><div class="sec-h"><h2>Latest release</h2></div><div class="pg-latest" role="button" tabindex="0" data-act="album" data-aid="${esc(latest.id)}">${MH.img(latest.thumbnail, 400)}<div><b>${esc(latest.title)}</b><span>${esc([latest.type || 'Album', latest.year].filter(Boolean).join(' \u00b7 '))}</span></div></div></section>` : '';
     const body = [
@@ -300,11 +300,13 @@
       },
     };
   };
+  // radio from an artist or album: seeded by one of its songs, a different one each time
+  A.lradio = (el) => { const l = MH.lists.get(+el.dataset.list) || []; if (l.length) P.radio(l[Math.floor(Math.random() * l.length)]); };
   A.aladd = (el) => MH.addToPlaylist(MH.lists.get(+el.dataset.list) || [], 0, 0, el);
   A.almore = (el) => {
     const l = MH.lists.get(+el.dataset.list) || [], aid = el.dataset.aid;
     const items = [{ label: 'Play next', icon: 'play', fn: () => [...l].reverse().forEach((t) => P.add(t, true)) }, { label: 'Add to queue', icon: 'queue', fn: () => { l.forEach((t) => P.add(t, false)); MH.toast(l.length + ' songs added to the queue'); } },
-      { label: 'Add to playlist', icon: 'playlist', fn: () => MH.addToPlaylist(l, 0, 0, el) }];
+      { label: 'Start a radio', icon: 'spark', fn: () => A.lradio(el) }, { label: 'Add to playlist', icon: 'playlist', fn: () => MH.addToPlaylist(l, 0, 0, el) }];
     if (aid) items.push('sep', { label: 'Go to artist', icon: 'mic', fn: () => { location.hash = '#/artist/' + enc(aid); } });
     MH.menu(items, 0, 0, el);
   };

@@ -143,7 +143,7 @@
     setTimeout(hide, opts.ms || (opts.action ? 5500 : 3200));
   };
 
-  const DEFAULTS = { miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: false, miniTint: false, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
+  const DEFAULTS = { spatialAudio: false, spatialWidth: 45, miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: false, miniTint: false, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
     perfMode: 'full', fps: 'auto', viz: false, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
   MH.SETTINGS_V = 5;

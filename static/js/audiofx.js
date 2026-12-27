@@ -26,7 +26,7 @@
 
   // ---- Web Audio graph: deck gain -> preamp -> 10 biquads -> speakers (created once, only when EQ or crossfade is used) ----
   let G = null;
-  const needGraph = () => eq().on || (S.crossfade | 0) > 0 || !!S.loudNorm;
+  const needGraph = () => eq().on || (S.crossfade | 0) > 0 || !!S.loudNorm || !!S.spatialAudio;
   function ensure() {
     if (G !== null) return G;
     try {
@@ -37,18 +37,31 @@
       // Loudness normalization: a gentle compressor + small makeup gain, wired in only while the setting is on (off = straight to the speakers).
       const comp = ctx.createDynamicsCompressor(), mk = ctx.createGain();
       [['threshold', -24], ['knee', 30], ['ratio', 3], ['attack', 0.01], ['release', 0.25]].forEach(([k, v]) => { comp[k].value = v; });
-      mk.gain.value = 1.2; comp.connect(mk); mk.connect(ctx.destination);
+      mk.gain.value = 1.2; comp.connect(mk);
       const g = new Map();
       MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); });
-      G = { ctx, pre, f, g, comp, loud: null };
+      G = { ctx, pre, f, g, comp, mk, room: spatial(ctx), loud: null, spatial: null };
       applyEq(true); wireOut();
     } catch (err) { console.warn('[MuHae] Web Audio unavailable', err); G = false; }
     return G;
   }
+  // Spatial Audio: left and right become two HRTF virtual speakers in front of the listener (headphones).
+  function spatial(ctx) {
+    const input = Object.assign(ctx.createGain(), { channelCount: 2, channelCountMode: 'explicit' }), split = ctx.createChannelSplitter(2);
+    input.gain.value = 0.75;   // HRTF adds about 2 dB when both channels carry the same sound; keep loud songs from clipping
+    input.connect(split);
+    [-1, 1].forEach((side, ch) => {
+      const p = new PannerNode(ctx, { panningModel: 'HRTF', positionX: side * Math.SQRT1_2, positionZ: -Math.SQRT1_2 });
+      split.connect(p, ch); p.connect(ctx.destination); (input.speakers || (input.speakers = [])).push(p);
+    });
+    return input;
+  }
   function wireOut() {
     if (!G) return;
-    const on = !!S.loudNorm; if (G.loud === on) return; G.loud = on;
-    const last = G.f[9]; last.disconnect(); last.connect(on ? G.comp : G.ctx.destination);
+    const a = Math.min(90, Math.max(15, +S.spatialWidth || 45)) * Math.PI / 180;   // angle of each virtual speaker
+    G.room.speakers.forEach((p, i) => { p.positionX.value = (i ? 1 : -1) * Math.sin(a); p.positionZ.value = -Math.cos(a); });
+    const on = !!S.loudNorm, sp = !!S.spatialAudio; if (G.loud === on && G.spatial === sp) return; G.loud = on; G.spatial = sp;
+    const last = G.f[9], out = sp ? G.room : G.ctx.destination; last.disconnect(); G.mk.disconnect(); G.mk.connect(out); last.connect(on ? G.comp : out);
     if (AN && G.tap) { last.connect(AN); last.connect(LP); }   // disconnect() above dropped the visualizer tap
   }
   // Visualizer tap: an analyser hanging off the master (post-EQ, both crossfade decks). Connected only while the visualizer runs.

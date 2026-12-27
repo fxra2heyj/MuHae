@@ -108,6 +108,7 @@
     const items = [
       { label: 'Play next', icon: 'play', fn: () => P.add(track, true) },
       { label: 'Add to queue', icon: 'queue', fn: () => P.add(track, false) },
+      { label: 'Start a radio', icon: 'spark', fn: () => P.radio(track) },
       { label: 'Add to playlist', icon: 'playlist', fn: () => MH.addToPlaylist(track, x, y, pt ? null : anchor) },
       { label: liked ? 'Remove from Liked Music' : 'Like', icon: 'star', fn: () => MH.toggleLike(track) },
       { label: dl ? 'Remove download' : 'Download', icon: 'download', fn: () => (dl ? MH.offline.remove(track.id) : MH.offline.add(track)) },

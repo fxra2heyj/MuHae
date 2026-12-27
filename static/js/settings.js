@@ -31,6 +31,8 @@
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
       { kind: 'toggle', key: 'resume', icon: 'clock', title: 'Resume where I left off', sum: 'Reopen with your last queue, song and position, paused.' },
       { kind: 'toggle', key: 'loudNorm', icon: 'vol', title: 'Loudness normalization', sum: 'Evens out loud and quiet songs with a gentle compressor so you rarely reach for the volume.' },
+      { kind: 'toggle', key: 'spatialAudio', icon: 'vol', title: 'Spatial Audio', sum: 'Plays left and right from virtual speakers around you. Best with headphones.' },
+      { kind: 'range', key: 'spatialWidth', icon: 'vol', title: 'Spatial width', sum: 'How far apart the Spatial Audio speakers sit.', min: 15, max: 90, step: 5, unit: '°' },
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },

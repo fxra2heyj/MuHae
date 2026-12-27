@@ -42,7 +42,7 @@
     W('vizReduce', 'Performance', 'Reduce on low-end devices', 'Use fewer points at 30 fps on Balanced and turn the visualizer off in Lite.', true),
     // Nation ring (nation.js). Defaults follow caseif/js.nation where it has the same setting.
     W('nation', 'Nation', 'Nation ring', 'Trap Nation look in the full-screen player: round cover, layered spectrum and particles. Replaces the visualizer above while on.', false),
-    R('nationSize', 'Nation', 'Nation: cover size', 'Size of the round cover inside the ring.', 30, 75, 1, 52),
+    R('nationSize', 'Nation', 'Nation: cover size', 'Size of the round cover inside the ring.', 30, 75, 1, 75),
     R('nationHeight', 'Nation', 'Nation: bar height', 'How tall the spectrum spikes grow.', 20, 250, 5, 100),
     R('nationSens', 'Nation', 'Nation: sensitivity', 'Higher reacts to quieter bass.', 50, 200, 5, 100),
     R('nationSmooth', 'Nation', 'Nation: smoothing over time', 'Higher makes the spikes move more slowly.', 0, 90, 5, 10),
@@ -56,7 +56,7 @@
     R('nationParticles', 'Nation', 'Nation: particle amount', 'Fewer are drawn on Balanced and Lite.', 0, 300, 10, 100),
     R('nationPSize', 'Nation', 'Nation: particle size', 'Size of each particle.', 25, 300, 5, 100),
     R('nationPSpeed', 'Nation', 'Nation: particle speed', 'How fast particles drift out. They speed up with the bass.', 25, 300, 5, 100),
-    W('nationCover', 'Nation', 'Nation: match album cover colors', 'Layers 2 to 8 take their colors from the current cover. The custom colors below are not used while this is on.', false),
+    W('nationCover', 'Nation', 'Nation: match album cover colors', 'Layers 2 to 8 take their colors from the current cover. The custom colors below are not used while this is on.', true),
     R('nationCoverSpin', 'Nation', 'Nation: cover rotation', 'Spins the round cover like a record. 0 keeps it still.', -100, 100, 5, 0, ''),
     R('nationRange', 'Nation', 'Nation: dynamic range', 'Lower shows only the loudest peaks, higher lets quiet sounds move the ring.', 6, 40, 1, 10, ' dB'),
     R('nationBassStart', 'Nation', 'Nation: lowest frequency', 'Where the ring starts listening. Low is deep bass.', 2, 60, 1, 8, ''),
@@ -103,8 +103,8 @@
   // Old builds stored vizSpin (on/off) and a narrower sensitivity range: keep the owner's values.
   const fix = (s) => {
     if (s.vizSpin === true && s.vizSpinSpeed === undefined) s.vizSpinSpeed = 15;
-    // once: put every Nation option back to the js.nation defaults (the on/off switch stays)
-    if (s.nationRev !== 2) { SPEC.forEach((sp) => { if (sp.g === 'Nation' && sp.k !== 'nation') delete s[sp.k]; }); s.nationRev = 2; }
+    // once per revision: saved Nation values return to the defaults (the on/off switch stays). Rev 3 changed only two of them.
+    if (s.nationRev !== 3) { SPEC.forEach((sp) => { if (sp.g === 'Nation' && sp.k !== 'nation' && (s.nationRev !== 2 || sp.k === 'nationSize' || sp.k === 'nationCover')) delete s[sp.k]; }); s.nationRev = 3; }
     SPEC.forEach((sp) => { const v = s[sp.k]; s[sp.k] = v === undefined ? sp.d : clampKey(sp.k, v); });
     return s;
   };

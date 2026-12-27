@@ -33,6 +33,17 @@
     MH.emit('mode');
   };
 
+  // Radio: the song followed by YouTube Music's own mix for it (same artists, genre, listening habits), shuffled so each start differs.
+  P.radio = async (track) => {
+    const t = MH.norm(track); MH.toast('Starting a radio\u2026');
+    const j = await MH.api(`/api/muhae/algorithm/radio/${t.id}?limit=40`).catch(() => null);
+    const mix = ((j && j.tracks) || []).filter((x) => x.id && x.id !== t.id).map((x) => MH.norm({ ...x, duration: x.duration || x.duration_str }));
+    if (!mix.length) return MH.toast('Could not start a radio for this song', 'err');
+    for (let i = mix.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [mix[i], mix[k]] = [mix[k], mix[i]]; }
+    if (P.cur && P.cur.id === t.id) { P.queue = P.queue.slice(0, P.index + 1).concat(mix); MH.emit('queue'); } else P.playList([t, ...mix]);
+    MH.toast(`Radio started \u2022 ${mix.length} songs up next`);
+  };
+
   P.add = (track, next) => {
     const t = MH.norm(track);
     if (!P.queue.length) return P.playList([t]);
