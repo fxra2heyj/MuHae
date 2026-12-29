@@ -13,7 +13,7 @@ from typing import Any, Callable, Optional
 from unicodedata import normalize
 from xml.sax.saxutils import escape
 
-import requests
+from muhae import net
 
 HTTP_TIMEOUT = 6
 TOTAL_BUDGET = 20.0
@@ -32,7 +32,7 @@ def _get(url: str, params: Optional[dict] = None) -> Optional[str]:
     """GET -> teks body atau None; tidak pernah melempar."""
     try:
         params = {k: v for k, v in (params or {}).items() if v not in (None, "", 0)}
-        r = requests.get(url, params=params, headers=_HEADERS, timeout=HTTP_TIMEOUT)
+        r = net.get(url, params=params, headers=_HEADERS, timeout=HTTP_TIMEOUT)
         if r.status_code != 200:
             ERR.v = f"HTTP {r.status_code}"
         return r.text if r.status_code == 200 and r.text.strip() else None

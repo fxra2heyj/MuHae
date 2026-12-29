@@ -35,7 +35,7 @@
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
       { kind: 'group', title: 'Karaoke' },
-      { kind: 'karaoke', icon: 'mic', title: 'Karaoke mode', sum: 'Lowers the lead vocals with an AI model that runs on this PC. Turn it on with the microphone button in full screen.' },
+      { kind: 'karaoke', icon: 'kmic', title: 'Karaoke mode', sum: 'Lowers the lead vocals with an AI model that runs on this PC. Turn it on with the microphone button in full screen.' },
       { kind: 'group', title: 'Listening' },
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
@@ -210,7 +210,7 @@
     const btn = (act, label, dis) => `<button class="btn" data-kb="${act}"${dis ? ' disabled' : ''}>${label}</button>`;
     const draw = (err) => {
       const md = (m && m.model) || {}, down = m && m.installing;
-      const st = err || (!m ? 'Checking...' : m.supported === false ? m.error || 'Not available on this PC.' : m.error && !down && !m.installed ? m.error : down ? `Downloading ${size(m.done_bytes)} of ${size(m.total_bytes)}` : m.installed ? `Installed, uses ${size(m.disk_bytes)}` : `Not downloaded. It also downloads by itself the first time you turn karaoke on.`);
+      const st = err || (!m ? 'Checking...' : m.supported === false ? m.error || 'Not available on this PC.' : m.error && !down && !m.installed ? m.error : down ? `Downloading ${size(m.done_bytes)} of ${size(m.total_bytes)}` : m.installed ? `Installed, uses ${size(m.disk_bytes)}${m.device ? `. Runs on the ${m.device === 'gpu' ? 'graphics card' : 'processor'}` : ''}` : `Not downloaded. It also downloads by itself the first time you turn karaoke on.`);
       const foc = document.activeElement && document.activeElement.dataset.kb;
       box.innerHTML = `<div class="srow">${left(it)}</div>
         <div class="srow kb-model"><div class="srow-t"><b>AI model</b><span${err || (m && m.error) ? ' class="warn"' : ''} role="status">${esc(st)}</span>${md.name ? `<span>${esc(md.name)}${md.license ? ', ' + esc(md.license) + ' license' : ''}</span>` : ''}${down ? `<div class="up-bar" role="progressbar" aria-label="Model download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(m.progress * 100)}"><i style="width:${(m.progress * 100).toFixed(1)}%"></i></div>` : ''}</div>

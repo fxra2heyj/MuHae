@@ -241,12 +241,12 @@ def same_song(h_title: str, h_artist: str, h_dur: Optional[float], q: dict, tol:
 
 
 def _hget(url: str, params: Optional[dict] = None, headers: Optional[dict] = None, post: Optional[dict] = None) -> Optional[str]:
-    import requests
+    from muhae import net
     try:
         params = {k: v for k, v in (params or {}).items() if v not in (None, "")}
         h = {**UA, **(headers or {})}
-        r = requests.post(url, json=post, params=params, headers=h, timeout=T.HTTP_TIMEOUT) if post is not None \
-            else requests.get(url, params=params, headers=h, timeout=T.HTTP_TIMEOUT)
+        r = net.post(url, json=post, params=params, headers=h, timeout=T.HTTP_TIMEOUT) if post is not None \
+            else net.get(url, params=params, headers=h, timeout=T.HTTP_TIMEOUT)
         if r.status_code != 200:
             T.ERR.v = f"HTTP {r.status_code}"
         return r.text if r.status_code == 200 and r.text.strip() else None

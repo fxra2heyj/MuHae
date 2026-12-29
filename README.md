@@ -42,7 +42,7 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 Press the microphone in the full-screen player and MuHae lowers the lead vocals of the song that is playing. A slider sets how much of the voice stays, and the lyrics switch to the Karaoke style.
 
 - **It runs on your PC.** An AI model separates the voice. The song is not uploaded anywhere.
-- **The first time downloads 86 MB**, by itself or from Settings, Playback. It takes about 143 MB on disk and can be removed there.
+- **The first time downloads 95 MB**, by itself or from Settings, Playback. It takes about 163 MB on disk and can be removed there.
 - **The song keeps playing** while the voice is separated, then changes over without a break. The next song is prepared in advance.
 - **What to expect:** vocals get much quieter but do not vanish, most of all in layered choruses. Songs can be up to 15 minutes long, and slow PCs use a lighter method that removes less.
 
@@ -116,7 +116,7 @@ Settings, your login session and caches stay on your computer, in `%LOCALAPPDATA
 <details>
 <summary>Karaoke mode is slow or uses a lot of disk space.</summary>
 
-Separating a 3-minute song takes a bit over a minute on a 12-thread PC and longer on older ones. Finished songs are kept, up to about 1.5 GB, so they start at once next time. Clear them or remove the AI model under Settings, Playback.
+MuHae separates the voice on the graphics card when it is fast enough (DirectX 12), which takes well under a minute per song. Otherwise the processor does it, in about two minutes on a 12-thread PC and longer on older ones. Settings, Playback shows which one is used. Finished songs are kept, up to about 1.5 GB, so they start at once next time. Clear them or remove the AI model under Settings, Playback.
 </details>
 
 <details>

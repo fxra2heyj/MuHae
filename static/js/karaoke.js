@@ -3,7 +3,7 @@
   // Karaoke mode: a local AI model splits the song into music and lead vocals; the player moves to that file and the vocals get their own volume.
   const MH = window.MH, P = MH.player, L = MH.lyrics, API = '/api/muhae/karaoke/', RATE = 44100, MAX = 900, AHEAD = 8;
   const K = MH.karaoke = { on: false, vocal: Math.min(1, Math.max(0, +MH.store.get('kbVocal', 0) || 0)), state: 'off', progress: 0, message: '' };
-  const done = new Set(), busy = new Set();                  // ids whose stems are finished / sent to the backend and not finished
+  const done = new Set(), busy = new Set(), begun = new Set();   // ids whose stems are finished / sent to the backend and not finished / far enough to start from 0:00
   let job = null, cov = null, failed = '';                                // cov: what is separated of the current song {id, at, ahead, ready}
   const set = (state, progress = 0, message = '') => {
     if (K.state === state && K.progress === progress && K.message === message) return;
@@ -14,7 +14,7 @@
   const id2 = (id) => encodeURIComponent(id);
 
   // ---- used by player.js ----
-  K.url = (id) => (K.on && done.has(id) ? API + 'stream/' + id2(id) : '');
+  K.url = (id) => (K.on && (done.has(id) || begun.has(id)) ? API + 'stream/' + id2(id) : '');
   K.covers = (t) => !!cov && !!P.cur && cov.id === P.cur.id && (cov.ready || (t >= cov.at && t < cov.at + cov.ahead - 0.5));
 
   // ---- model (also used by the Settings card) ----
@@ -70,31 +70,34 @@
     if (!q.ok) throw new Error(s.error || 'HTTP ' + q.status);
     return s;
   }
-  const note = (id, s) => { if (s.state === 'ready') { done.add(id); busy.delete(id); } else { done.delete(id); if (s.state === 'working') busy.add(id); } };
+  const note = (id, s) => { if (s.state === 'ready') { done.add(id); busy.delete(id); begun.delete(id); } else { done.delete(id); if (s.state === 'working') busy.add(id); } };
   // Will the separated part stay ahead of the playhead until the song ends?
   K.enough = (s, at) => {
     if (s.state === 'ready') return true;
     const left = s.duration - at, rest = left - s.ahead, v = s.eta > 0 ? s.duration * (1 - s.done) / s.eta : 0;
     return s.state === 'working' && (rest <= 0.5 || (s.ahead >= AHEAD * P.speed && v > 0 && rest / v + 3 < left / P.speed));
   };
+  // Separating from the playhead would chase it: begin a little further on, at the start of a block of the backend (5 s, plus its 0.25 s fade).
+  const lead = () => { const p = pos(), b = Math.ceil((p + 3 * P.speed) / 5) * 5 + 0.25; return P.playing && !K.covers(p) && P.cur && !(b > P.cur.duration - 10) ? b : p; };
   async function song(t, sig) {
-    let s = await getState(t.id, pos(), sig), tries = 0;
+    let aim = lead(), s = await getState(t.id, aim, sig), tries = 0;
+    const next = () => { const p = pos(); if (aim < p || aim > p + 9 * P.speed || !P.playing) aim = p; return aim; };   // after a seek or a pause: from where the song is
     while (!sig.aborted) {
       if (s.state === 'none' || s.state === 'error') {
         if (s.state === 'error' && tries) throw new Error(s.error || 'The vocals could not be separated');
         if (tries++ > 2) throw new Error('The vocals could not be separated');
         if (K.on) set('prepare', 0, 'Reading the song');
-        s = await upload(t, pos, sig); if (!s) return;
+        s = await upload(t, () => (s.at0 = aim = lead()), sig); if (!s) return; s.at0 = aim;
       }
-      const at = pos(); note(t.id, s); cov = { id: t.id, at: s.at0 ?? at, ahead: s.ahead || 0, ready: s.state === 'ready' };
+      const at = pos(); note(t.id, s); cov = { id: t.id, at: s.at0 ?? aim, ahead: s.ahead || 0, ready: s.state === 'ready' };
       if (P.stem() && !K.covers(at + 1)) P.fromStem(at);    // separation fell behind: the original goes on
-      if (K.on && !P.stem() && K.enough(s, at) && await P.toStem(API + 'stream/' + id2(t.id)) && sig.aborted) return;
+      if (K.on && !P.stem() && K.covers(at) && K.enough(s, Math.max(at, cov.at)) && await P.toStem(API + 'stream/' + id2(t.id)) && sig.aborted) return;
       if (sig.aborted) return;
       if (P.stem()) { if (K.on) set('live', cov.ready ? 1 : s.done || 0); if (cov.ready) return; }
       else if (!K.on) return;
       else set('prepare', cov.ready ? 1 : 0.1 + 0.9 * Math.min(1, (s.ahead || 0) / AHEAD), cov.ready && P.needsLoad ? 'Ready, press play' : 'Separating the vocals');
       await nap(cov.ready ? 400 : 700); if (sig.aborted) return;
-      const q = pos(); s = await getState(t.id, q, sig); s.at0 = q;
+      const q = next(); s = await getState(t.id, q, sig); s.at0 = q;
     }
   }
   // The next song is separated in advance, so it starts as karaoke right away.
@@ -106,14 +109,14 @@
         try {
           let s = await getState(t.id, 0, sig);
           if (s.state === 'none') s = await upload(t, () => 0, sig);
-          while (s && s.state === 'working' && !sig.aborted) { note(t.id, s); await nap(1500); if (!sig.aborted) s = await getState(t.id, 0, sig); }
+          while (s && s.state === 'working' && !sig.aborted) { note(t.id, s); if (K.enough(s, 0)) begun.add(t.id); await nap(1500); if (!sig.aborted) s = await getState(t.id, 0, sig); }
           if (s) note(t.id, s);
         } catch (e) { if (!sig.aborted) MH.log('warn', 'karaoke next: ' + e.message); }   // tried again when that song plays
       }
       await nap(2000);
     }
   }
-  const drop = (keep) => busy.forEach((id) => { if (id !== keep) { busy.delete(id); MH.api(API + 'stop/' + id2(id), {}).catch(() => {}); } });
+  const drop = (keep) => busy.forEach((id) => { if (id !== keep) { busy.delete(id); begun.delete(id); MH.api(API + 'stop/' + id2(id), {}).catch(() => {}); } });
   async function run() {
     if (job) job.abort();
     const ac = job = new AbortController(), sig = ac.signal, t = P.cur;

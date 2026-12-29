@@ -26,9 +26,12 @@ SEG = 5 * SR                                  # new audio per model run
 FADE = SR // 4                                # crossfade with the previous segment, at the start of each segment
 MARGIN = (HOP * (DIM_T - 1) - SEG - FADE) // 2   # context the model sees on both sides and that is thrown away
 MIN_SPEED = 1.5                               # times real time that two runs per block must reach
+PROBE = 49152                                  # samples at the start that a player reads just to open the file: the plain song until they are separated
+GPU_FAST = 0.35                               # seconds per model run: a slower graphics card is left to draw the interface
+AHEAD = 30 * SR                               # with this much ready after the playhead the worker rests as long as it works
 MAX_SECONDS = 15 * 60
 MAX_CACHE = 1500 * 1024 ** 2
-IDLE = 180                                    # seconds without work before the worker is closed
+IDLE = 60                                     # seconds without work before the worker is closed
 HEAD = 44
 FRAME = 8                                     # bytes per output sample: 4 channels, s16
 
@@ -40,8 +43,8 @@ FILES = (   # name, size, sha256, url
      "https://huggingface.co/AI4future/RVC/resolve/1e08b7b9fbf50c7bd425e037412d81d712457f8c/UVR_MDXNET_KARA_2.onnx"),
     ("numpy.whl", 14277821, "5b527e3b2b601d6c9cd38ff18bdc06c8a78f22d79f2c691044d0e21302c57774",
      PYPI + "48/1d/aeee1f52708337ff427aefb5b69e9eb32f78c03cae4bfdaa6c3740fe0d0a/numpy-2.6.0-cp314-cp314-win_amd64.whl"),
-    ("onnxruntime.whl", 17123630, "2b08ee990d00ab2ee129c5e039f7339963335a4d76f5bd22bfb4f896ae1cec0a",
-     PYPI + "da/50/bcc038601b4c044f07925ac11dc04e8ad4bbea87db9b4b3a2ac0823c6ddb/onnxruntime-1.32.0-cp314-cp314-win_amd64.whl"),
+    ("onnxruntime.whl", 25571098, "51d86bb949488e572b00422f344990a4a81d982416d73b6c0e4ced2bcd423d19",      # the DirectML build: any DirectX 12 graphics card, and the CPU
+     PYPI + "b7/04/816932a3ade867a687e406716ca76e0774c6b921545b45818e3ebfcc54ce/onnxruntime_directml-1.24.4-cp314-cp314-win_amd64.whl"),
     ("msvc.whl", 2110765, "55a017355394fa78f87dbab6967cf2131398671ca0a77f8c97dadfc6c6f3de38",   # msvcp140.dll for PCs without the VC++ runtime
      PYPI + "57/99/0571bb13baed5596b7b941254a51ed1bb70fa81e6f8d2bac25b104a84aa3/msvc_runtime-14.51.36231-cp314-cp314-win_amd64.whl"),
 )
@@ -170,6 +173,61 @@ class Song:
         self.done.add(i)
 
 
+def _session(ort, model: str, gpu: bool):
+    o = ort.SessionOptions()
+    o.intra_op_num_threads = min(6, max(1, (os.cpu_count() or 4) // 2))      # more threads burn far more CPU time for almost no speed
+    o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    o.enable_cpu_mem_arena = o.enable_mem_pattern = False      # same speed, 0.9 GB at the peak instead of 1.7
+    dml = ("DmlExecutionProvider", {"performance_preference": "high_performance", "device_filter": "gpu"})
+    s = ort.InferenceSession(model, o, providers=[dml] if gpu else ["CPUExecutionProvider"])
+    if gpu and s.get_providers()[0] != dml[0]:
+        raise RuntimeError("no DirectX 12 graphics card")
+    return lambda x: s.run(None, {"input": x})[0]
+
+
+def open_model(ort, model: str):
+    """(run, "gpu" or "cpu"). The graphics card is used when it is fast and gave the same answer as the CPU once. gpu.json counts tries that did not end well,
+    also ones where the driver took the whole process down; after two the CPU is used until the engine is installed again."""
+    import numpy as np
+    note = os.path.join(os.path.dirname(model), "gpu.json")
+    try:
+        with open(note, encoding="utf-8") as f:
+            seen = json.load(f)
+    except (OSError, ValueError):
+        seen = {}
+
+    def write(**m):
+        with open(note, "w", encoding="utf-8") as f:
+            json.dump(m, f)
+    if seen.get("fails", 0) < 2 and "DmlExecutionProvider" in ort.get_available_providers():
+        write(ok=seen.get("ok", False), fails=seen.get("fails", 0) + 1)
+        try:
+            run, took = _session(ort, model, True), []
+            x = (np.sin(np.arange(4 * DIM_F * DIM_T, dtype=np.float32) ** 1.3) * 3).reshape(1, 4, DIM_F, DIM_T)
+            for _ in range(3):      # the first run also compiles the shaders
+                t = time.perf_counter()
+                y = run(x)
+                took.append(time.perf_counter() - t)
+            good = min(took) <= GPU_FAST
+            if good and not seen.get("ok"):
+                ref = _session(ort, model, False)(x)
+                good = float(np.abs(y - ref).max()) <= 0.01 * float(np.abs(ref).max())      # NaN is not <= either
+            if good:
+                write(ok=True, fails=0)
+                box = [run]
+
+                def safe(x):
+                    try:
+                        return box[0](x)
+                    except Exception:      # driver reset or out of video memory
+                        box[0] = _session(ort, model, False)
+                        return box[0](x)
+                return safe, "gpu"
+        except Exception:
+            pass
+    return _session(ort, model, False), "cpu"
+
+
 def worker(site: str, model: str) -> None:
     """Commands come as JSON lines on stdin, results go to stdout; stdin closing (MuHae quit) ends the process."""
     say = lambda **m: os.write(1, (json.dumps(m) + "\n").encode())
@@ -177,15 +235,12 @@ def worker(site: str, model: str) -> None:
         sys.path.insert(0, site)
         import numpy  # noqa: F401
         import onnxruntime as ort
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = max(1, (os.cpu_count() or 4) * 2 // 3)
-        o.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        o.enable_cpu_mem_arena = o.enable_mem_pattern = False      # same speed, 0.9 GB at the peak instead of 1.7
-        sess = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
+        run, device = open_model(ort, model)
+        say(device=device)
     except Exception as e:
         say(fatal=f"{type(e).__name__}: {e}"[:300])
         return
-    separate = Separator(lambda x: sess.run(None, {"input": x})[0])
+    separate = Separator(run)
     cond, now = threading.Condition(), {"job": 0, "song": None, "at": 0}
 
     def listen():   # started after the imports: DLLs that look at stdin while it is being read would hang
@@ -212,7 +267,12 @@ def worker(site: str, model: str) -> None:
         try:
             t = time.time()
             song.step(separate, i)
-            say(job=job, seg=i, took=round(time.time() - t, 3), wide=separate.wide)
+            took = time.time() - t
+            say(job=job, seg=i, took=round(took, 3), wide=separate.wide)
+            with cond:      # a seek or another song ends the rest
+                at = now["at"]
+                if reach(song.done, at * SEG + FADE, song.total) - at * SEG >= AHEAD:
+                    cond.wait_for(lambda: now["at"] != at or now["song"] is not song, min(took if device == "gpu" else took / 3, 5))
         except Exception as e:
             with cond:
                 if now["song"] is song:
@@ -308,14 +368,29 @@ def _worker_cmd() -> list[str]:
     return exe + ["--karaoke-worker", os.path.join(ENGINE(), "site"), os.path.join(ENGINE(), "model.onnx")]
 
 
-def _send(**m) -> None:
+def warm() -> None:
+    """Start the worker while the song is still being read, so the model is loaded by the time it is needed."""
+    with _cond:
+        if installed() and (_proc is None or _proc.poll() is not None):
+            try:
+                _spawn()
+            except OSError:
+                return      # start() tries again and reports it
+            _idle()
+
+
+def _spawn() -> None:
     global _proc
+    _proc = subprocess.Popen(_worker_cmd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+    threading.Thread(target=_listen, args=(_proc,), daemon=True).start()
+
+
+def _send(**m) -> None:
     if _proc is None or _proc.poll() is not None:
         if "pcm" not in m:
             return
-        _proc = subprocess.Popen(_worker_cmd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS)
-        threading.Thread(target=_listen, args=(_proc,), daemon=True).start()
+        _spawn()
     try:
         _proc.stdin.write((json.dumps(m) + "\n").encode())
         _proc.stdin.flush()
@@ -339,6 +414,9 @@ def _listen(proc) -> None:
             continue
         with _cond:
             fatal = m.get("fatal", fatal)
+            if "device" in m:
+                _inst["device"] = m["device"]
+                logger.info("karaoke engine runs on the %s", m["device"])
             job = _job
             if not job or job.id != m.get("job") or job.gone:
                 continue
@@ -419,6 +497,9 @@ def start(vid: str, tmp: str, total: int, at: float) -> None:
         try:
             with open(_path(vid, ".wav"), "wb") as f:
                 f.write(wav_header(total))
+                with open(_path(vid, ".pcm"), "rb") as p:
+                    raw = p.read(PROBE * 4)
+                f.write(b"".join(raw[i:i + 4] + bytes(4) for i in range(0, len(raw), 4)))
                 f.truncate(HEAD + total * FRAME)
             _job = Job(vid, total, seg_at(max(0, min(int(at * SR), total - 1))))
             _send(job=_job.id, pcm=_path(vid, ".pcm"), wav=_path(vid, ".wav"), total=total, at=_job.at)
@@ -473,7 +554,7 @@ def stream(vid: str, job: Job | None, pos: int, end: int, sock=None):
         if job:
             x = max(0, pos - HEAD) // FRAME
             with _cond:
-                while (upto := reach(job.done, x, job.total)) <= x and not job.gone:
+                while (upto := max(reach(job.done, x, job.total), min(PROBE, job.total))) <= x and not job.gone:
                     if _hung_up(sock):
                         return
                     _cond.wait(0.25)
@@ -498,7 +579,7 @@ def ENGINE() -> str:
 
 
 TAG = hashlib.sha256("".join(f[2] for f in FILES).encode()).hexdigest()[:16]      # changes with the pinned files: an app update that needs others asks to install again
-_inst = {"on": False, "done": 0, "error": None}
+_inst = {"on": False, "done": 0, "error": None, "device": None}      # device: "gpu" or "cpu" once the worker has started
 _cancel = threading.Event()
 _thread: threading.Thread | None = None
 
@@ -522,7 +603,7 @@ def status() -> dict:
     info, total = _info(), sum(f[1] for f in FILES)
     done = total if info else min(_inst["done"], total)
     return {"supported": SUPPORTED, "installed": SUPPORTED and bool(info), "installing": on, "progress": round(done / total, 4), "done_bytes": done, "total_bytes": total,
-            "error": _inst["error"] if SUPPORTED else "Karaoke needs 64-bit Windows and Python 3.14", "model": MODEL, "disk_bytes": info.get("bytes", 0), "cache_bytes": _dir_size(os.path.join(DIR, "songs"))}
+            "error": _inst["error"] if SUPPORTED else "Karaoke needs 64-bit Windows and Python 3.14", "model": MODEL, "device": _inst["device"], "disk_bytes": info.get("bytes", 0), "cache_bytes": _dir_size(os.path.join(DIR, "songs"))}
 
 
 def _check_cancel() -> None:
@@ -593,6 +674,9 @@ def _install() -> None:
         total = sum(f[1] for f in FILES)
         if shutil.disk_usage(DIR).free < total * 3:
             raise OSError(28, "disk full")
+        old, new = os.path.join(ENGINE(), "model.onnx"), os.path.join(dl, "model.onnx")
+        if os.path.exists(old) and not os.path.exists(new):
+            shutil.copyfile(old, new)      # an update of the engine keeps the model; fetch() checks it
         before = 0
         for name, size, sha, url in FILES:
             fetch(url, os.path.join(dl, name), size, sha, before)
@@ -732,7 +816,13 @@ def register_routes(app) -> None:
 
     @app.route(base + "state/<vid>")
     def api_karaoke_state(vid):
-        return guard(vid) or jsonify(state(vid, at()))
+        no = guard(vid)
+        if no:
+            return no
+        s = state(vid, at())
+        if s["state"] == "none":
+            warm()
+        return jsonify(s)
 
     @app.route(base + "stop/<vid>", methods=["POST"])
     def api_karaoke_stop(vid):
@@ -761,9 +851,9 @@ def register_routes(app) -> None:
                     return Response(status=416, headers={"Content-Range": f"bytes */{size}"})
                 (pos, end), code = r, 206
                 head["Content-Range"] = f"bytes {pos}-{end - 1}/{size}"
-            if job:
+            if job and pos > HEAD:      # opening the file says nothing about where it will play
                 _aim(job, max(0, pos - HEAD) // FRAME)
-            else:
+            elif not job:
                 try:
                     os.utime(_path(vid, ".wav"))      # most recently used
                 except OSError:

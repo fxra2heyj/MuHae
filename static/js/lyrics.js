@@ -25,7 +25,7 @@
   const LX = { sync: ['word', ['syllable', 'word', 'line', 'any']], strat: ['parallel', ['parallel', 'sequential']], min: ['any', ['any', 'line', 'word']],
     to: [4, 1.5, 15], total: [12, 4, 30], orig: [false], inst: [false], credit: [false], pre: [1, 1, 3], cache: [true], ttl: [7, 1, 90], cmax: [600, 50, 3000], dir: [''],
     sp: [9, 0, 24], scale: [100, 90, 120], blur: [0.9, 0, 2.5], dim: [52, 20, 80], wipe: ['fill', ['fill', 'glow', 'none']], speed: [100, 50, 200],
-    showSrc: [true], offG: [0, -5, 5], offMem: [true], lift: [true], autoTr: [false],
+    offG: [0, -5, 5], offMem: [true], lift: [true], autoTr: [false],
     style: ['classic', ['classic', 'poster', 'kinetic', 'story', 'hand', 'type', 'karaoke', 'neon', 'chat']] };
   const ANCHOR = { poster: 0.46, kinetic: 0.46, karaoke: 0.5, chat: 0.64 };   // where the current line rests, as a share of the view height (0.38 elsewhere)
   L.LX = LX;
@@ -244,7 +244,6 @@
     builtKey = key; dirty = false; trNew = false;
     lead = (L.items.find((x) => x.agent) || {}).agent || '';
     inner = now2.ok ? L.items.map(lineHtml) : [];
-    const foot = now2.ok ? footHtml() : '';
     if (same && was.sync === L.sync && els.length === L.items.length && L.items.every((it, i) => els[i].classList.contains('ly-gap') === (it.type === 'gap'))) {
       // Same lines: only what changed inside them is replaced, so nothing on screen starts over.
       L.items.forEach((it, i) => {
@@ -253,19 +252,17 @@
         if (it.type !== 'gap') { el.classList.toggle('bgl', !!it.bgLine); el.classList.toggle('duo', duo(it)); el.dir = dirOf(it); if (L.sync !== 'plain') el.dataset.t = it.s; }
         collect(it, el);
       });
-      if (foot !== footBuilt) { const f = MH.$('.ly-foot', box); if (f) f.remove(); box.insertAdjacentHTML('beforeend', foot); }
       paint(est, false); L.fit(box); paint(est, true);        // words first, before the second call reads the layout: new words must not animate from zero
     } else {
       if (same) still();
       box.classList.toggle('plain', now2.ok && L.sync === 'plain');
       if (L.status === 'loading') box.innerHTML = '<div class="ly-skel"><i></i><i></i><i></i><i></i><i></i></div>';
       else if (!now2.ok) box.innerHTML = emptyHtml();
-      else box.innerHTML = L.items.map(itemHtml).join('') + foot;
+      else box.innerHTML = L.items.map(itemHtml).join('');
       els = MH.$$('.ly-line, .ly-gap', box);
       L.items.forEach((it, i) => { if (els[i]) collect(it, els[i]); });
       idx = -2; win = []; snap = !same; est = a.currentTime || 0; paint(est, true); L.fit(box); paint(est, true);
     }
-    footBuilt = foot;
     if (!visible) return;
     setY = -1;
     if (!same) { wrap.scrollTop = 0; return; }
@@ -277,7 +274,7 @@
   const FOLD = 340, ROM = '.ly-r, .ly-u small', TRN = '.ly-tr', calm = matchMedia('(prefers-reduced-motion: reduce)');
   const folding = new Map();                                  // part being closed -> its animations
   let lead = '', fitW = 0;
-  let shown = {}, inner = [], footBuilt = '', foldTimer = 0, lockUntil = 0, grow = null, trNew = false;
+  let shown = {}, inner = [], foldTimer = 0, lockUntil = 0, grow = null, trNew = false;
   const still = () => { box.classList.add('snap'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('snap'))); };   // no transitions for one frame
   // Only lines around the visible part move; the rest change at once off screen.
   function near(pick) {
@@ -573,11 +570,6 @@
     const acts = `<div class="ly-act"><button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button><button class="ly-btn" data-ly="add">Add lyrics</button></div>`;
     if (inst) return `<div class="ly-inst"><div class="dots"><i></i><i></i><i></i></div><b>Instrumental</b>${acts}</div>`;
     return `<div class="ly-empty"><b>No lyrics found</b><span>Nothing matched this song. Try another source, or paste your own lyrics.</span>${acts}</div>`;
-  }
-  function footHtml() {
-    if (!L.source) return '';
-    const picked = !!(MH.player.cur && pickOf(L.id));
-    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}${L.bgFrom ? `, missing parts: ${MH.esc(L.bgFrom.split(',').map(provLabel).join(', '))}` : ''}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ly]'); if (!b) return;

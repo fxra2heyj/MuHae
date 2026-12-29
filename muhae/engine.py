@@ -8,7 +8,7 @@ import shutil
 import logging
 from functools import lru_cache
 from typing import Dict, Any, List, Optional, Tuple
-import requests
+from muhae import net
 
 try:
     from ytmusicapi import YTMusic
@@ -1388,7 +1388,7 @@ def get_lyrics_with_romanization(title: str, artist: str, duration: int = 0, vid
             if duration > 0:
                 params["duration"] = duration
 
-            r = requests.get("https://lrclib.net/api/get", params=params, headers=HEADERS, timeout=5)
+            r = net.get("https://lrclib.net/api/get", params=params, headers=HEADERS, timeout=5)
             if r.status_code == 200:
                 data = r.json()
                 synced_raw = data.get("syncedLyrics") or ""
@@ -1398,7 +1398,7 @@ def get_lyrics_with_romanization(title: str, artist: str, duration: int = 0, vid
                     break
 
             # Search endpoint fallback
-            r2 = requests.get("https://lrclib.net/api/search", params={"q": f"{artist} {cand}"}, headers=HEADERS, timeout=5)
+            r2 = net.get("https://lrclib.net/api/search", params={"q": f"{artist} {cand}"}, headers=HEADERS, timeout=5)
             if r2.status_code == 200:
                 items = r2.json()
                 if items and isinstance(items, list):

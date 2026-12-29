@@ -8,7 +8,7 @@ import re
 import time
 from urllib.parse import urlparse
 
-import requests
+from muhae import net
 from flask import Response, jsonify, request
 
 from muhae import account as muhae_account
@@ -51,12 +51,12 @@ def register(app) -> None:
             req_headers["Range"] = range_header
 
         try:
-            r = requests.get(stream_url, headers=req_headers, stream=True, timeout=15)
+            r = net.get(stream_url, headers=req_headers, stream=True, timeout=15)
             if r.status_code in (403, 404, 410):            # URL kedaluwarsa: buang cache, resolusi ulang, coba sekali lagi
                 muhae_engine.invalidate_stream(video_id)
                 info = muhae_engine.get_stream_info(video_id, fallback_query=fallback_q, quality=request.args.get("quality", "high"))
                 if info and info.get("stream_url"):
-                    r = requests.get(info["stream_url"], headers=req_headers, stream=True, timeout=15)
+                    r = net.get(info["stream_url"], headers=req_headers, stream=True, timeout=15)
             response_headers = {}
             for h in ["Content-Range", "Accept-Ranges", "Content-Length", "Content-Type"]:
                 if h in r.headers:
@@ -105,7 +105,7 @@ def register(app) -> None:
         try:
             from PIL import Image
             import io, colorsys
-            r = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+            r = net.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
             img = Image.open(io.BytesIO(r.content)).convert("RGB").resize((32, 32))
             px = list(img.getdata())
             # Palet dari warna DOMINAN cover: ember hue 12 arah (bobot saturasi x kecerahan), bukan rata-rata semua piksel

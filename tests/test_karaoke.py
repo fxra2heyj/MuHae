@@ -78,6 +78,8 @@ while True:
     size = 44 + len(pcm) * 2
     r = c.get(u + f"stream/{A}", headers={"Range": f"bytes={44 + 30 * SR * 8}-{44 + 30 * SR * 8 + 7}"})      # waits for the part, then answers
     assert r.status_code == 206 and r.data == struct.pack("<hhhh", 100, -200, 0, 0) and r.headers["Content-Range"].endswith(f"/{size}")
+    aim = k._job.at
+    r = c.get(u + f"stream/{A}", headers={"Range": f"bytes=0-{43 + k.PROBE * 8}"}); assert len(r.data) == 44 + k.PROBE * 8 and k._job.at == aim      # opening the file waits for nothing
     assert 0 not in k._job.done
     st = c.get(u + f"state/{A}?at=30").json; assert st["ahead"] > 0 and st["eta"] is not None, st
     r = c.get(u + f"stream/{A}"); assert r.status_code == 200 and len(r.data) == size and r.data[44:] == struct.pack("<hhhh", 100, -200, 0, 0) * (len(pcm) // 4)
@@ -163,6 +165,28 @@ while True:
             assert (got[:, :2] + got[:, 2:] == sig.T).all()
             want = np.repeat(sig.mean(0)[None], 2, 0) / 2 if slow else sig / 2
             off = abs(got[:, 2:] - want.T)[k.NFFT:-k.NFFT].max(); assert off <= 3, (slow, off)
+        # graphics card or processor: only a fast card with the right answer is used, and one that fails twice is left alone
+        class Ort:
+            SessionOptions = type("O", (), {"add_session_config_entry": lambda *a: None})
+            def __init__(self, gpu): self.gpu, self.tries = gpu, 0
+            def get_available_providers(self): return ["DmlExecutionProvider", "CPUExecutionProvider"]
+            def InferenceSession(self, model, o, providers):
+                gpu = providers[0] != "CPUExecutionProvider"; self.tries += gpu
+                f = self.gpu if gpu else lambda x: x / 2
+                return type("S", (), {"get_providers": lambda s: ["DmlExecutionProvider" if gpu else "CPUExecutionProvider"], "run": lambda s, _, i: [f(i["input"])]})()
+        def boom(x): raise RuntimeError("device removed")
+        def lag(x): time.sleep(.05); return x / 2
+        note, m = os.path.join(tmp, "gpu.json"), os.path.join(tmp, "model.onnx")
+        k.GPU_FAST = .04
+        one = np.ones((1, 4, k.DIM_F, k.DIM_T), np.float32)
+        for gpu, want in ((lambda x: x / 2, "gpu"), (lambda x: x * np.nan, "cpu"), (lambda x: x / 3, "cpu"), (lag, "cpu"), (boom, "cpu")):
+            if os.path.exists(note): os.remove(note)
+            o = Ort(gpu)
+            for _ in range(4): run, dev = k.open_model(o, m); assert dev == want and (run(one) == .5).all(), (want, dev)
+            assert o.tries == (4 if want == "gpu" else 2), (want, o.tries)
+        os.remove(note); alive = [True]
+        run, dev = k.open_model(Ort(lambda x: x / 2 if alive[0] else boom(x)), m); alive[0] = False
+        assert dev == "gpu" and (run(one) == .5).all()      # the card is lost later: the processor goes on
     print("ok")
 finally:
     k._kill_worker()

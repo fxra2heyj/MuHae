@@ -43,7 +43,6 @@
     { sec: 'display', id: 'lift', classic: 1, key: 'lift', t: 'toggle', title: 'Syllable lift', sum: 'Classic style only. Raise the word being sung slightly, like karaoke.' },
     { sec: 'display', id: 'mode', t: 'mode', title: 'Extra text under lyrics', sum: 'Show romanization, a translation, both, or only romanization when the provider has it.' },
     { sec: 'display', id: 'lang', top: 1, key: 'lyLang', t: 'select', title: 'Translate to', sum: 'Language used for translations and the Translate button above the lyrics.', opts: LANGS },
-    { sec: 'display', id: 'src', key: 'showSrc', t: 'toggle', title: 'Show provider credit', sum: 'Show which provider the lyrics came from at the end of the lyrics.' },
     { sec: 'display', id: 'off', t: 'offset', title: 'Sync offset', sum: 'Shift lyrics earlier or later for every song. Use the buttons above the lyrics for a single song.' },
     { sec: 'display', id: 'offmem', key: 'offMem', t: 'toggle', title: 'Remember offset per song', sum: 'Save the offset you set above the lyrics separately for each song.' },
   ];
