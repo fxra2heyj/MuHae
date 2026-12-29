@@ -377,14 +377,23 @@ class _BLURBEHIND(ctypes.Structure):
     _fields_ = [("flags", ctypes.c_ulong), ("enable", ctypes.c_int), ("rgn", ctypes.c_void_p), ("maximized", ctypes.c_int)]
 
 
-def _see_through(hwnd: int) -> None:
+def _see_through(win) -> None:
     """Per-pixel transparent window (black = clear), so the page draws its own corners and shadow; Windows only offers an 8 px corner."""
-    gdi, dwm = ctypes.windll.gdi32, ctypes.windll.dwmapi
+    from System import Action
+    from System.Drawing import Color
+    form, gdi, dwm, user32 = win.native, ctypes.windll.gdi32, ctypes.windll.dwmapi, ctypes.windll.user32
+    hwnd = form.Handle.ToInt32()
+
+    def paint_black():      # the form must paint under the page too (no WS_CLIPCHILDREN), or old screen contents show through as a box
+        user32.SetWindowLongW(hwnd, -16, user32.GetWindowLongW(hwnd, -16) & ~0x02000000)
+        form.BackColor = Color.Black
+        form.Refresh()
+    form.Invoke(Action(paint_black))
     gdi.CreateRectRgn.restype = ctypes.c_void_p
     rgn = gdi.CreateRectRgn(0, 0, -1, -1)                       # empty region: alpha is honoured, nothing is blurred
     dwm.DwmEnableBlurBehindWindow(ctypes.c_void_p(hwnd), ctypes.byref(_BLURBEHIND(3, 1, rgn, 0)))
     gdi.DeleteObject(ctypes.c_void_p(rgn))
-    for attr, val in ((33, 1), (34, 0xFFFFFFFE)):               # corner preference DONOTROUND, border colour NONE
+    for attr, val in ((33, 1), (34, 0xFFFFFFFE), (38, 1)):      # corner DONOTROUND, border NONE, backdrop NONE (pywebview turns Mica on: a box around the menu)
         v = ctypes.c_uint(val)
         dwm.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attr, ctypes.byref(v), 4)
 
@@ -671,16 +680,16 @@ class _Host:
 _wd = muhae_watchdog.Watchdog(_Host())
 
 
-POPUP_PAD = 14                       # transparent margin around the menu: room for its shadow
+POPUP_PAD = 18                       # transparent margin around the menu: room for its shadow
 POPUP_W, POPUP_H = 232 + 2 * POPUP_PAD, 351 + 2 * POPUP_PAD
 _popup: webview.Window | None = None
 _popup_shown_at = 0.0
 
 POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;background:transparent;overflow:hidden;user-select:none;font:13px 'SF Pro Text','SF Pro Display',-apple-system,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#f4f4f6;-webkit-font-smoothing:antialiased}
-:root{--c1:40,40,46;--deep:12,12,15}body{padding:14px}
-.m{position:relative;height:100%;padding:6px;border-radius:18px;corner-shape:superellipse(1.4);overflow:hidden;background:#1b1b1e;transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
-.sh{height:100%;border-radius:18px;corner-shape:superellipse(1.4);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 4px 12px rgba(0,0,0,.38);opacity:0}
+:root{--c1:40,40,46;--deep:12,12,15}body{padding:18px}
+.m{position:relative;height:100%;padding:6px;border-radius:18px;corner-shape:superellipse(1.4);overflow:hidden;background:#1b1b1e}
+.sh{height:100%;border-radius:18px;corner-shape:superellipse(1.4);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 3px 12px rgba(0,0,0,.36);transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
 .open{animation:pop .2s cubic-bezier(.16,1,.3,1) both}.out{opacity:0;transform:scale(.98);transition:opacity .11s ease-in,transform .11s ease-in}
 @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.open{animation-duration:1ms}}
@@ -697,7 +706,7 @@ svg{width:16px;height:16px;flex:none}
 .off{opacity:.4;pointer-events:none}
 .sep{height:1px;background:rgba(255,255,255,.1);margin:4px 8px}
 .it{display:flex;align-items:center;gap:10px;height:28px;padding:0 8px;width:100%}.it svg{opacity:.85}.it.q{color:#ff6961}
-</style><div class="sh open" id="s"><div class="m open" id="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
+</style><div class="sh open" id="s"><div class="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
 <div class="np"><div class="cv" id="cv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div><button id="lk" aria-label="Like song" title="Like song"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button></div>
 <div class="tr" id="tr"><button id="sh" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button id="pv" aria-label="Previous" title="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button><button class="pp" id="pp" aria-label="Play or pause"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button><button id="nx" aria-label="Next" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button><button id="rp" aria-label="Repeat" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
 <div class="sep"></div>
@@ -722,9 +731,9 @@ async function tick(){try{const s=await A().now_playing();if(!s)return;
  for(const id of ['lk','tr'])$(id).classList.toggle('off',!s.title);$('lk').classList.toggle('act',!!s.liked);
  $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
  $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}}
-const both=f=>[$('s'),$('m')].forEach(f);
-window.__close=()=>both(m=>{m.classList.remove('open');m.classList.add('out')});
-window.__open=()=>{both(m=>m.classList.remove('open','out'));void $('m').offsetWidth;both(m=>m.classList.add('open'));tick()};
+const box=$('s').classList;
+window.__close=()=>{box.remove('open');box.add('out')};
+window.__open=()=>{box.remove('open','out');void $('s').offsetWidth;box.add('open');tick()};
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
 document.addEventListener('click',e=>{if(!e.target.closest('.m'))return A().close_popup();const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
@@ -852,7 +861,9 @@ def _ensure_popup() -> None:
     hw = _popup_hwnd()
     ex = user32.GetWindowLongW(hw, -20)
     user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # WS_EX_TOOLWINDOW: no taskbar button
-    _see_through(hw)
+    _see_through(_popup)
+    s = _cursor_monitor()[2]
+    user32.SetWindowPos(ctypes.c_void_p(hw), None, 0, 0, int(POPUP_W * s), int(POPUP_H * s), 0x0016)     # NOMOVE | NOZORDER | NOACTIVATE: laid out at its real size before it is first shown
     time.sleep(0.5)                                          # let the menu page finish loading
     _hide_popup(fade=False)
 
