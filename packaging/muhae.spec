@@ -8,7 +8,10 @@ sys.path.insert(0, ROOT)   # so collect_submodules("muhae") finds the package
 
 hidden = (collect_submodules("yt_dlp") + collect_submodules("ytmusicapi") + collect_submodules("webview.platforms")
           + ["pystray._win32", "simple_websocket", "engineio.async_drivers.threading", "PIL._tkinter_finder"])
-hidden = [h for h in hidden if "_tkinter" not in h]
+# MuHae only plays YouTube: leave yt-dlp's extractors for other sites out (its lazy_extractors list loads each site on demand).
+KEEP = ("youtube", "generic", "common", "commonprotocols", "lazy_extractors", "extractors")
+hidden = [h for h in hidden if "_tkinter" not in h and "__pyinstaller" not in h
+          and not (h.startswith("yt_dlp.extractor.") and h.split(".")[2] not in KEEP)]
 
 a = Analysis(
     [os.path.join(ROOT, "webview_app.py")],
@@ -16,7 +19,9 @@ a = Analysis(
     datas=[(os.path.join(ROOT, "templates"), "templates"), (os.path.join(ROOT, "static"), "static")]
     + sum((collect_data_files(m) for m in ("ytmusicapi", "pykakasi", "kroman", "webview", "yt_dlp", "certifi")), []),
     hiddenimports=hidden + collect_submodules("muhae") + ["server"],
-    excludes=["tkinter", "test", "unittest", "pytest", "numpy", "matplotlib", "discord", "web_dashboard", "IPython"],
+    excludes=["tkinter", "test", "unittest", "pytest", "numpy", "matplotlib", "discord", "web_dashboard", "IPython",
+              "yt_dlp.extractor._extractors", "setuptools", "pkg_resources", "PyInstaller", "pefile", "pydoc_data", "_pyrepl",
+              "PIL._avif", "PIL._imagingcms"],   # covers are JPEG, PNG or WebP
     noarchive=False,   # bytecode di PYZ, tanpa .py
 )
 pyz = PYZ(a.pure)

@@ -13,7 +13,12 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 <br>
 
-<img src="docs/screenshots/home.jpg" alt="MuHae Home" width="860">
+<img src="docs/screenshots/home.jpg" alt="MuHae Home with K-pop songs and the floating mini player" width="860">
+
+<br><br>
+
+<img src="docs/screenshots/player.jpg" alt="Full-screen player with synced Korean lyrics" width="425">
+<img src="docs/screenshots/category.jpg" alt="The K-Pop category page, opened from Search" width="425">
 
 </div>
 
@@ -23,7 +28,7 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 ## Install
 
-1. Download `MuHae-Setup-0.3.0-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.4.0-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
@@ -36,6 +41,8 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 - An audio visualizer around the cover in full screen that follows the kick drum: nine styles, presets including **Bass**, a live preview and its own settings page.
 - A compact mini player with its own options (tint, cover pulse and compact mode are off by default).
 - Queue, shuffle, repeat, autoplay, sleep timer, crossfade, a 10-band equalizer and loudness normalization.
+- Browse categories on the Search page: genres, moods and moments, each with its own songs, playlists and albums.
+- Previous, play and next buttons on the Windows taskbar preview.
 - Artist, album and playlist pages, a command palette on **Ctrl+K**, and offline downloads.
 
 **Artist pages**
@@ -46,6 +53,7 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 - Syllable-synced lyrics that are ready as soon as a song starts, from 14 providers that you can order in Settings.
 - Translation, and romanization for Korean and Japanese.
 - A **Lyric Sources** menu in the player, and romanization shown only for non-Latin lines.
+- Lyric cards: turn lyric lines into a picture you can share.
 - Lyrics and the queue open in a side panel over the page, so the layout behind it stays put.
 
 **Your account**

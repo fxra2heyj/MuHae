@@ -1,6 +1,6 @@
 ; Inno Setup 6. Build: .\packaging\build.ps1 (setelah PyInstaller menghasilkan dist\MuHae)
 #define AppName "MuHae"
-#define AppVer "0.3.0-alpha"
+#define AppVer "0.4.0-alpha"
 
 [Setup]
 AppId={{6F1B7C0E-3D52-4B7A-9E0A-4D7C5A1E2B90}
@@ -20,10 +20,11 @@ OutputDir=..\dist\installer
 OutputBaseFilename=MuHae-Setup-{#AppVer}
 SetupIconFile=..\static\icons\app.ico
 UninstallDisplayIcon={app}\MuHae.exe
-VersionInfoVersion=0.3.0.0
+VersionInfoVersion=0.4.0.0
 VersionInfoCompany=JoeeJu
 VersionInfoDescription=MuHae Setup
-Compression=lzma2/max
+Compression=lzma2/ultra64
+LZMAUseSeparateProcess=yes
 SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
@@ -60,6 +61,11 @@ Name: "startup"; Description: "{cm:TaskStartup}"; GroupDescription: "{cm:TaskGro
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "MuHae"; ValueData: """{app}\MuHae.exe"" --minimized"; Tasks: startup; Flags: uninsdeletevalue
+
+[InstallDelete]
+; Files that versions up to 0.3.0 shipped and MuHae does not use
+Type: files; Name: "{app}\_internal\PIL\_avif*.pyd"
+Type: files; Name: "{app}\_internal\PIL\_imagingcms*.pyd"
 
 [Files]
 Source: "..\dist\MuHae\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

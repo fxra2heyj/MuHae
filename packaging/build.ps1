@@ -4,6 +4,7 @@ Set-Location (Split-Path $PSScriptRoot)   # repo root: build\ dan dist\ tetap di
 if (-not (Test-Path .venv\Scripts\python.exe)) { python -m venv .venv }
 $py = ".venv\Scripts\python.exe"
 & $py -m pip install -q -r requirements.txt -r requirements-build.txt
+$env:PYINSTALLER_ZLIB_COMPRESSION_LEVEL = "0"   # store the bytecode: the installer's LZMA packs it far better than zlib, and MuHae starts without unpacking it
 & $py -m PyInstaller packaging\muhae.spec --noconfirm --clean
 if ($LASTEXITCODE) { throw "PyInstaller gagal" }
 $iscc = @((Get-Command iscc -ErrorAction SilentlyContinue).Source,
