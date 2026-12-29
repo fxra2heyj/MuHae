@@ -103,7 +103,7 @@
   const PRESETS = [['best', 'Best quality', 'Word and syllable sync first'], ['fast', 'Fastest', 'Quick line-synced providers'], ['local', 'Local first', 'Your own files, then best quality'], ['private', 'Privacy-minded', 'Fewer third-party requests'], ['synced', 'Synced only', 'No plain text']];
 
   L.pageHtml = () => `<div class="lys">
-    <div class="lys-hero"><div><h2>Lyrics</h2><p>Choose where lyrics come from, how they are picked and how they look. Changes apply right away.</p></div><button class="btn ghost" id="lysResetAll">Reset all</button></div>
+    <div class="lys-hero"><div><p>Choose where lyrics come from, how they are picked and how they look. Changes apply right away.</p></div><button class="btn ghost" id="lysResetAll">Reset all</button></div>
     <nav class="lys-nav" aria-label="Sections">${SECS.map(([id, t]) => `<button class="chip" data-go="${id}">${t}</button>`).join('')}</nav>
 
     <section data-sec="providers"><div class="sgroup-l">Providers <span id="lysCount" class="lys-cnt"></span></div>

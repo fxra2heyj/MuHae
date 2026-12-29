@@ -146,11 +146,14 @@
       + row('download', 'gray', 'Open logs folder', 'Where MuHae keeps its log files.', '<button class="btn" data-care="logs">Open</button>')
       + row('info', 'orange', 'Report a problem', 'Opens GitHub with your diagnostics filled in.', '<button class="btn" data-care="report">Report</button>')
       + row('spark', 'purple', 'Show welcome again', 'Replay the short first-run tour.', '<button class="btn" data-care="welcome">Show</button>');
-    return row('trash', 'orange', 'Clear cache', '<span id="cSize">Calculating size...</span>. Lyrics and temporary data. Your offline downloads are not touched.', '<button class="btn" data-care="clear">Clear cache</button>')
+    return '</div><div class="sgroup-l">Storage</div><div class="slist">'
+      + row('trash', 'orange', 'Clear cache', '<span id="cSize">Calculating size...</span>. Lyrics and temporary data. Your offline downloads are not touched.', '<button class="btn" data-care="clear">Clear cache</button>')
       + row('download', 'green', 'Offline downloads', '<span id="oSize">Calculating size...</span>. Managed from the Downloads page.', '<a class="btn" href="#/downloads">Open</a>')
+      + '</div><div class="sgroup-l">Backup</div><div class="slist">'
       + row('download', 'blue', 'Export settings', 'Save your settings as a JSON file (no accounts or secrets).', '<button class="btn" data-care="export">Export</button>')
       + row('plus', 'blue', 'Import settings', 'Load settings from an exported file. MuHae reloads afterwards.', '<button class="btn" data-care="import">Import</button><input type="file" id="impFile" accept="application/json,.json" hidden>')
-      + row('refresh', 'red', 'Reset all settings', 'Back to defaults. Downloads, playlists and your account stay.', '<button class="btn primary danger" data-care="reset">Reset</button>');
+      + '</div><div class="sgroup-l">Reset</div><div class="slist">'
+      + row('refresh', 'red', 'Reset all settings', 'Back to defaults. Downloads, playlists and your account stay.', '<button class="btn danger" data-care="reset">Reset</button>');
   };
   care.bind = (kind, root) => {
     if (kind === 'storage') {

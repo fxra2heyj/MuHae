@@ -240,8 +240,8 @@
   // ---- settings pages (rendered by settings.js) ----
   const PRESET_MIN = [5, 10, 15, 30, 45, 60];
   fx.html = (page) => {
-    if (page === 'eq') return `<div class="srow card eq-card">${eqHtml(false)}</div>`;
-    return `<div class="srow card sl-card"><div class="sl-stat" id="slStat"></div>
+    if (page === 'eq') return `<div class="srow eq-card">${eqHtml(false)}</div>`;
+    return `<div class="srow sl-card"><div class="sl-stat" id="slStat"></div>
       <div class="sl-grid">${PRESET_MIN.map((m) => `<button class="chip" data-sl="${m}">${m} min</button>`).join('')}<button class="chip" data-sl="track">End of this song</button></div>
       <div class="sl-custom"><input type="number" class="field sm" id="slMin" min="1" max="720" placeholder="Minutes" aria-label="Custom minutes"><button class="btn" id="slGo">Start</button><button class="btn ghost" id="slOff">Turn off</button></div></div>`;
   };

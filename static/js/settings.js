@@ -5,7 +5,7 @@
 
   const QUALITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['lossless', 'Lossless']];
   const GROUPS = [
-    { label: 'Accounts', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
+    { label: '', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, sleep timer' },
@@ -27,47 +27,57 @@
       { kind: 'toggle', key: 'dlLyrics', icon: 'lyrics', title: 'Download lyrics with songs', sum: 'Keep the lyrics next to each offline song and use them without a connection.' },
       { kind: 'toggle', key: 'dlArt', icon: 'image', title: 'Download animated song art', sum: 'Preference only for now: animated art is not downloaded yet.' }] },
     playback: { title: 'Playback', items: [
+      { kind: 'group', title: 'Audio' },
       { kind: 'select', key: 'quality', icon: 'note', title: 'Audio quality', sum: 'Applies to the next song you play.', opts: QUALITIES },
-      { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
-      { kind: 'toggle', key: 'resume', icon: 'clock', title: 'Resume where I left off', sum: 'Reopen with your last queue, song and position, paused.' },
       { kind: 'toggle', key: 'loudNorm', icon: 'vol', title: 'Loudness normalization', sum: 'Evens out loud and quiet songs with a gentle compressor so you rarely reach for the volume.' },
       { kind: 'toggle', key: 'spatialAudio', icon: 'vol', title: 'Spatial Audio', sum: 'Plays left and right from virtual speakers around you. Best with headphones.' },
       { kind: 'range', key: 'spatialWidth', icon: 'vol', title: 'Spatial width', sum: 'How far apart the Spatial Audio speakers sit.', min: 15, max: 90, step: 5, unit: '°' },
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
-      { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
+      { kind: 'group', title: 'Listening' },
+      { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
+      { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
+      { kind: 'toggle', key: 'resume', icon: 'clock', title: 'Resume where I left off', sum: 'Reopen with your last queue, song and position, paused.' },
       { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
     lyrics: { title: 'Lyrics', raw: true, items: [{ kind: 'lypage' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
     sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
     appearance: { title: 'Appearance', items: [
+      { kind: 'group', title: 'Theme' },
       { kind: 'select', key: 'theme', icon: 'moon', title: 'Theme', sum: 'Gray matches Apple Music. Black saves power on OLED screens.', opts: [['gray', 'Gray (default)'], ['black', 'Black (OLED)']] },
+      { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
+      { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' },
+      { kind: 'group', title: 'Visuals and performance' },
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
+      { kind: 'select', key: 'perfMode', icon: 'spark', title: 'Performance mode', sum: 'Auto picks the best one for this device. Balanced (60 fps) and Lite (30 fps) use fewer effects.', opts: [['auto', 'Auto (recommended)'], ['full', 'Full'], ['balanced', 'Balanced'], ['lite', 'Lite']] },
+      { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Auto follows your display' + (MH.perf ? ' (' + MH.perf.hz + ' Hz)' : '') + '. Higher is smoother but uses more CPU and GPU.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
       { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Switch to lighter visuals automatically while on battery. Hidden windows always idle.' },
+      { kind: 'group', title: 'Liquid glass' },
       { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
       { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
+      { kind: 'group', title: 'Album cover' },
+      { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
       { kind: 'toggle', key: 'motion', icon: 'image', title: 'Animated album cover', sum: 'Play the looping animated cover (when the album has one) in the full-screen player. Needs Full visuals.' },
       { kind: 'toggle', key: 'motionMini', icon: 'image', title: 'Also animate the mini player cover', sum: 'Animate the small cover in the bottom bar too. Uses a little more data.' },
-      { kind: 'select', key: 'perfMode', icon: 'spark', title: 'Performance mode', sum: 'Auto picks Full, Balanced or Lite for this device and lowers it if the app stutters. Balanced and Lite use fewer blur and glow effects.', opts: [['auto', 'Auto (recommended)'], ['full', 'Full'], ['balanced', 'Balanced'], ['lite', 'Lite']] },
-      { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Animation smoothness. Auto follows your display' + (MH.perf ? ' (detected ' + MH.perf.hz + ' Hz)' : '') + '. Higher frame rates use more CPU and GPU. Balanced is capped at 60, Lite at 30.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
+      { kind: 'group', title: 'Visualizer' },
       { kind: 'toggle', key: 'viz', icon: 'eq', title: 'Audio visualizer', sum: 'A spectrum that moves with the music around the album cover in the full-screen player. Spectrum, equalizer, waveform.' },
       { kind: 'link', to: 'viz', icon: 'eq', title: 'Audio visualizer settings', sum: 'Style, impact, geometry, color, presets and a live preview.' },
-      { kind: 'link', to: 'nation', icon: 'disc', title: 'Nation visualizer', sum: 'The Trap Nation style ring, with its own colors, motion and particles.' },
-      { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
-      { kind: 'text', key: 'appName', icon: 'type', title: 'App name', sum: 'Shown in the sidebar, window title and player (max 24 characters).' },
-      { kind: 'logo', icon: 'image', title: 'App logo', sum: 'PNG, JPG, WebP or SVG. Resized to 128x128 and kept on this device.' }] },
+      { kind: 'link', to: 'nation', icon: 'disc', title: 'Nation visualizer', sum: 'The Trap Nation style ring, with its own colors, motion and particles.' }] },
     desktop: { title: 'Desktop', items: [
+      { kind: 'group', title: 'Startup' },
       { kind: 'dsk', key: 'startup', icon: 'monitor', title: 'Launch at Windows startup', sum: 'Start MuHae when you sign in to Windows. Only in the installed app.' },
       { kind: 'dsk', key: 'start_min', icon: 'monitor', title: 'Start minimized to tray', sum: 'Open in the system tray without showing the window.' },
+      { kind: 'group', title: 'Window' },
       { kind: 'dsk', key: 'close_tray', icon: 'monitor', title: 'Close button minimizes to tray', sum: 'Keep playing from the tray when you close the window. Turn off to quit instead.' },
-      { kind: 'dsk', key: 'notify', icon: 'monitor', title: 'Notify when the song changes', sum: 'Show a Windows notification for each new song while MuHae is in the background.' },
       { kind: 'dsk', key: 'on_top', icon: 'monitor', title: 'Always on top', sum: 'Keep the MuHae window above other windows.' },
-      { kind: 'dskmini', icon: 'monitor', title: 'Mini player window', sum: 'A small always-on-top player with cover and controls. Also in the tray menu.' }] },
+      { kind: 'dskmini', icon: 'monitor', title: 'Mini player window', sum: 'A small always-on-top player with cover and controls. Also in the tray menu.' },
+      { kind: 'group', title: 'Notifications' },
+      { kind: 'dsk', key: 'notify', icon: 'monitor', title: 'Notify when the song changes', sum: 'Show a Windows notification for each new song while MuHae is in the background.' }] },
     shortcuts: { title: 'Keyboard shortcuts', items: [{ kind: 'keys' }] },
     storage: { title: 'Storage & backup', items: [{ kind: 'care', page: 'storage' }] },
     recovery: { title: 'Recovery', get items() { return MH.recovery.items(); } },
-    about: { title: 'About', items: [{ kind: 'about' }, { kind: 'care', page: 'about' }] },
+    about: { title: 'About', items: [{ kind: 'about' }, { kind: 'group', title: 'Help' }, { kind: 'care', page: 'about' }, { kind: 'group', title: 'Credits' }, { kind: 'credits' }] },
   };
   if (MH.miniItems) PAGES.appearance.items.push(...MH.miniItems);   // mini.js
   // One searchable entry per slider so "refraction", "tint" etc. find the glass page.
@@ -77,13 +87,14 @@
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
   const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
   const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
-  const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b><span>${esc(it.sum)}</span></div>`;
+  const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b>${it.sum ? `<span>${esc(it.sum)}</span>` : ''}</div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
 
   function itemHtml(it) {
     if (it.kind === 'viz') return MH.vizUi.html();
     if (it.kind === 'nation') return MH.vizUi.nationHtml();
     if (it.kind === 'about') return aboutHtml();
+    if (it.kind === 'credits') return creditsHtml();
     if (it.kind === 'care') return MH.care.html(it.page);
     if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
     if (it.kind === 'fx') return MH.fx.html(it.page);
@@ -92,8 +103,8 @@
     if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
     if (it.kind === 'dsk') return `<div class="srow dsk">${left(it)}<div class="srow-c">${sw('', false, it.title).replace('data-key=""', `data-dk="${it.key}"`)}</div></div>`;
     if (it.kind === 'dskmini') return `<div class="srow dsk">${left(it)}<div class="srow-c"><button class="btn" id="dskMini">Open</button></div></div>`;
-    if (it.kind === 'google') return '<div class="srow card"><div class="int" id="gCard"></div></div>';
-    if (it.kind === 'discord') return '<div class="srow card"><div class="int" id="dCard"></div></div>';
+    if (it.kind === 'google') return '<div class="srow sblock"><div class="int" id="gCard"></div></div>';
+    if (it.kind === 'discord') return '<div class="srow sblock"><div class="int" id="dCard"></div></div>';
     if (it.kind === 'group') return `</div><div class="sgroup-l">${esc(it.title)}</div><div class="slist">`;
     if (it.kind === 'rpc') return '<div id="rpcRoot" class="rp-root"></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
@@ -114,10 +125,9 @@
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
   const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
   const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
-    <div class="srow card"><div class="int" id="upCard"></div></div>
-    <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates automatically</b><span>Looks for a new version at launch and every 6 hours, and notifies you. MuHae never installs without your OK.</span></div><div class="srow-c">${sw('autoUpdate', S.autoUpdate !== false, 'Check for updates automatically')}</div></div>
-    <div class="srow">${tile('type')}<div class="srow-t"><b>Typeface</b><span>Interface typeface: SF Pro Display &copy; Apple Inc. Install it from developer.apple.com/fonts for the full Apple Music look.</span></div></div>
-    ${CREDITS.map(([n, lic, u]) => `<div class="srow cred">${tile('heart')}<div class="srow-t"><b>${esc(n)}</b><span>${esc(lic)}</span></div><span class="srow-sum">${L(u, 'View')}</span></div>`).join('')}`;
+    </div><div class="sgroup-l">Updates</div><div class="slist"><div class="srow sblock"><div class="int" id="upCard"></div></div>
+    <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates automatically</b><span>Looks for a new version at launch and every 6 hours, and notifies you. MuHae never installs without your OK.</span></div><div class="srow-c">${sw('autoUpdate', S.autoUpdate !== false, 'Check for updates automatically')}</div></div>`;
+  const creditsHtml = () => CREDITS.map(([n, lic, u]) => `<div class="srow cred"><b>${esc(n)}</b><span>${esc(lic)}</span>${L(u, 'View')}</div>`).join('') + '</div><p class="snote">Install SF Pro Display from developer.apple.com/fonts for the full Apple Music look.</p><div class="slist">';
 
   // ---- page ----
   const RPC_KW = [['Activity type', 'Listening, playing, watching'], ['Presence buttons', 'Up to 2 buttons on Discord'], ['Lyrics as Discord status', 'Current lyric line'], ['Large image and badge', 'Cover, app logo, custom'], ['Presence presets', 'Default, minimal, lyrics, compact'], ['Hide when paused', 'Discord status'], ['Presence text templates', 'Details and state placeholders']];

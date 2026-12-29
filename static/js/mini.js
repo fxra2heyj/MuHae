@@ -16,11 +16,12 @@
     mk('miniTint', 'Tint from cover', 'A faint glow of the cover colors on the bar and the progress fill.', 'toggle'),
     mk('miniVol', 'Volume control', 'Popover opens on click. Inline keeps a slider in the bar when there is room.', 'select', { opts: [['pop', 'Popover'], ['inline', 'Inline slider']] }),
     mk('miniIdle', 'Show when nothing is playing', 'Keep the bar visible with a placeholder and disabled controls.', 'toggle'),
-    mk('miniShuffle', 'Show shuffle button', 'Mini player button set.', 'toggle'),
-    mk('miniRepeat', 'Show repeat button', 'Mini player button set.', 'toggle'),
-    mk('miniLike', 'Show like button', 'Mini player button set.', 'toggle'),
-    mk('miniLyrics', 'Show lyrics button', 'Mini player button set.', 'toggle'),
-    mk('miniQueue', 'Show queue button', 'Mini player button set.', 'toggle'),
+    { kind: 'group', title: 'Mini player buttons' },
+    mk('miniShuffle', 'Show shuffle button', '', 'toggle'),
+    mk('miniRepeat', 'Show repeat button', '', 'toggle'),
+    mk('miniLike', 'Show like button', '', 'toggle'),
+    mk('miniLyrics', 'Show lyrics button', '', 'toggle'),
+    mk('miniQueue', 'Show queue button', '', 'toggle'),
   ];
 
   let lastR = S.miniRadius;

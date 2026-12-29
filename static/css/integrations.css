@@ -3,17 +3,17 @@
 .sgroup-l:first-child { margin-top: 4px; }
 
 /* integration cards live inside the grouped list: no second box, no doubled border */
-.srow.card { padding: 0; display: block; }
-.srow.card > .int { background: none; border-radius: 0; margin: 0; padding: 0; width: 100%; }
-.srow.card .int-h { padding: 13px 16px; min-height: 64px; gap: 14px; }
-.srow.card .int-h > .ic { width: 36px; height: 36px; padding: 7px; border-radius: 10px; flex: none; }
-.srow.card .int-h > .tile { width: 36px; height: 36px; border-radius: 10px; }
-.srow.card .int-h .av { width: 36px; height: 36px; flex: none; }
-.srow.card .int-h > div { gap: 2px; }
-.srow.card .int-h b { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
-.srow.card .int-h > div > span { line-height: 1.4; }
-.srow.card .int-h .btn { flex: none; }
-.srow.card .int-note:not(:empty) { margin: 0; padding: 0 16px 14px 66px; }
+.srow.sblock { padding: 0; display: block; }
+.srow.sblock > .int { background: none; border-radius: 0; margin: 0; padding: 0; width: 100%; }
+.srow.sblock .int-h { padding: 13px 16px; min-height: 54px; gap: 12px; }
+.srow.sblock .int-h > .ic { width: 36px; height: 36px; padding: 7px; border-radius: 10px; flex: none; }
+.srow.sblock .int-h > .tile { width: 30px; height: 30px; border-radius: 8px; }
+.srow.sblock .int-h .av { width: 36px; height: 36px; flex: none; }
+.srow.sblock .int-h > div { gap: 2px; }
+.srow.sblock .int-h b { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
+.srow.sblock .int-h > div > span { line-height: 1.4; }
+.srow.sblock .int-h .btn { flex: none; }
+.srow.sblock .int-note:not(:empty) { margin: 0; padding: 0 16px 14px 58px; }
 .int-note .warn, .srow-t .warn, .rp-errtx { color: #ff8a9b; }
 
 /* status chip with colored dot */
@@ -62,4 +62,19 @@
 .dc-tt.el { justify-content: flex-start; align-items: center; gap: 5px; margin-top: 0; color: #23a55a; font-weight: 600; } .dc-tt.el .ic { width: 12px; height: 12px; }
 .dc-btn { height: 32px; border-radius: 4px; background: #4e5058; color: #fff; font-size: 13px; font-weight: 500; display: grid; place-items: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 700px) { .srow.card .int-h { flex-wrap: wrap; } .srow.card .int-note:not(:empty) { padding-left: 16px; } .srow-t span { overflow-wrap: anywhere; } }
+@media (max-width: 700px) { .srow.sblock .int-h { flex-wrap: wrap; } .srow.sblock .int-note:not(:empty) { padding-left: 16px; } .srow-t span { overflow-wrap: anywhere; } }
+
+/* ---------- settings: calm, aligned rows ---------- */
+.set-page :is(.btn, .chip, .srow, .chev, .tile, .int):hover, .set-page a.srow:is(:hover, :active), .set-page a.srow:hover .chev { transform: none; }   /* rows and buttons only change color on hover */
+.sgroup-l { font-size: 13px; text-transform: none; letter-spacing: -.005em; margin: 26px 0 8px 16px; }
+.srow { padding: 11px 16px; }
+.srow-t { gap: 2px; } .srow-t b { font-weight: 600; } .srow-t span { line-height: 1.4; }
+.slist > .srow + .srow { border-top: 0; box-shadow: inset 0 1px 0 var(--line); }
+.srow.sblock .int-h > :is(.av, .ic) { width: 36px; height: 36px; margin: 0 -3px; }   /* bigger picture, same text edge as the 30px tiles */
+.set-page .srow.slider { grid-template-columns: minmax(0, 1fr) minmax(160px, 260px) 48px; }
+.srow.cred { min-height: 42px; padding: 8px 16px; font-size: 13.5px; } .srow.cred b { flex: 1; font-weight: 500; } .srow.cred span { color: var(--mu); font-size: 12.5px; } .srow.cred a { color: #ff6b81; width: 44px; text-align: right; }
+.snote { color: var(--mu); font-size: 12.5px; margin: 8px 16px 0; }
+.set-page .lys-hero { background: none; padding: 0 0 4px 16px; } .set-page .lys-hero p { margin: 0; }
+.set-page .srow:is(.eq-card, .sl-card) { padding: 16px; } .srow.about { padding: 26px 16px 22px; }
+.set-page .btn[hidden] { display: none; } .set-page .btn.danger { color: #ff453a; }
+.lys section { margin-top: 26px; } .rp-pvh b { font-size: 13px; text-transform: none; letter-spacing: -.005em; }

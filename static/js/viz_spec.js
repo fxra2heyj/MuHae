@@ -3,7 +3,7 @@
   // Audio visualizer settings: one table drives the defaults, clamping, presets and the settings page (viz_ui.js) and the renderer (viz.js).
   const MH = window.MH, S = MH.settings;
   const STYLES = [['aura', 'Aura blob'], ['bars', 'Bars ring'], ['wave', 'Smooth wave ring'], ['pulse', 'Glow pulse'], ['halo', 'Spectrum halo'], ['ripple', 'Ripple rings'], ['orbit', 'Orbit particles'], ['flame', 'Flame'], ['mirror', 'Mirror bars']];
-  const R = (k, g, l, s, min, max, step, d, u) => ({ k, g, t: 'range', l, s, min, max, step, d, u: u || '%' });
+  const R = (k, g, l, s, min, max, step, d, u) => ({ k, g, t: 'range', l, s, min, max, step, d, u: u ?? '%' });
   const O = (k, g, l, s, o, d) => ({ k, g, t: 'select', l, s, o, d });
   const W = (k, g, l, s, d) => ({ k, g, t: 'switch', l, s, d });
   const C = (k, g, l, s, d) => ({ k, g, t: 'color', l, s, d });

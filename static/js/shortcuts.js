@@ -29,7 +29,7 @@
     { g: 'Navigation', keys: ['?'], label: 'Show keyboard shortcuts' },
   ];
   const kbds = (keys) => keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('');
-  MH.shortcutsHtml = () => MH.SHORTCUTS.map((s) => `<div class="srow"><div class="srow-t"><b>${esc(s.label)}</b><span>${s.g}</span></div><div class="srow-c kbds">${kbds(s.keys)}</div></div>`).join('');
+  MH.shortcutsHtml = () => MH.SHORTCUTS.map((s, i, a) => `${i && a[i - 1].g === s.g ? '' : `</div><div class="sgroup-l">${s.g}</div><div class="slist">`}<div class="srow"><div class="srow-t"><b>${esc(s.label)}</b></div><div class="srow-c kbds">${kbds(s.keys)}</div></div>`).join('');
 
   let sheet = null;
   const toggleSheet = () => {
