@@ -202,8 +202,11 @@ def _start_backend() -> None:
 def _stop_backend() -> None:
     if _backend is None or _backend.poll() is not None:
         return
-    subprocess.run(["taskkill", "/PID", str(_backend.pid), "/T", "/F"], capture_output=True,
-                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        subprocess.run(["taskkill", "/PID", str(_backend.pid), "/T", "/F"], capture_output=True, timeout=3,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        _backend.kill()
 
 
 def _open_recovery() -> None:
@@ -237,17 +240,15 @@ class Api:
         return bool(ctypes.windll.user32.IsZoomed(_hwnd()))
 
     def close(self):
-        _flush_state()
-        _save_geometry()
         if _prefs()["close_tray"] and _tray:
-            _window.hide()           # to the tray; music keeps playing
+            self.close_to_tray()     # music keeps playing
         else:
             _exit()
 
     def close_to_tray(self):
-        _flush_state()
         _save_geometry()
-        _window.hide()
+        _window.hide()               # first: the page may need a moment to answer
+        _flush_state()
 
     def desktop_get(self):
         return {"prefs": _prefs(), "startup": _startup_enabled() if FROZEN else False, "frozen": FROZEN, "tray": bool(_tray)}
@@ -714,6 +715,21 @@ def _show() -> None:
         threading.Thread(target=lambda: (time.sleep(0.2), _repaint()), daemon=True).start()
 
 
+def _js(win, code: str) -> None:
+    """Run code in a page without waiting for it: evaluate_js() never returns when the page is frozen or its process is gone."""
+    from System import Action
+
+    def go():
+        try:
+            win.native.webview.ExecuteScriptAsync(code)
+        except Exception:
+            pass
+    try:
+        win.native.BeginInvoke(Action(go))
+    except Exception:
+        pass
+
+
 def _flush_state() -> None:
     """Simpan sesi musik/tema sekarang dan beri WebView2 waktu menulisnya ke disk."""
     def go():
@@ -733,29 +749,54 @@ def _exit() -> None:
     if _quitting:
         return
     _quitting = True
+    _quit_deadline()
     _save_geometry()
-    _flush_state()
-    try:
-        if "muhae.discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
-            t = threading.Thread(target=sys.modules["muhae.discord_rpc"].muhae_rpc.clear_presence, daemon=True)
-            t.start(); t.join(2)   # Discord may not answer; never keep the app from closing
-    except Exception:
-        pass
-    try:
-        if _tray:
-            _tray.stop()
-    except Exception:
-        pass
-    try:
-        muhae_recovery.mark_clean()
-    except Exception:
-        pass
-    _stop_backend()
-    try:
-        _window.destroy()
-    except Exception:
-        pass
+    for h in (_popup_hwnd(), _mini_hwnd(), _hwnd()):       # everything disappears at once, the rest happens out of sight
+        if h:
+            ctypes.windll.user32.ShowWindowAsync(ctypes.c_void_p(h), 0)
+    jobs = [_flush_state, _stop_tray, muhae_recovery.mark_clean]
+    if "muhae.discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
+        jobs.append(sys.modules["muhae.discord_rpc"].muhae_rpc.clear_presence)
+    _together(jobs, 2)
+    _together([_stop_backend, _window.destroy], 1.5)       # destroy() lets WebView2 write its storage
+    _die()
+
+
+def _die() -> None:
+    """os._exit() with .NET loaded waits 2 more seconds for it to shut down. Everything is saved by now."""
+    k = ctypes.windll.kernel32
+    k.TerminateProcess(ctypes.c_void_p(-1), 0)       # -1: this process
     os._exit(0)
+
+
+def _quit_deadline() -> None:
+    """Whatever hangs (a frozen page, Discord, the window thread): MuHae is gone after 5 seconds."""
+    def go():
+        time.sleep(5)
+        if _backend is not None:
+            _backend.kill()
+        _die()
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _together(jobs, secs: float) -> None:
+    """Run the jobs side by side and wait for them, but not longer than secs in total."""
+    def safe(job):
+        try:
+            job()
+        except Exception:
+            pass
+    ts, end = [threading.Thread(target=safe, args=(j,), daemon=True) for j in jobs], time.time() + secs
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(max(0, end - time.time()))
+
+
+def _stop_tray() -> None:
+    if _tray:
+        _tray.visible = False        # otherwise a dead icon stays until the mouse passes over it
+        _tray.stop()
 
 
 def _restart(safe: bool) -> None:
@@ -776,13 +817,9 @@ def _restart(safe: bool) -> None:
         print("restart failed:", e)
         _quitting = False
         return
-    try:
-        if _tray:
-            _tray.stop()
-    except Exception:
-        pass
-    _stop_backend()
-    os._exit(0)
+    _quit_deadline()
+    _together([_stop_tray, _stop_backend], 3)
+    _die()
 
 
 def _wait_prev_instance() -> None:
@@ -823,6 +860,7 @@ POPUP_PAD = 18                       # transparent margin around the menu: room 
 POPUP_W, POPUP_H = 232 + 2 * POPUP_PAD, 351 + 2 * POPUP_PAD
 _popup: webview.Window | None = None
 _popup_shown_at = 0.0
+_popup_alive = 0.0                   # when the menu page last asked for the song
 
 POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;background:transparent;overflow:hidden;user-select:none;font:13px 'SF Pro Text','SF Pro Display',-apple-system,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#f4f4f6;-webkit-font-smoothing:antialiased}
@@ -863,16 +901,17 @@ svg{width:16px;height:16px;flex:none}
 <script>
 const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
 const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
-async function tick(){try{const s=await A().now_playing();if(!s)return;
+let asking=0;
+async function tick(now){if(asking||!now&&document.hidden)return;asking=1;try{const s=await A().now_playing();if(!s)return;
  $('ti').textContent=s.title||'Nothing playing';$('ar').textContent=s.artist||'MuHae';
  const u=s.cover?'url('+s.cover+')':'';$('cv').style.backgroundImage=u;$('cv').classList.toggle('has',!!u);$('bgimg').style.backgroundImage=u;
  if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);
  for(const id of ['lk','tr'])$(id).classList.toggle('off',!s.title);$('lk').classList.toggle('act',!!s.liked);
  $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
- $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}}
+ $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}finally{asking=0}}
 const box=$('s').classList;
 window.__close=()=>{box.remove('open');box.add('out')};
-window.__open=()=>{box.remove('open','out');void $('s').offsetWidth;box.add('open');tick()};
+window.__open=()=>{box.remove('open','out');void $('s').offsetWidth;box.add('open');tick(1)};
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
 document.addEventListener('click',e=>{if(!e.target.closest('.m'))return A().close_popup();const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
@@ -898,6 +937,8 @@ class PopupApi:
     """API untuk menu tray (jendela popup)."""
 
     def now_playing(self):
+        global _popup_alive
+        _popup_alive = time.time()
         return _state if time.time() - _state_at < 3 else (_read_state() or None)
 
     def like(self): self._run("like")
@@ -908,11 +949,8 @@ class PopupApi:
 
     def _run(self, key):
         global _state_at
-        try:
-            _window.evaluate_js(_MAIN_JS[key])
-            _state_at = 0.0             # the cached state is old now: the menu's next look must be fresh
-        except Exception:
-            pass
+        _js(_window, _MAIN_JS[key])
+        _state_at = 0.0                 # the cached state is old now: the menu's next look must be fresh
 
     def play_pause(self): self._run("play_pause")
     def prev(self): self._run("prev")
@@ -924,7 +962,7 @@ class PopupApi:
     def nav(self, tab):
         _hide_popup()
         _show()
-        _window.evaluate_js("location.hash='#/settings/about'" if tab == "updates" else "window.MuHae&&MuHae.go(%r)" % tab)
+        _js(_window, "location.hash='#/settings/about'" if tab == "updates" else "window.MuHae&&MuHae.go(%r)" % tab)
 
     def recovery(self):
         _hide_popup()
@@ -954,10 +992,7 @@ def _hide_popup(fade: bool = True) -> None:
 
     def run():
         if fade:
-            try:
-                _popup.evaluate_js("window.__close&&window.__close()")
-            except Exception:
-                pass
+            _js(_popup, "window.__close&&window.__close()")
             time.sleep(0.12)
         if gen == _popup_gen:
             ctypes.windll.user32.ShowWindow(_popup_hwnd(), 0)       # SW_HIDE
@@ -1027,22 +1062,25 @@ def _toggle_popup() -> None:
     _popup_gen += 1                                          # cancel a pending fade-out hide
     hw = _popup_hwnd()
     _wv_visible(_popup, True)
-    try:
-        _popup.evaluate_js("window.__close&&window.__close()")   # make sure it is transparent before it appears
-    except Exception:
-        pass
+    _js(_popup, "window.__close&&window.__close()")          # make sure it is transparent before it appears
     user32.SetWindowPos(ctypes.c_void_p(hw), ctypes.c_void_p(-1), int(x), int(y), w, h, 0x0040)     # HWND_TOPMOST, SWP_SHOWWINDOW: move+resize+show in one step
     _popup_shown_at = time.time()
-    try:
-        _popup.evaluate_js("window.__open&&window.__open()")       # play the open animation
-    except Exception:
-        pass
+    _js(_popup, "window.__open&&window.__open()")            # play the open animation
     user32.SetForegroundWindow(_popup_hwnd())
     threading.Thread(target=_watch_popup_focus, daemon=True).start()
+    threading.Thread(target=_revive_popup, daemon=True).start()
 
 
 def _popup_hwnd() -> int:
     return int(_popup.native.Handle.ToInt32()) if _popup and _popup.native else 0
+
+
+def _revive_popup() -> None:
+    """The menu page asks for the song as soon as it opens. When it does not, it is dead and its buttons do nothing: load it again."""
+    shown = _popup_shown_at
+    time.sleep(1.5)
+    if _popup_alive < shown:
+        _popup.load_html(POPUP_HTML)
 
 
 def _watch_popup_focus() -> None:
@@ -1055,11 +1093,26 @@ def _watch_popup_focus() -> None:
         time.sleep(0.05)
 
 
+_asking = None                       # (thread, start) of the question the page is answering
+
+
 def _read_state() -> dict:
-    try:
-        return json.loads(_window.evaluate_js(_MAIN_JS["now_playing"]) or "{}") or {}
-    except Exception:
-        return {}
+    """Player state from the page; the last known one when the page does not answer in time."""
+    global _asking
+    if _asking and _asking[0].is_alive() and time.time() - _asking[1] < 20:
+        return _state
+    got = []
+
+    def go():
+        try:
+            got.append(json.loads(_window.evaluate_js(_MAIN_JS["now_playing"]) or "{}") or {})
+        except Exception:
+            got.append({})
+    t = threading.Thread(target=go, daemon=True)
+    _asking = (t, time.time())
+    t.start()
+    t.join(1.5)
+    return got[0] if got else _state
 
 
 def _watch_state() -> None:
@@ -1163,10 +1216,7 @@ def _toggle_mini() -> None:
         return
     try:
         if _mini is not None and user32.IsWindowVisible(_mini_hwnd()):
-            try:
-                _mini.evaluate_js("window.__hide()")
-            except Exception:
-                MiniApi().hide()
+            _js(_mini, "window.__hide()")
             return
         if _mini is None:
             _mini_url = URL
@@ -1186,7 +1236,7 @@ def _toggle_mini() -> None:
         _wv_visible(_mini, True)
         x, y, w, h = _mini_place()
         user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1), x, y, w, h, 0x0050)     # HWND_TOPMOST, SHOWWINDOW | NOACTIVATE
-        _mini.evaluate_js("window.__open()")
+        _js(_mini, "window.__open()")
     finally:
         _mini_busy.release()
 
@@ -1205,11 +1255,7 @@ def _start_tray() -> None:
                     threading.Thread(target=_toggle_popup, daemon=True).start()     # menu hanya lewat klik kanan
                     return
                 if lparam == win32.WM_LBUTTONUP:                                     # left click: toggle the main window
-                    u = ctypes.windll.user32
-                    if u.IsWindowVisible(_hwnd()) and not u.IsIconic(_hwnd()):
-                        Api().close_to_tray()
-                    else:
-                        _show()
+                    threading.Thread(target=Api().close_to_tray if _win_shown(_hwnd()) else _show, daemon=True).start()      # never on this thread: the icon would not react meanwhile
                     return
                 if lparam == 0x208:                                                  # WM_MBUTTONUP: play/pause
                     PopupApi().play_pause()
