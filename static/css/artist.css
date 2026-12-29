@@ -10,7 +10,7 @@
 .main.pg-on { background: linear-gradient(180deg, var(--pg-a) 0, var(--pg-b) 720px) 0 0 / 100% 720px no-repeat local, var(--pg-b); }
 .page:has(> .pg) { padding: 0 0 140px; max-width: none; }
 .pg { color: var(--tx); min-height: 60vh; }
-.pg-body { padding: 0 var(--pad); max-width: 1500px; }
+.pg-body { padding: 0 var(--pad); }
 .pg .btn.primary { background: var(--pg-pbg, #fff); color: var(--pg-pfg, #000); }
 .pg .car-btn { background: var(--pg-a, var(--s3)); color: var(--tx); }
 .pg-img { opacity: 0; transition: opacity .5s var(--ease); }
@@ -44,14 +44,13 @@
 .pg-play:hover { transform: scale(1.07); filter: brightness(1.08); } .pg-play:active { transform: scale(.95); }
 .pg.pale .pg-play { background: var(--pg-pbg); color: var(--pg-pfg); box-shadow: 0 8px 22px rgba(0, 0, 0, .25); }
 .pg-circ { width: 44px; height: 44px; border-radius: 50%; background: var(--s3); color: var(--tx); display: inline-grid; place-items: center; flex: none; transition: transform .15s, background .15s; }
-.pg-circ:hover { background: var(--s4); transform: scale(1.05); } .pg-circ:active { transform: scale(.94); }
+.pg-circ:hover { transform: scale(1.05); } .pg-circ:active { transform: scale(.94); }
 .pg-circ .ic { width: 20px; height: 20px; }
 
 /* latest release + top songs */
 .pg-row { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 0 36px; align-items: start; }
 .pg-row > .pg-topsec:only-child { grid-column: 1 / -1; }
 .pg-latest { display: flex; gap: 16px; align-items: center; padding: 10px; border-radius: 14px; cursor: pointer; background: var(--s1); transition: background .15s; }
-.pg-latest:hover { background: var(--hov); }
 .pg-latest .cv { width: 112px; height: 112px; flex: none; border-radius: 10px; }
 .pg-latest div { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .pg-latest b { font-size: 15px; } .pg-latest span { color: var(--mu); font-size: 12.5px; }
 .pg-top { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, 56px); grid-auto-columns: calc((100% - (var(--tc, 4) - 1) * 16px) / var(--tc, 4)); gap: 4px 16px; min-height: 56px; }

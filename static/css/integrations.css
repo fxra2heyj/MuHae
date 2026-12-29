@@ -38,7 +38,7 @@
 .rp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-chip { height: 24px; padding: 0 9px; border-radius: 999px; background: var(--s3); color: var(--tx2); font: 500 11.5px ui-monospace, Consolas, monospace; transition: background .15s, color .15s; }
 .rp-chip.wide { font-family: inherit; font-weight: 600; }
-.rp-chip:hover { background: var(--s4); color: var(--tx); }
+.rp-chip:hover { color: var(--tx); }
 .rp-pre .seg { background: var(--s3); }
 .rp-note { min-height: 0; padding-top: 10px; padding-bottom: 10px; } .rp-note span { font-size: 12.5px; color: var(--mu); line-height: 1.45; }
 .rp-hint { font-size: 12px; color: var(--mu); line-height: 1.5; margin: 10px 4px 0; }

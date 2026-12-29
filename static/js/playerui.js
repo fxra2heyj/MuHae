@@ -135,7 +135,8 @@
     const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id, up = P.queue.slice(P.index + 1);
     if (up.length < 2) return;
     for (let i = up.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [up[i], up[j]] = [up[j], up[i]]; }
-    P.queue = P.queue.slice(0, P.index + 1).concat(up.filter((t) => !t.auto), up.filter((t) => t.auto));   // the user's own songs stay ahead of Autoplay's MH.emit('queue');
+    P.queue = P.queue.slice(0, P.index + 1).concat(up.filter((t) => !t.auto), up.filter((t) => t.auto));   // the user's own songs stay ahead of Autoplay's
+    MH.emit('queue');
     MH.toast('Up next shuffled', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
   }
   async function saveQueue() {
@@ -274,7 +275,7 @@
   // ---- full-screen open / close (clip-path + cover FLIP morph) ----
   function setSide(s) {
     fs.dataset.side = s || '';
-    $('#fLyrics').classList.toggle('on', s === 'lyrics'); $('#fQueue').classList.toggle('on', s === 'queue');
+    [['#fLyrics', 'lyrics'], ['#fQueue', 'queue']].forEach(([id, k]) => { const b = $(id); b.classList.toggle('on', s === k); b.setAttribute('aria-pressed', String(s === k)); });
     MH.syncLy();
     if (s === 'queue') MH.queueEnter();
     MH.store.set('side', s || '');
@@ -285,7 +286,7 @@
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
   const PAUSED = 0.88;
-  let solid = '28,28,32', closing = false, prog = 0, vel = 0, target = 0, landed = false, raf = 0, geo = null, waiters = [], veil = 0;
+  let solid = '28,28,32', closing = false, prog = 0, vel = 0, target = 0, landed = false, raf = 0, geo = null, waiters = [], veil = 0, bounce = null;
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   // outline + lift of the growing capsule (clip-path cuts off the sheet's own border and shadow)
   const rim = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'fs-rim', hidden: true }));
@@ -300,6 +301,7 @@
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
   function measure() {
+    if (bounce) { bounce.cancel(); bounce = null; }   // opened again while the bar still swings: measure it at rest
     clearInline();
     fsCover.style.scale = '1';   // measure the layout box, not the paused (shrunk) cover
     const m = mini.getBoundingClientRect(), mc = miniCover.getBoundingClientRect(), fc = fsCover.getBoundingClientRect();
@@ -315,12 +317,13 @@
     const base = clamp01(q / (target ? 0.12 : 0.012));
     fs.style.background = `rgba(${solid},${base})`;   // a solid pill in the cover's colour at the small end; closing, it stays solid until it is as small as the mini bar
     // the corners stay round (and swell a little) through most of the flight, so it reads as the pill changing shape
-    const box = `${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px`, rad = `${(g.rad + 24 * Math.min(1, q * 2)) * (1 - q ** 3)}px`;
+    const ix2 = ip + (1 - q ** 1.7 - ip) * veil;   // closing, the sides pull in ahead of the top: a drop falling onto the bar, not a shrinking window
+    const box = `${g.t * ip}px ${g.r * ix2}px ${g.b * ip}px ${g.l * ix2}px`, rad = `${(g.rad + 24 * Math.min(1, q * 2)) * (1 - q ** 3)}px`;
     fs.style.clipPath = `inset(${box} round ${rad})`;
     rim.hidden = false; rim.style.inset = box; rim.style.borderRadius = rad; rim.style.opacity = Math.min(1, q * 6) * (1 - q ** 4);   // 0 at both ends: no pop
     fsBg.style.opacity = clamp01((q - 0.1) / 0.45);   // the blurred cover melts into that colour
     fsSolid.style.opacity = veil * base;
-    fsSolid.style.transform = `translate(${g.l * ip}px,${g.t * ip}px) scale(${1 - (g.l + g.r) * ip / innerWidth},${1 - (g.t + g.b) * ip / innerHeight})`;   // shrinks with the shape, so all its colors arrive on the bar
+    fsSolid.style.transform = `translate(${g.l * ix2}px,${g.t * ip}px) scale(${1 - (g.l + g.r) * ix2 / innerWidth},${1 - (g.t + g.b) * ip / innerHeight})`;   // shrinks with the shape, so all its colors arrive on the bar
     if (g.has) miniCover.style.visibility = 'hidden';   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot carries the cover past its place along the flight path and adds a small swell.
     // Both are gone at p = 0, so the close lands exactly on the thumb.
@@ -341,20 +344,28 @@
     document.body.classList.remove('fs-morph', 'mini-solid');
     if (!target) {
       fs.hidden = true; document.body.classList.remove('fs-open'); closing = false; MH.panel.fsClosed();
-      if (!MH.lite() && !matchMedia('(prefers-reduced-motion: reduce)').matches) miniCover.animate([{ scale: 1 }, { scale: 0.93, offset: 0.25 }, { scale: 1.03, offset: 0.65 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });   // the cover lands on the bar
+      if (!MH.lite() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // The bar takes over the speed of the fall: it dips, springs back past its place and settles. The cover follows a beat later. A docked bar has no room to move, so only its cover does.
+        const io = 'cubic-bezier(.45, 0, .55, 1)';
+        if (MH.settings.miniStyle !== 'dock') bounce = mini.animate([
+          { translate: '0 0', scale: '1 1', easing: 'cubic-bezier(.15, .6, .4, 1)' }, { translate: '0 5px', scale: '.984 .972', offset: 0.22, easing: io },
+          { translate: '0 -1.5px', scale: '1.004 1.006', offset: 0.62, easing: io }, { translate: '0 0', scale: '1 1' }], { duration: 560 });
+        miniCover.animate([{ scale: 1, easing: 'ease-out' }, { scale: 0.95, offset: 0.28, easing: io }, { scale: 1.02, offset: 0.66, easing: io }, { scale: 1 }], { duration: 600 });
+      }
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
     waiters.splice(0).forEach((r) => r());
   }
   const morph = MH.frame.on('morph', (ms) => stepFrame(Math.min(0.05, ms / 1000 || 0.016)));   // spring runs at the Frame rate setting
   function stepFrame(dt) {
-    // open: a soft spring (about 9% overshoot, shown by the cover and controls); close: critically damped, so it never passes the thumb. Balanced is snappier.
+    // open: a soft spring (about 9% overshoot, shown by the cover and controls); close: a fast fall that hits the bar at speed after about 0.2 s; the bar does the overshoot (finish). Balanced is snappier.
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
-    const k = (target ? 110 : 190) * bal, c = 2 * Math.sqrt(k) * (target ? 0.6 : 1), n = Math.ceil(dt * 240), h = dt / n;
+    const k = (target ? 110 : 330) * bal, c = 2 * Math.sqrt(k) * (target ? 0.6 : 0.74), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
-    veil = clamp01(veil + dt / (target ? -0.12 : 0.07));   // by time, so reopening mid-close uncovers smoothly
+    veil = clamp01(veil + dt / (target ? -0.12 : 0.05));   // by time, so reopening mid-close uncovers smoothly
     if (target && prog >= 1) landed = true;
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
+    if (!target && prog <= 0) return finish();
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
     apply(prog);
   }
@@ -379,7 +390,7 @@
 
   MH.closeFS = () => {
     if (fs.hidden || target === 0) return Promise.resolve();
-    closing = true; MH.lyrics.setVisible(false);
+    closing = true; MH.closeMenu(); MH.lyrics.setVisible(false);
     document.body.classList.add('fs-morph'); document.body.classList.toggle('mini-solid', !MH.lite());
     return go(0);
   };
@@ -402,6 +413,25 @@
     const svg = e.currentTarget.querySelector('svg'); if (svg && !MH.lite()) svg.animate([{ translate: '0' }, { translate: x + 'px', offset: .3 }, { translate: '0' }], { duration: 300, easing: MH.EASE.spring });
   }));
   $('#fVol').addEventListener('input', (e) => { P.setVolume(+e.target.value); volFill(); });
+  // ---- karaoke (karaoke.js): the mic opens into a pill with the vocal volume, or the progress / error of getting there ----
+  const kBox = $('#fKara'), kMic = $('#fMic'), kVoc = $('#fVocal'), KTEXT = { download: 'Downloading the AI model', prepare: 'Preparing the vocals', error: 'Karaoke is not available' };
+  function renderKara() {
+    const k = MH.karaoke; kBox.hidden = !k; if (!k) return;
+    const s = k.state === 'error' ? 'error' : !k.on ? 'off' : k.state === 'off' ? 'prepare' : k.state, live = s === 'live', pct = Math.round((live ? k.vocal : k.progress || 0) * 100), text = live ? 'Vocals' : k.message || KTEXT[s];
+    if (kBox.dataset.s && (kBox.dataset.s === 'off') !== (s === 'off')) MH.pop(kMic);
+    kBox.dataset.s = s; if (s !== 'off') kBox.dataset.v = s; kBox.style.setProperty('--kp', live || s === 'error' ? 0 : pct); $('#fKaraBody').inert = s === 'off';
+    kMic.classList.toggle('on', s !== 'off'); kMic.setAttribute('aria-pressed', String(!!k.on)); kMic.title = k.on ? 'Turn off karaoke mode' : 'Karaoke mode'; kMic.setAttribute('aria-label', 'Karaoke mode');
+    if (s === 'off') return;   // the content stays while the pill shrinks
+    const t = $('.kara-t', kBox); t.setAttribute('aria-live', s === 'download' ? 'off' : 'polite');   // not every megabyte
+    if (t.textContent !== text) t.textContent = t.title = text;
+    $('output', kBox).textContent = pct + '%'; kVoc.value = k.vocal; kVoc.style.setProperty('--v', k.vocal * 100 + '%');
+  }
+  kMic.addEventListener('click', () => MH.karaoke.toggle()); $('#fKaraOff').addEventListener('click', () => { MH.karaoke.toggle(); kMic.focus({ preventScroll: true }); });
+  $('#fKaraRetry').addEventListener('click', () => MH.karaoke.retry());
+  kVoc.addEventListener('input', () => MH.karaoke.setVocal(+kVoc.value));
+  kBox.addEventListener('wheel', (e) => { if (kBox.dataset.s !== 'live') return; e.preventDefault(); MH.karaoke.setVocal(clamp01(Math.round((MH.karaoke.vocal + (e.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100)); }, { passive: false });
+  MH.on('karaoke', renderKara); document.addEventListener('DOMContentLoaded', renderKara);
+
   // full-screen "..." menu: the track menu plus player-only items
   const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
   const speedMenu = (anchor) => MH.menu([{ head: 'Playback speed' }].concat(SPEEDS.map((v) => ({
@@ -443,7 +473,7 @@
     syncVol(); $('input', p).focus({ preventScroll: true });
   }
   $('#mVol').addEventListener('click', (e) => openVol(e.currentTarget));
-  [$('#mVol'), $('#fVol'), $('#fMute')].forEach((el) => el.addEventListener('wheel', wheelVol, { passive: false }));
+  [$('#mVol'), $('.fs-top .vol')].forEach((el) => el.addEventListener('wheel', wheelVol, { passive: false }));
   document.addEventListener('pointerdown', (e) => { if (vpop && !vpop.contains(e.target) && !(e.target.closest && e.target.closest('#mVol'))) closeVol(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vpop) { e.stopPropagation(); closeVol(); } }, true);
   mini.addEventListener('contextmenu', (e) => {

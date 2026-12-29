@@ -7,7 +7,7 @@
   const results = {};                      // provider id -> last Test result shown in the list
   let root = null, applyT = 0, stats = null, dirInfo = null;
 
-  const LANGS = [['en', 'English'], ['id', 'Indonesian'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['de', 'German'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh-CN', 'Chinese (Simplified)'], ['ru', 'Russian'], ['ar', 'Arabic']];
+  const LANGS = L.LANGS;
   const MODES = [['orig', 'Original only'], ['roman', 'Original + romanization'], ['tr', 'Original + translation'], ['both', 'Original + romanization + translation'], ['romaji', 'Romanization only']];
   const modeNow = () => (S.lyMode === 'romaji' ? 'romaji' : S.lyMode === 'both' ? (S.lyTr ? 'both' : 'roman') : (S.lyTr ? 'tr' : 'orig'));
 
@@ -295,17 +295,7 @@
     });
   };
 
-  // ---------- in-player popovers (properties and Lyric Sources) ----------
-  const place = (m, anchor) => {
-    const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
-    m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-    m.style.top = Math.max(8, r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
-  };
-  const pop = (anchor, cls, draw, after) => {                // reuse MH.menu for placement, outside-click and Escape handling
-    const m = MH.menu([{ head: '' }], 0, 0, anchor); m.classList.add('ly-pop', cls); m.setAttribute('role', 'dialog');
-    const paint = () => { m.innerHTML = draw(); place(m, anchor); };
-    paint(); m._paint = paint; after(m, paint); return m;
-  };
+  // ---------- in-player panels (properties and Lyric Sources) ----------
   const seg = (id, cur, opts) => `<div class="lyp-seg" data-seg="${id}">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   const pr = (label, ctl, cls = '') => `<div class="lyp-r ${cls}"${/^(Inactive blur|Highlight)$/.test(label) ? ' data-classic' : ''}><span>${label}</span>${ctl}</div>`;
   const pRange = (id, v, min, max, step, out) => `<input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${id}"><output>${out}</output>`;
@@ -313,8 +303,7 @@
   L.openProps = (anchor) => {
     const body = () => {
       const off = L.offset(), rom = L.hasRoman;
-      return `<div class="mhead">Lyrics properties</div>
-        ${tiles()}<hr>
+      return `${tiles()}<hr>
         ${pr('Sync offset', `<div class="lyp-step"><button data-off="-0.1" aria-label="Earlier">-</button><output id="lypOff">${fmtOff(off)}</output><button data-off="0.1" aria-label="Later">+</button><button data-off="0" class="rs">Reset</button></div>`, L.timed ? '' : 'dis')}
         ${pr('Text size', pRange('fs', S.lyFs, 18, 52, 2, S.lyFs + 'px'))}
         ${pr('Line spacing', pRange('sp', L.cfg('sp'), 0, 24, 1, L.cfg('sp') + 'px'))}
@@ -326,30 +315,27 @@
         <hr>${L.actionItems().map((it, i) => (it === 'sep' ? '<hr>' : `<button class="lyp-a" data-a="${i}">${esc(it.label)}</button>`)).join('')}
         <hr><button class="lyp-a" data-a="settings">All lyrics settings...</button>`;
     };
-    pop(anchor, 'ly-props', body, (m, paint) => {
-      const acts = L.actionItems();
-      m.addEventListener('click', (e) => {
-        const t = e.target; let x;
-        if ((x = t.closest('[data-off]'))) { const v = +x.dataset.off; L.setOffset(v === 0 ? 0 : L.offset() + v); m.querySelector('#lypOff').textContent = fmtOff(L.offset()); }
-        else if ((x = t.closest('[data-seg] button'))) {
-          const id = x.parentNode.dataset.seg; if (id === 'align') S.lyAlign = x.dataset.v; else L.setCfg('wipe', x.dataset.v);
-          MH.saveSettings(); MH.emit('settings'); x.parentNode.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b === x); b.setAttribute('aria-pressed', b === x); });
-        } else if ((x = t.closest('.switch[data-ls]'))) {
-          const on = !x.classList.contains('on'); x.classList.toggle('on', on); x.setAttribute('aria-checked', on);
-          if (x.dataset.ls === 'p:only') { L.setOnly(on); MH.closeMenu(); }
-          else { S.lyMode = on ? 'romaji' : 'both'; S.romanDefault = true; MH.saveSettings(); MH.emit('settings'); }
-        } else if ((x = t.closest('[data-a]'))) {
-          MH.closeMenu();
-          if (x.dataset.a === 'settings') { const c = $('#fsClose'); if (c && !$('#fs').hidden) c.click(); location.hash = '#/settings/lyrics'; }
-          else { const it = acts[+x.dataset.a]; it && it.fn && it.fn(); }
-        }
-      });
-      m.addEventListener('input', (e) => {
-        const el = e.target; if (!el.matches('input[data-p]')) return; const v = +el.value, id = el.dataset.p;
-        if (id === 'fs') { S.lyFs = v; MH.saveSettings(); } else L.setCfg(id, v);
-        el.nextElementSibling.textContent = id === 'blur' ? v.toFixed(1) + 'px' : v + 'px'; MH.emit('settings');
-      });
-      void paint;
+    const m = MH.popover(anchor, 'ly-pop ly-props', 'Lyrics properties', body()).body, acts = L.actionItems();
+    m.addEventListener('click', (e) => {
+      const t = e.target; let x;
+      if ((x = t.closest('[data-off]'))) { const v = +x.dataset.off; L.setOffset(v === 0 ? 0 : L.offset() + v); m.querySelector('#lypOff').textContent = fmtOff(L.offset()); }
+      else if ((x = t.closest('[data-seg] button'))) {
+        const id = x.parentNode.dataset.seg; if (id === 'align') S.lyAlign = x.dataset.v; else L.setCfg('wipe', x.dataset.v);
+        MH.saveSettings(); MH.emit('settings'); x.parentNode.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b === x); b.setAttribute('aria-pressed', b === x); });
+      } else if ((x = t.closest('.switch[data-ls]'))) {
+        const on = !x.classList.contains('on'); x.classList.toggle('on', on); x.setAttribute('aria-checked', on);
+        if (x.dataset.ls === 'p:only') { L.setOnly(on); MH.closeMenu(); }
+        else { S.lyMode = on ? 'romaji' : 'both'; S.romanDefault = true; MH.saveSettings(); MH.emit('settings'); }
+      } else if ((x = t.closest('[data-a]'))) {
+        MH.closeMenu();
+        if (x.dataset.a === 'settings') { const c = $('#fsClose'); if (c && !$('#fs').hidden) c.click(); location.hash = '#/settings/lyrics'; }
+        else { const it = acts[+x.dataset.a]; it && it.fn && it.fn(); }
+      }
+    });
+    m.addEventListener('input', (e) => {
+      const el = e.target; if (!el.matches('input[data-p]')) return; const v = +el.value, id = el.dataset.p;
+      if (id === 'fs') { S.lyFs = v; MH.saveSettings(); } else L.setCfg(id, v);
+      el.nextElementSibling.textContent = id === 'blur' ? v.toFixed(1) + 'px' : v + 'px'; MH.emit('settings');
     });
   };
 
@@ -362,19 +348,17 @@
           <span class="lyp-ck">${cur === p.id ? MH.ic('check') : ''}</span><span class="lyp-n">${esc(p.label)}</span>
           <em class="badge s-${p.sync}">${SYN[p.sync] || p.sync}</em><small class="${bad ? 'bad' : ''}">${bad ? 'Failed' : off.includes(p.id) ? 'Off' : p.available === false ? 'Needs token' : lat}</small></button>`;
       };
-      return `<div class="mhead">Lyric Sources${L.source ? ' - now ' + esc(L.provLabel(L.source)) : ''}</div>
-        <button class="lyp-s${picked ? '' : ' cur'}" data-src="" role="menuitemradio" aria-checked="${!picked}"><span class="lyp-ck">${picked ? '' : MH.ic('check')}</span><span class="lyp-n">Automatic</span><small>Best available</small></button>
+      return `<button class="lyp-s${picked ? '' : ' cur'}" data-src="" role="menuitemradio" aria-checked="${!picked}"><span class="lyp-ck">${picked ? '' : MH.ic('check')}</span><span class="lyp-n">Automatic</span><small>Best available</small></button>
         <hr>${list.map(item).join('') || '<div class="mhead">Loading...</div>'}
         <hr><button class="lyp-a" data-a="settings">Lyrics settings...</button>`;
     };
-    pop(anchor, 'ly-srcs', body, (m, paint) => {
-      L.loadProviders(true).then(() => { if (m.isConnected) paint(); });
-      m.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-src],[data-a]'); if (!b || b.disabled) return;
-        MH.closeMenu();
-        if (b.dataset.a) { const c = $('#fsClose'); if (c && !$('#fs').hidden) c.click(); location.hash = '#/settings/lyrics'; }
-        else if (b.dataset.src) L.useSource(b.dataset.src); else L.autoSource();
-      });
+    const mo = MH.popover(anchor, 'ly-pop ly-srcs', 'Lyric sources', body()), m = mo.body;
+    L.loadProviders(true).then(() => { if (m.isConnected) { m.innerHTML = body(); mo.place(); } });
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-src],[data-a]'); if (!b || b.disabled) return;
+      MH.closeMenu();
+      if (b.dataset.a) { const c = $('#fsClose'); if (c && !$('#fs').hidden) c.click(); location.hash = '#/settings/lyrics'; }
+      else if (b.dataset.src) L.useSource(b.dataset.src); else L.autoSource();
     });
   };
 })();

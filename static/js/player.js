@@ -10,20 +10,22 @@
   let A = a, xf = null, nextPick = null, warmed = '';
   const other = () => (A === a ? b : a), fx = () => MH.fx;
   b.preload = 'none';
+  const RAW = {};   // the untouched accessors: `a` itself always answers for the active deck
   for (const k of ['currentTime', 'duration', 'paused']) {
-    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, k);
+    const d = RAW[k] = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, k);
     Object.defineProperty(a, k, { configurable: true, get() { return d.get.call(A); }, set: d.set && function (v) { d.set.call(A, v); } });
   }
   MH.decks = [a, b];
   let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, autoBusy = false, fadeK = 1;
   const failed = new Map(), recent = [], radioCache = new Map(), warmInfo = new Set();   // failed: id -> time (skipped for 60 s); recent: ids played lately (autoplay never repeats them)
-  let fillP = null;
+  let fillP = null, stem = null, sw = null;   // stem: {orig, t} while the active deck plays a karaoke stem file (t = last position); sw: a deck swap in progress
   P.speed = 1;
   const applyVol = () => { a.volume = b.volume = S.vol * fadeK; };
   applyVol();
 
   const streamUrl = (t, bust) => `/api/muhae/stream/${t.id}?quality=${S.quality}&q=${encodeURIComponent(t.title + ' ' + t.artist)}${bust ? '&r=' + Date.now() : ''}`;
 
+  P.streamUrl = streamUrl;
   P.playList = (tracks, start = 0, opts = {}) => {
     const q = tracks.map(MH.norm).filter((t) => t.id);
     if (!q.length) return;
@@ -85,21 +87,80 @@
     out.removeAttribute('src'); delete out.dataset.vid; out.load();
   }
 
+  // ---- karaoke: the same song continues from another file (stems WAV <-> original), so there is no 'track' event ----
+  const kb = () => MH.karaoke;
+  let tick = null;                                         // timers of a minimized window run once per second, too coarse to line up two decks; a worker's do not
+  const pause = (ms) => new Promise((r) => {
+    if (!tick) { tick = new Worker(URL.createObjectURL(new Blob(['onmessage=(e)=>setTimeout(()=>postMessage(e.data[0]),e.data[1])']))); tick.n = 0; tick.w = new Map(); tick.onmessage = (e) => { const f = tick.w.get(e.data); tick.w.delete(e.data); f(); }; }
+    tick.w.set(++tick.n, r); tick.postMessage([tick.n, ms]);
+  });
+  P.stem = () => !!stem;
+  const free = (el) => { el.pause(); el.removeAttribute('src'); delete el.dataset.vid; el.load(); fx() && fx().stems(el, false); };
+  function swEnd() { if (sw) { const { inc } = sw; sw = null; free(inc); fx().gain(inc, 1); } }
+  // Loads the stem file on the spare deck, lines it up with the song and hands over. false = not now (try again later).
+  P.toStem = async (url) => {
+    const f = fx();
+    if (!P.cur || P.needsLoad || stem || xf || sw || A.readyState < 1 || A.ended || A.dataset.vid !== P.cur.id) return false;
+    const out = A, inc = other(), mine = sw = { inc }, id = P.cur.id, live = () => sw === mine && !inc.error;
+    const until = async (ok, ms) => { for (const t = performance.now(); live() && performance.now() - t < ms;) { if (ok()) return true; await pause(15); } return false; };
+    const clock = (el) => RAW.currentTime.get.call(el), gap = () => clock(inc) - clock(out);
+    if (!f.stems(inc, true)) { sw = null; throw new Error('Karaoke needs Web Audio, which is not available here'); }
+    f.gain(inc, 0); inc.preload = 'auto'; inc.src = url; inc.dataset.vid = id;
+    const good = await (async () => {
+      if (!await until(() => inc.readyState >= 1, 8000)) return false;
+      let lead = 0.02;                                     // play() takes about this long to be heard; corrected by what is measured
+      for (let n = 0; n < 5 && live(); n++) {
+        const run = !out.paused, sp = P.speed; inc.playbackRate = sp; inc.preservesPitch = sp !== 1;   // without pitch correction a small rate change is exact (with it, each change drops ~20 ms)
+        RAW.currentTime.set.call(inc, Math.min(RAW.duration.get.call(inc), clock(out) + (run ? 0.5 * sp : 0)));
+        if (!await until(() => !inc.seeking && inc.readyState >= 3, 8000)) return false;
+        if (!run) { if (out.paused && Math.abs(gap()) < 0.05) return true; continue; }
+        if (!await until(() => gap() <= lead * sp || out.paused, 1500)) continue;
+        inc.play().catch(() => {});
+        // The two decks start a few ms apart: nudge the silent one until both clocks agree.
+        for (let k = 0; k < 14 && live() && !out.paused; k++) {
+          await pause(120); let d = 0; for (let q = 0; q < 5; q++) { d += gap() / 5; await pause(8); }
+          if (Math.abs(d) < (sp === 1 ? 0.003 : 0.01)) return P.speed === sp;
+          if (Math.abs(d) > 0.4 || P.speed !== sp) break;
+          if (sp !== 1) { lead -= d / sp; break; }          // pitch-corrected playback: start again with a better lead
+          const v = Math.min(0.12, Math.abs(d) * 4), end = performance.now() + Math.abs(d) / v * 1000;
+          inc.playbackRate = 1 - Math.sign(d) * v; while (live() && performance.now() < end) await pause(Math.min(20, end - performance.now())); inc.playbackRate = 1;
+        }
+        inc.pause();
+      }
+      return false;
+    })();
+    if (sw !== mine) return false;                         // a new song, seek or pause took over; swEnd() cleaned up
+    if (!good) { const err = inc.error; swEnd(); if (err) throw new Error('The karaoke version could not be played'); return false; }
+    sw = null; A = inc; P.buffering = false; stem = { orig: out.src, t: inc.currentTime };
+    if (inc.paused) { f.gain(inc, 1); free(out); } else { f.fade(out, inc, 0.03); setTimeout(() => { if (A === inc && !xf) { free(out); f.gain(out, 1); } }, 90); }
+    updatePos(); MH.emit('time');
+    return true;
+  };
+  // Back to the original file on the same deck: a seek past the separated part, or the stem file failed.
+  P.fromStem = (t, play = !A.paused) => {
+    if (!stem) return;
+    const el = A, { orig } = stem; stem = null;
+    el.src = orig; fx().stems(el, false); el.playbackRate = P.speed;
+    el.addEventListener('loadedmetadata', () => { if (A === el && el.src === orig) el.currentTime = t; }, { once: true });
+    if (play) el.play().catch(() => {});
+  };
+
   P.load = async (i, opts = {}) => {
     const play = opts.play !== false, token = ++loadToken;
     const f = fx(), secs = opts.fade != null ? opts.fade : Math.min(S.crossfade || 0, 3);
     const fade = play && secs > 0 && f && f.ready() && !A.paused && A.currentTime > 0.5 && !P.needsLoad;
-    xfEnd(); nextPick = null;
+    xfEnd(); swEnd(); nextPick = stem = null;
     P.index = i; P.cur = P.queue[i]; P.needsLoad = false; retries = 0;
     if (play) { played.add(P.cur.id); history.push(i); recent.push(P.cur.id); if (recent.length > 60) recent.shift(); }
     MH.emit('track'); MH.emit('queue');
     if (play) autoFill();
     const off = await MH.offline.url(P.cur.id).catch(() => null);
     if (token !== loadToken) return;
-    P.offline = !!off;
+    P.offline = !!off; swEnd();
     const out = A, inc = fade ? other() : A;
     if (fade) { f.gain(inc, 0); A = inc; xf = { out, inc, timer: 0 }; }
-    inc.src = off || streamUrl(P.cur); inc.playbackRate = P.speed;
+    const orig = off || streamUrl(P.cur), st = kb() && kb().url(P.cur.id);   // st: the song was separated in advance, so it starts as karaoke
+    inc.src = st || orig; if (f) f.stems(inc, !!st); stem = st ? { orig: new URL(orig, location.href).href, t: opts.seek || 0 } : null; inc.playbackRate = P.speed;
     inc.dataset.vid = P.cur.id;                            // which videoId this src was requested for
     if (opts.seek) inc.addEventListener('loadedmetadata', () => { inc.currentTime = opts.seek; }, { once: true });
     if (play) {
@@ -119,15 +180,17 @@
   P.toggle = () => {
     if (!P.cur) return;
     if (P.needsLoad) return P.load(P.index, { seek: P.pendingSeek });
-    xfEnd();
+    xfEnd(); swEnd();
     A.paused ? A.play().catch(() => {}) : A.pause();
   };
 
   P.seek = (t) => {
     if (!P.cur) return;
     if (P.needsLoad) { P.pendingSeek = t; return P.toggle(); }
-    xfEnd();
-    A.currentTime = Math.max(0, Math.min(t, A.duration || t));
+    xfEnd(); swEnd();
+    t = Math.max(0, Math.min(t, A.duration || t));
+    if (stem && kb() && !kb().covers(t)) return P.fromStem(t);
+    A.currentTime = t;
   };
 
   const bad = (i) => { const id = P.queue[i].id, t = failed.get(id); return (!!t && Date.now() - t < 60000) || (window.MHRecovery && MHRecovery.bad.includes(id)); };   // a track that just failed is never picked again
@@ -163,6 +226,8 @@
   }
   MH.on('settings', () => { if (S.autoplay && P.playing) autoFill(); });
 
+  P.peek = () => { if (nextPick == null) nextPick = pickNext(true); return P.queue[nextPick]; };
+
   P.next = async (auto) => {
     if (!P.queue.length) return;
     let i = nextPick != null && nextPick >= 0 && nextPick < P.queue.length && !bad(nextPick) ? nextPick : pickNext(auto);
@@ -180,12 +245,12 @@
 
   P.prev = () => {
     if (!P.cur) return;
-    if (A.currentTime > 3 || history.length < 2) { xfEnd(); A.currentTime = 0; return; }
+    if (A.currentTime > 3 || history.length < 2) { if (!P.needsLoad) P.seek(0); return; }
     history.pop(); P.load(history.pop());
   };
 
-  P.setShuffle = (v) => { P.shuffle = v; played = new Set(P.cur ? [P.cur.id] : []); MH.emit('mode'); };
-  P.cycleRepeat = () => { P.repeat = { off: 'all', all: 'one', one: 'off' }[P.repeat]; MH.emit('mode'); };
+  P.setShuffle = (v) => { P.shuffle = v; nextPick = null; played = new Set(P.cur ? [P.cur.id] : []); MH.emit('mode'); };
+  P.cycleRepeat = () => { nextPick = null; P.repeat = { off: 'all', all: 'one', one: 'off' }[P.repeat]; MH.emit('mode'); };
   P.setVolume = (v) => {
     v = Math.max(0, Math.min(1, v));
     if (v <= 0.001 && S.vol > 0.001) S.volPrev = S.vol;   // remembered so un-muting a slider-to-zero brings the old level back
@@ -202,7 +267,7 @@
     MH.emit('mode'); save();
   };
   P.setFade = (k) => { fadeK = k; applyVol(); };               // 0..1 master fade (sleep timer)
-  P.pause = () => { xfEnd(); A.pause(); };
+  P.pause = () => { xfEnd(); swEnd(); A.pause(); };
   P.deck = () => A;
 
   // ---- audio events (only the active deck counts; deck b's events are mirrored onto `a` for the other scripts) ----
@@ -233,7 +298,7 @@
     play() { state(); rpcSync(); }, pause() { state(); rpcSync(); },
     playing() { P.buffering = false; fails = 0; state(); },
     waiting() { P.buffering = true; MH.emit('state'); },
-    timeupdate() { MH.emit('time'); maybeFade(); }, durationchange() { MH.emit('time'); },
+    timeupdate() { if (stem) stem.t = A.currentTime; MH.emit('time'); maybeFade(); }, durationchange() { MH.emit('time'); },
     seeked() { updatePos(); rpcSync(); },
     loadedmetadata() {
       updatePos();
@@ -241,10 +306,11 @@
       if (d > 0 && isFinite(A.duration) && Math.abs(A.duration - d) > 8) console.warn('[MuHae] duration mismatch for', P.cur.id, P.cur.title, A.duration, 'vs', d);
     },
     ended() {
-      if (P.repeat === 'one') { A.currentTime = 0; A.play(); } else if (!(fx() && fx().trackEnded())) P.next(true);
+      if (P.repeat === 'one') { P.seek(0); A.play().catch(() => {}); } else if (!(fx() && fx().trackEnded())) P.next(true);
     },
     error() {
       if (!P.cur || !A.src || P.needsLoad) return;
+      if (stem) { P.fromStem(stem.t, P.playing); MH.emit('stemfail'); return; }   // P.playing: a failed load can already read as paused
       if (P.offline) { P.offline = false; A.src = streamUrl(P.cur); A.play().catch(() => {}); return; }
       if (retries++ < 1) { A.src = streamUrl(P.cur, true); A.play().catch(() => {}); return; }
       P.buffering = false; MH.emit('state');

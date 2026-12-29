@@ -1,7 +1,7 @@
 /* MH dropdown (select.js): native <select> stays in the DOM but is hidden, so no layout shift */
 .mh-native { position: absolute !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; clip-path: inset(50%); }
 .mh-sel { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 120px; max-width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; font-size: 13.5px; }
-.mh-sel:hover { background: var(--sel); } .mh-sel:disabled { opacity: .5; pointer-events: none; }
+.mh-sel:disabled { opacity: .5; pointer-events: none; }
 .mh-sel .mh-sel-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mh-sel .ic { flex: none; width: 16px; height: 16px; color: var(--mu); transition: transform var(--d2) var(--ease); }
 .mh-sel[aria-expanded="true"] { border-color: rgba(var(--ac-rgb), .6); } .mh-sel[aria-expanded="true"] .ic { transform: rotate(180deg); }
@@ -27,10 +27,11 @@
 .q-list { padding: 0 6px 12px; }
 .q-row { position: relative; gap: 12px; padding: 6px 8px; margin-bottom: 1px; }
 .q-cv { position: relative; flex: none; width: 44px; height: 44px; border-radius: 7px; overflow: hidden; display: block; }
-.q-row .q-cv .cv { width: 44px; height: 44px; border-radius: 7px; display: block; }
-.q-row .q-cv .q-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff; opacity: 0; transition: opacity var(--d1); }
+.q-cv .cv { width: 100%; height: 100%; border-radius: 7px; display: block; } .cmp .q-cv { width: 48px; height: 48px; }
+.q-cv .q-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff; opacity: 0; transition: opacity var(--d1); }
 .q-play .ic { width: 18px; height: 18px; }
-.q-row:hover .q-play, .q-row:focus-visible .q-play { opacity: 1; }
+/* hovering a song shows Play on its cover; the row itself stays as it is */
+:is(.q-row, .cmp, .trow):is(:hover, :focus-visible) .q-play { opacity: 1; }
 .q-row .q-t b { font-size: 13.5px; font-weight: 600; } .q-row .q-t span { font-size: 12px; }
 /* the length gives its place to the remove button on hover, so nothing moves */
 .q-end { display: grid; place-items: center end; min-width: 34px; flex: none; } .q-end > * { grid-area: 1 / 1; }
@@ -69,9 +70,9 @@ html[data-fx="lite"] .cmdk-card { -webkit-backdrop-filter: none; backdrop-filter
 
 /* ---------- overlay motion (curves: motion.css). Base state = exit (quick, no bounce), open state = spring ---------- */
 .menu { animation: popin var(--d3) var(--e-spring); }
-.vol-pop, .eq-pop { animation: popin var(--d3) var(--e-spring); }
+.vol-pop { animation: popin var(--d3) var(--e-spring); }
 .welcome { animation: popin var(--d3) var(--e-soft); }
-.menu.out, .vol-pop.out, .eq-pop.out, .welcome.out, .modal.out, .modal.out .modal-card { animation: none; pointer-events: none; transition-duration: var(--d1); }
+.menu.out, .vol-pop.out, .welcome.out, .modal.out, .modal.out .modal-card { animation: none; pointer-events: none; transition-duration: var(--d1); }
 .cmdk-card { transition: transform var(--d1) var(--e-std); }
 .cmdk.out .cmdk-card { animation: none; transform: scale(.97) translateY(-6px); }
 .toast { transition: opacity var(--d1), transform var(--d1) var(--e-std); }

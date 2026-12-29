@@ -26,7 +26,7 @@
 
   // ---- Web Audio graph: deck gain -> preamp -> 10 biquads -> speakers (created once, only when EQ or crossfade is used) ----
   let G = null;
-  const needGraph = () => eq().on || (S.crossfade | 0) > 0 || !!S.loudNorm || !!S.spatialAudio;
+  const needGraph = () => eq().on || (S.crossfade | 0) > 0 || !!S.loudNorm || !!S.spatialAudio || !!(MH.karaoke && MH.karaoke.on);
   function ensure() {
     if (G !== null) return G;
     try {
@@ -38,9 +38,9 @@
       const comp = ctx.createDynamicsCompressor(), mk = ctx.createGain();
       [['threshold', -24], ['knee', 30], ['ratio', 3], ['attack', 0.01], ['release', 0.25]].forEach(([k, v]) => { comp[k].value = v; });
       mk.gain.value = 1.2; comp.connect(mk);
-      const g = new Map();
-      MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); });
-      G = { ctx, pre, f, g, comp, mk, room: spatial(ctx), loud: null, spatial: null };
+      const g = new Map(), stems = new Map();
+      MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); stems.set(el, { src, n, on: false }); });
+      G = { ctx, pre, f, g, stems, comp, mk, room: spatial(ctx), loud: null, spatial: null };
       applyEq(true); wireOut();
     } catch (err) { console.warn('[MuHae] Web Audio unavailable', err); G = false; }
     return G;
@@ -56,6 +56,23 @@
     });
     return input;
   }
+  // Karaoke: a stem file has 4 channels (music L/R, vocals L/R). fx.stems(el, true) routes that deck through a splitter so the vocals get their own level.
+  let vocal = 1;
+  fx.stems = (el, on) => {
+    if (on) ensure();
+    const d = G && G.stems.get(el); if (!d || d.on === !!on) return !!d;
+    d.src.disconnect(); d.on = !!on;
+    if (!on) { d.src.connect(d.n); return true; }
+    if (!d.split) {
+      const c = G.ctx, mus = c.createChannelMerger(2), voc = c.createChannelMerger(2);
+      d.split = Object.assign(c.createGain(), { channelCount: 4, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
+      const sp = c.createChannelSplitter(4); d.split.connect(sp); d.v = c.createGain(); d.v.gain.value = vocal;
+      sp.connect(mus, 0, 0); sp.connect(mus, 1, 1); sp.connect(voc, 2, 0); sp.connect(voc, 3, 1);
+      mus.connect(d.n); voc.connect(d.v); d.v.connect(d.n);
+    }
+    d.src.connect(d.split); return true;
+  };
+  fx.vocal = (v) => { vocal = Math.min(1, Math.max(0, +v || 0)); if (G) G.stems.forEach((d) => { if (d.v) d.v.gain.setTargetAtTime(vocal, G.ctx.currentTime, 0.03); }); };
   function wireOut() {
     if (!G) return;
     const a = Math.min(90, Math.max(15, +S.spatialWidth || 45)) * Math.PI / 180;   // angle of each virtual speaker
@@ -130,7 +147,7 @@
     c.strokeStyle = e.on ? '#fa2d48' : 'rgba(255,255,255,.45)'; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke();
   }
 
-  // ---- equalizer UI (used by the settings page and the player popover) ----
+  // ---- equalizer UI (used by the settings page and the full-screen options panel) ----
   const sw = (on) => `<button class="switch ${on ? 'on' : ''}" data-eq-on role="switch" aria-checked="${!!on}" aria-label="Equalizer"><i></i></button>`;
   const eqHtml = (compact) => {
     const e = eq();
@@ -160,6 +177,7 @@
     };
     root._eqg = requestAnimationFrame(step);
   }
+  const eqToggle = () => { const e = eq(); e.on = !e.on; if (e.on) { ensure(); resume(); } applyEq(); save(); };
   function bindEq(root) {
     const e = eq(), change = (glide) => { applyEq(); save(); syncEq(root, glide === true); };
     const turnOn = () => { if (!e.on) { e.on = true; ensure(); resume(); } };
@@ -169,7 +187,7 @@
       change(true);
     });
     $('.eq-reset', root).addEventListener('click', () => { e.preset = 'Flat'; e.gains = PRESETS.Flat[0].slice(); e.pre = 0; change(true); });
-    $('[data-eq-on]', root).addEventListener('click', () => { e.on = !e.on; if (e.on) { ensure(); resume(); } change(); });
+    $('[data-eq-on]', root).addEventListener('click', () => { eqToggle(); syncEq(root); });
     root.addEventListener('input', (ev) => {
       const t = ev.target;
       if (t.matches('.eq-r')) e.gains[+t.dataset.b] = +t.value; else if (t.matches('[data-pre]')) e.pre = +t.value; else return;
@@ -177,21 +195,6 @@
     });
     drawCurve($('.eq-curve', root));
   }
-  let pop = null;
-  const closePop = () => { if (!pop) return; const p = pop; pop = null; p.classList.add('out'); setTimeout(() => p.remove(), 160); };
-  function openPop(anchor) {
-    if (pop) return closePop();
-    const p = pop = document.createElement('div'); p.className = 'eq-pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Equalizer');
-    p.innerHTML = `<div class="eq-pop-h"><b>Equalizer</b><button class="ib sm" aria-label="Close">${MH.ic('close')}</button></div>${eqHtml(true)}`;
-    document.body.appendChild(p);
-    const r = anchor.getBoundingClientRect();
-    p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px';
-    p.style.bottom = (innerHeight - r.top + 10) + 'px';
-    bindEq(p); $('.ib', p).addEventListener('click', closePop);
-  }
-  document.addEventListener('pointerdown', (ev) => { if (pop && !pop.contains(ev.target) && !ev.target.closest('#fEq')) closePop(); }, true);
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && pop) { ev.stopPropagation(); closePop(); } }, true);
-
   // ---- sleep timer (runs in memory: survives hiding to the tray, not a restart) ----
   const SL = { on: false, track: false, end: 0, total: 0 };
   let slTick = 0;
@@ -241,30 +244,61 @@
   const PRESET_MIN = [5, 10, 15, 30, 45, 60];
   fx.html = (page) => {
     if (page === 'eq') return `<div class="srow eq-card">${eqHtml(false)}</div>`;
-    return `<div class="srow sl-card"><div class="sl-stat" id="slStat"></div>
+    return `<div class="srow sl-card">${sleepHtml()}</div>`;
+  };
+  const sleepHtml = () => `<div class="sl-stat"></div>
       <div class="sl-grid">${PRESET_MIN.map((m) => `<button class="chip" data-sl="${m}">${m} min</button>`).join('')}<button class="chip" data-sl="track">End of this song</button></div>
-      <div class="sl-custom"><input type="number" class="field sm" id="slMin" min="1" max="720" placeholder="Minutes" aria-label="Custom minutes"><button class="btn" id="slGo">Start</button><button class="btn ghost" id="slOff">Turn off</button></div></div>`;
-  };
-  fx.bind = (page, root) => {
-    if (page === 'eq') return bindEq($('.eq-card', root));
-    const stat = () => { const s = $('#slStat'); if (!s) return; s.textContent = SL.on ? (SL.track ? 'Pausing at the end of this song' : 'Pausing in ' + label()) : 'Timer is off. Pick a time to pause playback.'; $('#slOff').hidden = !SL.on; };
-    root.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-sl]');
-      if (b) return b.dataset.sl === 'track' ? sleepTrack() : sleepStart(+b.dataset.sl);
-      if (e.target.closest('#slGo')) { const m = +$('#slMin').value; return m >= 1 && m <= 720 ? sleepStart(m) : MH.toast('Enter 1 to 720 minutes', 'err'); }
-      if (e.target.closest('#slOff')) slStop(false);
-    });
-    stat();
-    MH.on('sleep', stat);
-  };
+      <div class="sl-custom"><input type="number" class="field sm" min="1" max="720" placeholder="Minutes" aria-label="Custom minutes"><button class="btn" data-sl="go">Start</button><button class="btn ghost" data-sl="off">Turn off</button></div>`;
+  const sleepStat = () => MH.$$('.sl-stat').forEach((s) => { s.textContent = SL.on ? (SL.track ? 'Pausing at the end of this song' : 'Pausing in ' + label()) : 'Timer is off. Pick a time to pause playback.'; $('[data-sl=off]', s.parentNode).hidden = !SL.on; });
+  function bindSleep(root, done = () => {}) {
+    const inp = $('.sl-custom input', root), pick = (k) => {
+      if (k === 'go') { const m = +inp.value; if (!(m >= 1 && m <= 720)) return MH.toast('Enter 1 to 720 minutes', 'err'); sleepStart(m); }
+      else if (k === 'off') slStop(false); else if (k === 'track') sleepTrack(); else sleepStart(+k);
+      done();
+    };
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-sl]'); if (b) pick(b.dataset.sl); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick('go'); });
+    sleepStat();
+  }
+  MH.on('sleep', sleepStat);
+  fx.bind = (page, root) => (page === 'eq' ? bindEq($('.eq-card', root)) : bindSleep($('.sl-card', root)));
   fx.eqSummary = () => (eq().on ? eq().preset : 'Off');
   fx.sleepMenu = sleepMenu;
-  fx.sleepSummary = () => (SL.on ? label() + ' left' : 'Off');
+  fx.sleepSummary = () => (!SL.on ? 'Off' : SL.track ? 'After this song' : label() + ' left');
 
-  // ---- player buttons + chips ----
-  const chips = ['mSleepChip', 'fSleepChip'].map((id) => $('#' + id)).filter(Boolean);
+  // ---- full-screen options button: visualizer, sleep timer and equalizer as pages of one panel ----
+  const optBtn = $('#fOpts'), swt = (k, on, l) => `<button class="switch ${on ? 'on' : ''}" data-fo="${k}" role="switch" aria-checked="${!!on}" aria-label="${l}"><i></i></button>`;
+  const optRow = (icon, l, sum, go, ctl) => `<div class="fo-r"><${go ? `button data-go="${go}"` : 'div'} class="fo-go">${MH.ic(icon)}<span><b>${l}</b><small data-sum="${icon}">${esc(sum)}</small></span>${go ? MH.ic('right', 'chev') : ''}</${go ? 'button' : 'div'}>${ctl}</div>`;
+  const sums = () => ({ nation: S.nation ? 'Moving with the song' : 'Off', moon: fx.sleepSummary(), eq: fx.eqSummary() });
+  function openOpts(first) {
+    const NAME = { '': 'Player options', sleep: 'Sleep timer', eq: 'Equalizer' }, html = (k) => {
+      const s = sums();
+      return `<div class="fo-p">${k === 'eq' ? eqHtml(true) : k === 'sleep' ? sleepHtml()
+        : optRow('nation', 'Visualizer', s.nation, '', swt('nation', S.nation, 'Visualizer')) + optRow('moon', 'Sleep timer', s.moon, 'sleep', '') + optRow('eq', 'Equalizer', s.eq, 'eq', swt('eq', eq().on, 'Equalizer'))}</div>`;
+    };
+    const mo = MH.popover(optBtn, 'fo', NAME[first], html(first)), focus = (sel) => $(sel, mo.body.parentNode).focus({ preventScroll: true });
+    const go = (k, dir) => mo.swap(() => { mo.body.innerHTML = html(k); bind(k); }, dir);
+    const bind = (k) => {
+      const root = mo.body.firstChild; mo.head(NAME[k], k && (() => { go('', -1); focus(`[data-go=${k}]`); }));
+      if (k === 'eq') bindEq(root); else if (k === 'sleep') bindSleep(root, MH.closeMenu);
+      else root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-go]'), sw = e.target.closest('[data-fo]');
+        if (b) { go(b.dataset.go, 1); focus('.mo-back'); }
+        else if (sw) { if (sw.dataset.fo === 'eq') eqToggle(); else { S.nation = !S.nation; MH.saveSettings(); MH.emit('settings'); } }
+      });
+    };
+    bind(first);
+  }
+  function syncOpts() {
+    const s = sums(); optBtn.classList.toggle('act', !!(S.nation || SL.on || eq().on));
+    MH.$$('.fo [data-sum]').forEach((el) => { el.textContent = s[el.dataset.sum]; });
+    MH.$$('.fo [data-fo]').forEach((el) => { const on = el.dataset.fo === 'eq' ? eq().on : !!S.nation; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); });
+  }
+  ['sleep', 'eq', 'settings'].forEach((n) => MH.on(n, syncOpts)); syncOpts();
+  optBtn.addEventListener('click', () => openOpts(''));
+
+  // ---- sleep chips ----
+  const chips = ['mSleepChip', 'fSleepChip'].map((id) => $('#' + id));
   MH.on('sleep', () => chips.forEach((c) => { c.hidden = !SL.on; if (SL.on) c.textContent = (SL.track ? 'End of song' : label()); c.setAttribute('aria-label', 'Sleep timer, ' + label()); }));
-  chips.forEach((c) => c.addEventListener('click', () => sleepMenu(c)));
-  $('#fSleep') && $('#fSleep').addEventListener('click', (e) => sleepMenu(e.currentTarget));
-  $('#fEq') && $('#fEq').addEventListener('click', (e) => openPop(e.currentTarget));
+  $('#mSleepChip').addEventListener('click', (e) => sleepMenu(e.currentTarget)); $('#fSleepChip').addEventListener('click', () => openOpts('sleep'));
 })();

@@ -95,13 +95,14 @@
   const attrs = (lid, i, t) => `data-list="${lid}" data-i="${i}" data-id="${esc(t.id)}"`;
   const nowCls = (t) => (P.cur && P.cur.id === t.id ? ' now' : '');
 
-  const compact = (t, lid, i) => `<div class="cmp${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}>${MH.img(t.thumbnail, 96)}<div class="cmp-t"><b>${esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : esc(t.artist)}</span></div></div>`;
+  const compact = (t, lid, i) => `<div class="cmp${nowCls(t)}" role="button" tabindex="0" data-act="playrow" ${attrs(lid, i, t)}><span class="q-cv">${MH.img(t.thumbnail, 96)}<span class="q-play" aria-hidden="true">${ic('play', 'f')}</span></span><div class="cmp-t"><b>${esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : esc(t.artist)}</span></div></div>`;
   const card = (t, lid, i, act = 'playrow') => `<div class="card${nowCls(t)}" role="button" tabindex="0" data-act="${act}" ${attrs(lid, i, t)}>
     <div class="card-img">${MH.img(t.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(t.title)}</b><span>${t.artist && MH.artistLinks ? MH.artistLinks(t) : esc(t.artist || t.subtitle || '')}</span></div>`;
   const albumCard = (al) => `<div class="card" role="button" tabindex="0" data-act="album" data-aid="${esc(al.id)}"><div class="card-img">${MH.img(al.thumbnail, 400)}<span class="card-play">${ic('play', 'f')}</span></div><b>${esc(al.title)}</b><span>${esc(al.artist || '')}</span></div>`;
 
+  const playCv = (t) => `<span class="q-cv">${MH.img(t.thumbnail, 96)}<button class="q-play tr-play" data-act="playrow" tabindex="-1" aria-label="Play ${esc(t.title)}">${ic('play', 'f')}</button></span>`;   // a list row selects on click, its cover plays
   const row = (t, lid, i, n) => `<div class="trow${nowCls(t)}" role="button" tabindex="0" data-act="selrow" ${attrs(lid, i, t)}>
-    <span class="tr-n"><i>${n}</i><button class="tr-play" data-act="playrow" tabindex="-1" aria-label="Play">${ic('play', 'f')}</button></span>${MH.img(t.thumbnail, 96)}
+    <span class="tr-n"><i>${n}</i></span>${playCv(t)}
     <div class="tr-t"><b>${esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : esc(t.artist)}</span></div><span class="tr-al">${MH.albumLink && t.album ? MH.albumLink(t) : esc(t.album)}</span>
     <span class="tr-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
     <button class="ib like ${MH.liked.has(t.id) ? 'on' : ''}" data-act="like" data-like-id="${esc(t.id)}" aria-label="Like">${ic('star')}</button>
@@ -393,5 +394,5 @@
   MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });
   MH.on('downloads', () => { if (routeKey() === 'downloads') render(); });
   MH.renderSidebar = renderSidebar; MH.render = render;
-  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, skRows, card, albumCard, compact, carousel, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
+  MH.ui = { playAll, row, playCv, trackList, section, title, empty, errorState, skel, skRows, card, albumCard, compact, carousel, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
 })();

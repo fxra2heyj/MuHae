@@ -30,18 +30,17 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 .lp-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .5); opacity: 0; transition: opacity var(--d2, .2s); }
 .lp-grip:hover::after, .lp-grip:focus-visible::after, .lp.rs .lp-grip::after { opacity: 1; }
 .lp-head { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; padding: 14px 12px 10px; flex: none; }
-.lp .ib { color: rgba(255, 255, 255, .7); } .lp .ib:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.lp .ib { color: rgba(255, 255, 255, .7); } .lp .ib:hover { color: #fff; }
 .lp .ib.sm { width: 30px; height: 30px; } .lp .ib.sm .ic { width: 18px; height: 18px; }
 .lp-tabs { grid-column: 2; justify-self: center; background: rgba(255, 255, 255, .1); }
 .lp-tabs button { min-width: 88px; transition: background var(--d2), color var(--d2); }
-.lp .chip { background: rgba(var(--pal), .3); } .lp .chip:hover { background: rgba(var(--pal), .45); } .lp .chip.on, .lp .ly-off.nz #lyOffV { background: rgba(255, 255, 255, .92); color: #000; }
-.lp .q-row:hover { background: rgba(var(--pal), .28); }
+.lp .chip { background: rgba(var(--pal), .3); } .lp .chip.on, .lp .ly-off.nz #lyOffV { background: rgba(255, 255, 255, .92); color: #000; }
 .lp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* the shared lyrics / queue node while it lives in the panel */
 .lp .fs-side { flex: 1; min-height: 0; display: flex; opacity: 1; pointer-events: auto; transition: none; padding: 0 4px 0 14px; }
 .lp .side-head { justify-content: flex-start; padding: 2px 8px 8px 0; }
-.lp .ly-tools { justify-content: flex-start; gap: 5px; } .lp .ly-tools .chip { height: 26px; padding: 0 10px; font-size: 11.5px; }
+.lp .ly-tools { justify-content: flex-start; gap: 5px; }
 .lp #lyOnly, .lp #lyMinus, .lp #lyPlus { display: none; }
 .lp .fs-side[data-pm="lyrics"] .ly-wrap { display: block; }
 .lp .fs-side[data-pm="queue"] .q-wrap { display: flex; flex-direction: column; overflow: hidden; padding-left: 0; }

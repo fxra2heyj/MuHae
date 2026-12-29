@@ -96,7 +96,7 @@
   // Esc closes the panel unless a menu, dialog or popover is above it
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !st.open || !fs.hidden || e.defaultPrevented) return;
-    if ($('.menu:not(.out),.modal:not(.out),.eq-pop:not(.out),.vol-pop:not(.out)')) return;
+    if ($('.menu:not(.out),.modal:not(.out),.vol-pop:not(.out)')) return;
     const ae = document.activeElement;
     if (ae && ae !== document.body && !lp.contains(ae) && !(ae.closest && ae.closest('#mini'))) return;
     e.preventDefault(); setOpen(false);

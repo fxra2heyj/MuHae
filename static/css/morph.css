@@ -1,0 +1,44 @@
+/* Panels that grow out of their button (morph.js). .mo hangs from the corner at the button (.l left, .up bottom) and is always laid out at its final size;
+   the clip on the .menu inside is what moves. The shadow (.mo-rim) is a separate box that follows the clip, which would cut it off. */
+.mo { position: fixed; z-index: 400; }
+.mo > .menu { position: relative; display: flex; flex-direction: column; max-width: calc(100vw - 16px); padding: 0; overflow: hidden; border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); animation: none !important; transition: none; transform: none; }
+.mo.up > .menu { justify-content: flex-end; }
+.mo-rim { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); pointer-events: none; contain: strict; }
+.mo-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: auto; padding: 0 6px 6px; } .mo-body::-webkit-scrollbar { width: 6px; } .mo-body::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 255, 255, .25); } .mo.up .mo-body { padding: 6px 6px 0; }
+.mo-bar { flex: none; height: 44px; padding: 0 6px 0 16px; display: flex; align-items: center; gap: 2px; } .mo.l .mo-bar { flex-direction: row-reverse; padding: 0 16px 0 6px; }
+.mo-bar b { flex: 1; width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 650; color: #fff; }
+.mo-x, .mo-back { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; transition: background var(--d1); } .mo-back { margin-left: -10px; }
+.mo-x:focus-visible, .mo-back:focus-visible { background: rgba(255, 255, 255, .14); }
+.mo .mo-bar .ic { width: 19px; height: 19px; color: rgba(255, 255, 255, .85); }
+.mo-ghost { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; pointer-events: none; }
+.mo-src { opacity: 0 !important; }
+
+/* full-screen options: visualizer, sleep timer, equalizer */
+.fo { width: 344px; }
+.fo-r { display: flex; align-items: center; gap: 10px; padding-right: 10px; border-radius: 12px; }
+.fo-r:has(button.fo-go):hover, .fo-r:has(button.fo-go:focus-visible) { background: rgba(255, 255, 255, .09); }
+.fo-go { flex: 1; min-width: 0; height: 54px; padding-left: 10px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.fo-go > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .fo-go b { font-size: 13.5px; font-weight: 600; }
+.fo-go small { font-size: 12px; color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo .fo-go .ic { color: rgba(255, 255, 255, .85); } .fo .fo-go .chev { width: 16px; height: 16px; opacity: .6; }
+.fo-p:not(:has(.fo-r)) { padding: 8px 8px 6px; }
+.fo .sl-stat { margin-bottom: 12px; font-size: 13.5px; } .fo .sl-custom .field { flex: 1; min-width: 0; } .fo [hidden] { display: none; }
+#fOpts { position: relative; } #fOpts::after { content: ""; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: #fff; scale: 0; transition: scale var(--d2) var(--e-spring); } #fOpts.act::after { scale: 1; }
+
+/* karaoke: laid out at full length, clipped to the mic while off */
+.kara { flex: 0 1 292px; min-width: 0; display: flex; align-items: center; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, .16); clip-path: inset(0 0 0 0 round 17px); transition: clip-path var(--d3) var(--e-spring), background var(--d2); }
+.kara[hidden] { display: none; }
+.kara[data-s="off"] { background: transparent; clip-path: inset(0 calc(100% - 34px) 0 0 round 17px); transition: clip-path var(--d2) var(--e-emph), background var(--d2) 80ms; }
+.kara > .ib { flex: none; }
+.kara-ring { position: absolute; inset: 0; width: 34px; height: 34px; rotate: -90deg; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: 0; transition: opacity var(--d2); }
+.kara-ring circle { stroke-dasharray: var(--kp, 0) 100; transition: stroke-dasharray .6s linear; } .kara:is([data-s="download"], [data-s="prepare"]) .kara-ring { opacity: 1; }
+.kara-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 6px; font-size: 12.5px; transition: opacity var(--d2), transform var(--d3) var(--e-spring); } .kara[data-s="off"] .kara-b { opacity: 0; transform: translateX(-16px); }
+.kara-t { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kara input { flex: 1; width: 0; min-width: 40px; } .kara output { width: 34px; text-align: right; color: rgba(255, 255, 255, .75); font-variant-numeric: tabular-nums; }
+.kara:not([data-v="live"]) :is(input, output), .kara:not([data-v="error"]) .chip { display: none; } .kara:not([data-v="live"]) .kara-t { flex: 1; } .kara[data-v="live"] .kara-t { flex: none; }
+.kara[data-v="error"] .kara-t { font-size: 11.5px; line-height: 14px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .kara .chip { flex: none; background: rgba(255, 255, 255, .92); color: #000; }
+
+/* icon toggles above the lyrics: on = filled */
+.fs .ly-tools .ib { width: 32px; height: 32px; } .fs .ly-tools .ib .ic { width: 19px; height: 19px; }
+.ly-tools .ib.spin .ic { animation: spin .9s linear infinite; }
+@media (max-width: 640px) { .fs-brand { display: none; } .kara-t { font-size: 12px; } }

@@ -1,6 +1,6 @@
 ﻿; Inno Setup 6. Build: .\packaging\build.ps1 (setelah PyInstaller menghasilkan dist\MuHae)
 #define AppName "MuHae"
-#define AppVer "0.5.1"
+#define AppVer "0.6.0"
 
 [Setup]
 AppId={{6F1B7C0E-3D52-4B7A-9E0A-4D7C5A1E2B90}
@@ -22,7 +22,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=MuHae-Setup-{#AppVer}
 SetupIconFile=..\static\icons\app.ico
 UninstallDisplayIcon={app}\MuHae.exe
-VersionInfoVersion=0.5.1.0
+VersionInfoVersion=0.6.0.0
 VersionInfoCompany=JoeeJu
 VersionInfoDescription=MuHae Setup
 Compression=lzma2/ultra64
@@ -80,7 +80,7 @@ english.UiRunning=MuHae is open
 english.UiRunningSub=Setup closes it for you to continue.
 english.UiContinue=Close MuHae and continue
 english.UiFailed=Setup could not draw its window on this PC. Open the installer again and it will use the standard one.
-english.UiLicense=Version %1  ·  Open source, MIT License
+english.UiLicense=Version %1  ·  Open source, GNU GPLv3
 indonesian.UiTagline=Your music, your experience.
 indonesian.UiInstall=Pasang
 indonesian.UiUpdate=Perbarui
@@ -104,7 +104,7 @@ indonesian.UiRunning=MuHae sedang terbuka
 indonesian.UiRunningSub=Setup akan menutupnya untuk melanjutkan.
 indonesian.UiContinue=Tutup MuHae dan lanjutkan
 indonesian.UiFailed=Tampilan Setup tidak bisa dibuat di PC ini. Buka lagi installernya, nanti tampilan standar yang dipakai.
-indonesian.UiLicense=Versi %1  ·  Open source, Lisensi MIT
+indonesian.UiLicense=Versi %1  ·  Open source, GNU GPLv3
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:TaskGroupIcons}"

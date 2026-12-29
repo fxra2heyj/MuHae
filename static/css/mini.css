@@ -29,7 +29,7 @@
 .mini .ib { position: relative; width: var(--mi); height: var(--mi); color: var(--mu); }
 .mini .ib .ic { width: 18px; height: 18px; }
 .mini[data-compact] .ib .ic { width: 16px; height: 16px; }
-.mini .ib:hover { color: var(--tx); background: rgba(255, 255, 255, .1); }
+.mini .ib:hover { color: var(--tx); }
 .mini .ib.play { width: calc(var(--mi) + 8px); height: calc(var(--mi) + 8px); margin: 0 2px; background: #fff; color: #111; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
 .mini .ib.play:hover { background: #fff; transform: scale(1.06); }
 .mini .ib.play .ic { width: 20px; height: 20px; }

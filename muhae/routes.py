@@ -73,7 +73,7 @@ def register(app) -> None:
         except Exception as e:
             return jsonify({"error": f"Gagal streaming audio: {str(e)}"}), 500
 
-    for _mod in ("lyrics_ttml", "lyrics_hub", "motion", "google_oauth", "care"):          # lirik per kata (am-lyrics) dan sampul bergerak
+    for _mod in ("lyrics_ttml", "lyrics_hub", "motion", "google_oauth", "care", "karaoke"):          # lirik per kata (am-lyrics) dan sampul bergerak
         try:
             importlib.import_module("muhae." + _mod).register_routes(app)
         except Exception as _e:                                  # modul opsional: dashboard tetap jalan tanpanya

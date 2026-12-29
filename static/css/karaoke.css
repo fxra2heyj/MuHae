@@ -1,0 +1,4 @@
+/* Karaoke card in Settings > Playback */
+#kbCard > .srow + .srow { border-top: 1px solid var(--line); padding-left: 60px; }
+#kbCard .up-bar { width: min(320px, 100%); }
+#kbCard .warn { color: #ff8a80; }

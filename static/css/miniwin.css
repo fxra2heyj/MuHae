@@ -32,7 +32,7 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .txt b { font-size: 14px; } .txt span { font-size: 12.5px; color: rgba(255, 255, 255, .66); }
 .ib { position: relative; width: 34px; height: 34px; color: rgba(255, 255, 255, .72); transition: color .1s, background .1s, transform var(--d2) var(--e-spring); }
 .ib .ic { width: 19px; height: 19px; }
-.ib:hover { color: #fff; background: rgba(255, 255, 255, .13); }
+.ib:hover { color: #fff; }
 .ib:active { transform: scale(.86); background: rgba(255, 255, 255, .22); transition-duration: .05s; }
 .ib.on { color: #fff; }
 .top .ib { width: 28px; height: 28px; margin-top: -2px; } .top .ib .ic { width: 16px; height: 16px; } #close { margin-right: -4px; }

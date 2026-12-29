@@ -8,6 +8,8 @@ sys.path.insert(0, ROOT)   # so collect_submodules("muhae") finds the package
 
 hidden = (collect_submodules("yt_dlp") + collect_submodules("ytmusicapi") + collect_submodules("webview.platforms")
           + ["pystray._win32", "simple_websocket", "engineio.async_drivers.threading", "PIL._tkinter_finder"])
+# The karaoke engine downloads numpy and onnxruntime at run time: keep every stdlib module they import.
+hidden += "ast compression.zstd contextvars ctypes datetime dis importlib.machinery importlib.util inspect numbers pickle platform sysconfig textwrap zipfile".split()
 # MuHae only plays YouTube: leave yt-dlp's extractors for other sites out (its lazy_extractors list loads each site on demand).
 KEEP = ("youtube", "generic", "common", "commonprotocols", "lazy_extractors", "extractors")
 hidden = [h for h in hidden if "_tkinter" not in h and "__pyinstaller" not in h

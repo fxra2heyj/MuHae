@@ -8,7 +8,7 @@
     { label: '', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
-      { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, sleep timer' },
+      { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, karaoke, sleep timer' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
       { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'Startup, tray, mini player' },
       { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
@@ -34,6 +34,8 @@
       { kind: 'range', key: 'spatialWidth', icon: 'vol', title: 'Spatial width', sum: 'How far apart the Spatial Audio speakers sit.', min: 15, max: 90, step: 5, unit: '°' },
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
+      { kind: 'group', title: 'Karaoke' },
+      { kind: 'karaoke', icon: 'mic', title: 'Karaoke mode', sum: 'Lowers the lead vocals with an AI model that runs on this PC. Turn it on with the microphone button in full screen.' },
       { kind: 'group', title: 'Listening' },
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
@@ -85,7 +87,7 @@
   const pages = () => Object.assign({ glass: { title: 'Liquid glass settings', items: glassItems() }, viz: { title: 'Audio visualizer', raw: true, items: [{ kind: 'viz' }] }, nation: { title: 'Nation visualizer', raw: true, items: [{ kind: 'nation' }] } }, PAGES);
 
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
-  const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', keyboard: 'gray', refresh: 'blue' };
+  const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', mic: 'pink', keyboard: 'gray', refresh: 'blue' };
   const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
   const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b>${it.sum ? `<span>${esc(it.sum)}</span>` : ''}</div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
@@ -99,6 +101,7 @@
     if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
     if (it.kind === 'fx') return MH.fx.html(it.page);
     if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}" data-unit="${it.unit}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
+    if (it.kind === 'karaoke') return `<div id="kbCard"><div class="srow">${left(it)}</div></div>`;
     if (it.kind === 'lypage') return MH.lyrics.pageHtml();
     if (it.kind === 'keys') return MH.shortcutsHtml ? MH.shortcutsHtml() : '';
     if (it.kind === 'dsk') return `<div class="srow dsk">${left(it)}<div class="srow-c">${sw('', false, it.title).replace('data-key=""', `data-dk="${it.key}"`)}</div></div>`;
@@ -123,7 +126,7 @@
   }
 
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
-  const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
+  const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['UVR-MDX-NET Karaoke 2', 'MIT', 'https://huggingface.co/AI4future/RVC'], ['ONNX Runtime', 'MIT', 'https://github.com/microsoft/onnxruntime'], ['NumPy', 'BSD-3-Clause', 'https://github.com/numpy/numpy'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
   const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Your music, your experience.</p><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
     </div><div class="sgroup-l">Updates</div><div class="slist"><div class="srow sblock"><div class="int" id="upCard"></div></div>
     <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates automatically</b><span>Looks for a new version at launch and every 6 hours, and notifies you. MuHae never installs without your OK.</span></div><div class="srow-c">${sw('autoUpdate', S.autoUpdate !== false, 'Check for updates automatically')}</div></div>`;
@@ -194,9 +197,42 @@
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
     if (arg === 'about' || arg === 'storage') MH.care.bind(arg, root);
     if (arg === 'eq' || arg === 'sleep') MH.fx.bind(arg, root);
+    if (arg === 'playback') bindKaraoke(PAGES.playback.items.find((it) => it.kind === 'karaoke'));
     if (arg === 'lyrics') MH.lyrics.bindSettings(root);
     if (arg === 'rpc') MH.rpcUi.mount($('#rpcRoot'));
     if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
+  }
+
+  // Karaoke card: model download / cancel / remove, vocal level, cache.
+  function bindKaraoke(it) {
+    const box = $('#kbCard'), K = MH.karaoke; let timer = 0, m = null;
+    const size = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n || 0) < 1e6 ? '0 MB' : Math.round(n / 1e6) + ' MB'), pct = (v) => (v > 0 ? Math.round(v * 100) + '%' : 'Off');
+    const btn = (act, label, dis) => `<button class="btn" data-kb="${act}"${dis ? ' disabled' : ''}>${label}</button>`;
+    const draw = (err) => {
+      const md = (m && m.model) || {}, down = m && m.installing;
+      const st = err || (!m ? 'Checking...' : m.supported === false ? m.error || 'Not available on this PC.' : m.error && !down && !m.installed ? m.error : down ? `Downloading ${size(m.done_bytes)} of ${size(m.total_bytes)}` : m.installed ? `Installed, uses ${size(m.disk_bytes)}` : `Not downloaded. It also downloads by itself the first time you turn karaoke on.`);
+      const foc = document.activeElement && document.activeElement.dataset.kb;
+      box.innerHTML = `<div class="srow">${left(it)}</div>
+        <div class="srow kb-model"><div class="srow-t"><b>AI model</b><span${err || (m && m.error) ? ' class="warn"' : ''} role="status">${esc(st)}</span>${md.name ? `<span>${esc(md.name)}${md.license ? ', ' + esc(md.license) + ' license' : ''}</span>` : ''}${down ? `<div class="up-bar" role="progressbar" aria-label="Model download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(m.progress * 100)}"><i style="width:${(m.progress * 100).toFixed(1)}%"></i></div>` : ''}</div>
+          <div class="srow-c">${!m || m.supported === false ? '' : down ? btn('cancel', 'Cancel') : m.installed ? btn('remove', 'Remove') : btn('install', `Download${m.total_bytes || md.size ? ' (' + size(m.total_bytes || md.size) + ')' : ''}`)}</div></div>
+        <label class="srow range"><div class="srow-t"><b>Vocal level</b><span>How much of the lead vocals stays in karaoke mode. The slider in full screen changes the same level.</span></div><input type="range" id="kbVocal" min="0" max="100" step="1" value="${Math.round(K.vocal * 100)}" aria-label="Vocal level"><output>${pct(K.vocal)}</output></label>
+        <div class="srow"><div class="srow-t"><b>Karaoke cache</b><span>${m ? size(m.cache_bytes) : '...'}. Songs you already sang start right away.</span></div><div class="srow-c">${btn('clear-cache', 'Clear', !m || !m.cache_bytes)}</div></div>`;
+      if (foc) { const b = box.querySelector(`[data-kb="${foc}"]`) || box.querySelector('.kb-model [data-kb]'); if (b) b.focus(); }
+    };
+    const load = async (act) => {
+      clearTimeout(timer); let err = '';
+      try { m = await K.model(act); } catch (e) { err = e.message; }
+      if (!box.isConnected) return;
+      draw(err); if (m && m.installing) timer = setTimeout(load, 700);
+    };
+    box.addEventListener('click', async (e) => {
+      const act = e.target.dataset.kb; if (!act) return;
+      if (act === 'remove' && !(await MH.confirm('Remove the karaoke model? You can download it again later.', 'Remove'))) return;
+      if (act === 'remove' && K.on) K.toggle();
+      load(act);
+    });
+    box.addEventListener('input', (e) => { if (e.target.id === 'kbVocal') { K.setVocal(e.target.value / 100); e.target.nextElementSibling.textContent = pct(K.vocal); } });
+    draw(); load();
   }
 
   // Desktop options live in the native app (Python side); in a plain browser they are shown disabled.

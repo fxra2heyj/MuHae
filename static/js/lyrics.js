@@ -217,7 +217,7 @@
 
   function render(folded) {
     L.applyDisplay(wrap, box);
-    modeBtn.hidden = !L.hasRoman || L.status !== 'ok'; modeBtn.classList.toggle('on', S.lyMode !== 'orig'); modeBtn.setAttribute('aria-pressed', String(S.lyMode !== 'orig'));
+    modeBtn.hidden = !L.hasRoman || L.status !== 'ok'; modeBtn.classList.toggle('on', S.lyMode !== 'orig'); modeBtn.setAttribute('aria-pressed', String(S.lyMode !== 'orig')); name(modeBtn, 'Romanized: ' + (S.lyMode === 'orig' ? 'off' : S.lyMode === 'both' ? 'on, under the lyrics' : 'only romanized lyrics'));
     tools();
     // Romanization, translation and late backing vocals open and close under their line instead of popping in.
     const now2 = { id: L.id, ok: L.status === 'ok', sync: L.sync, items: L.items, both: S.lyMode === 'both', tr: !!S.lyTr }, was = shown;
@@ -487,6 +487,9 @@
   const pill = document.createElement('button'); pill.className = 'ly-pill'; pill.textContent = 'Back to current line'; wrap.parentNode.appendChild(pill);
   pill.addEventListener('click', () => { userUntil = 0; snap = false; });
   let lpFired = false;
+  L.LANGS = [['en', 'English'], ['id', 'Indonesian'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['de', 'German'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh-CN', 'Chinese (Simplified)'], ['ru', 'Russian'], ['ar', 'Arabic']];
+  // icon-only toggles: the state is in the tooltip and the accessible name
+  function name(b, text) { b.title = text; b.setAttribute('aria-label', text); }
   const lang = () => S.lyLang || 'en';
   const provLabel = (id) => { const p = (L.provs || []).find((x) => x.id === id); return p ? p.label : id || ''; };
 
@@ -494,7 +497,8 @@
     const ok = L.status === 'ok' && L.items.length, timed = ok && L.sync !== 'plain';
     trBtn.hidden = !ok;
     const showTr = L.hasTr && (!L.trLang || L.trLang === lang());
-    trBtn.textContent = busy === 'tr' ? 'Translating...' : showTr ? 'Translation' : 'Translate';
+    name(trBtn, busy === 'tr' ? 'Translating...' : showTr ? 'Translation: ' + (S.lyTr ? 'on' : 'off') : 'Translate to ' + (L.LANGS.find(([k]) => k === lang()) || ['', lang()])[1]);
+    trBtn.classList.toggle('spin', busy === 'tr'); trBtn.setAttribute('aria-busy', String(busy === 'tr'));
     trBtn.classList.toggle('on', showTr && !!S.lyTr); trBtn.setAttribute('aria-pressed', showTr ? String(!!S.lyTr) : 'false');
     moreBtn.classList.toggle('on', only || off !== 0);
     L.timed = !!timed;
@@ -512,7 +516,7 @@
     if (v) MH.toast('Press Esc to exit lyrics only');
   }
   L.setOnly = setOnly;
-  document.addEventListener('keydown', (e) => { if (only && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOnly(false); } }, true);
+  document.addEventListener('keydown', (e) => { if (only && e.key === 'Escape' && !document.querySelector('.menu:not(.out)')) { e.preventDefault(); e.stopImmediatePropagation(); setOnly(false); } }, true);
 
   // translation
   async function translate() {

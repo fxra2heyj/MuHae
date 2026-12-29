@@ -3,7 +3,7 @@
   // "Nation" visualizer (Trap Nation look): the full-screen cover becomes a circle inside a mirrored, layered spectrum ring with particles.
   // Written for MuHae; only the default numbers and colours follow caseif/js.nation. Options live in viz_spec.js.
   // Everything is drawn inside a box 20px larger than the cover slot, so it can never be clipped or reach the title below.
-  const MH = window.MH, S = MH.settings, P = MH.player, $ = MH.$, fs = $('#fs'), wrap = $('#fsCoverWrap'), btn = $('#fNation');
+  const MH = window.MH, S = MH.settings, P = MH.player, $ = MH.$, fs = $('#fs'), wrap = $('#fsCoverWrap');
   const TAU = Math.PI * 2, NPT = 40, BIN0 = 8, BLEED = 20, REF = 240, HIST = 64;
   const EXP = [1, 1.12, 1.14, 1.30, 1.33, 1.36, 1.50, 1.52], MARGIN = [0, 2, 2, 3, 3, 3, 5, 5];
   const cl = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
@@ -172,7 +172,6 @@
   let was = '';
   function sync() {
     fs.classList.toggle('nation', !!S.nation);
-    btn.classList.toggle('on', !!S.nation); btn.setAttribute('aria-pressed', String(!!S.nation));
     if (!S.nation) { stop(); if (ring) { ring.remove(); ring = null; ['size', 'k', 'x', 'y'].forEach((n) => wrap.style.removeProperty('--nt-' + n)); } was = ''; return; }
     if (!visible()) { stop(); was = ''; return; }
     if (!ring) ring = Ring(wrap);
@@ -181,7 +180,6 @@
     if (key !== was) { was = key; start(); }
   }
   const resync = () => { was = ''; stop(); sync(); preview(); };
-  btn.addEventListener('click', () => { S.nation = !S.nation; MH.saveSettings(); MH.emit('settings'); });
   MH.on('palette', () => { if (still()) resync(); });   // a running ring picks new colors up on its next frame
   MH.on('state', sync); MH.on('track', sync); MH.on('settings', resync); MH.on('perf', resync);
   document.addEventListener('visibilitychange', sync);

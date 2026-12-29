@@ -3,30 +3,37 @@
   const MH = window.MH, P = MH.player;
   let menuEl = null, restore = null;
 
-  const closeMenu = () => { if (menuEl) { const m = menuEl; menuEl = null; m.classList.add('out'); m.style.pointerEvents = 'none'; setTimeout(() => m.remove(), 140); } };
+  const closeMenu = () => { if (menuEl) { const m = menuEl; menuEl = null; if (m._mo) { const b = m._btn, back = m.contains(document.activeElement); m._mo.close(); if (back) b.focus({ preventScroll: true }); return; } m.classList.add('out'); m.style.pointerEvents = 'none'; setTimeout(() => m.remove(), 140); } };
   MH.closeMenu = closeMenu;
 
-  // items: [{label, icon, fn, danger}] or 'sep'
-  MH.menu = (items, x, y, anchor) => {
+  // A dialog with free content that grows out of a button (morph.js). Fill and update the returned handle's body.
+  MH.popover = (btn, cls, title, html) => {
     closeMenu();
-    const m = menuEl = document.createElement('div');
+    const m = menuEl = document.createElement('div'); m.className = 'menu ' + cls; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', title); m.tabIndex = -1; m.innerHTML = html;
+    m._btn = btn; m._mo = MH.morph(btn, m, title); m.focus({ preventScroll: true }); return m._mo;
+  };
+  // items: [{label, icon, fn, danger}] or 'sep'. Opened by a button (anchor) it morphs out of it; its title is the first head item, `title` or the button's name.
+  MH.menu = (items, x, y, anchor, title) => {
+    closeMenu();
+    const m = menuEl = document.createElement('div'), grow = !!anchor && anchor.getClientRects().length > 0;
     m.className = 'menu'; m.setAttribute('role', 'menu');
+    if (grow && items[0].head) { title = items[0].head; items = items.slice(1); }
     m.innerHTML = items.map((it, i) => (it === 'sep' ? '<hr>' : it.head ? `<div class="mhead">${MH.esc(it.head)}</div>` :
       `<button role="${it.icon === 'check' ? 'menuitemradio" aria-checked="true' : 'menuitem'}" data-mi="${i}" class="${it.danger ? 'danger' : ''}">${it.thumb !== undefined ? `<span class="mthumb">${it.thumb ? MH.img(it.thumb, 56) : MH.ic(it.icon || 'playlist')}</span>` : it.icon ? MH.ic(it.icon) : '<span class="ic"></span>'}<span>${MH.esc(it.label)}</span></button>`)).join('');
-    document.body.appendChild(m);
-    if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - m.offsetWidth; y = r.bottom + 6; }
-    // Keep inside the viewport; flip above when there is no room below.
-    const w = m.offsetWidth, h = m.offsetHeight;
-    m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
-    const up = y + h > innerHeight - 8;
-    m.style.top = Math.max(8, up ? (anchor ? anchor.getBoundingClientRect().top - h - 6 : innerHeight - h - 8) : y) + 'px';
-    m.style.transformOrigin = (up ? 'bottom ' : 'top ') + (anchor ? 'right' : 'left');   // grow out of the thing that opened it
+    if (grow) { m._btn = anchor; m._mo = MH.morph(anchor, m, title || anchor.getAttribute('aria-label') || anchor.textContent.trim()); }
+    else {   // at the pointer: kept inside the viewport, above it when there is no room below
+      document.body.appendChild(m);
+      const w = m.offsetWidth, h = m.offsetHeight, up = y + h > innerHeight - 8;
+      m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+      m.style.top = Math.max(8, up ? innerHeight - h - 8 : y) + 'px';
+      m.style.transformOrigin = (up ? 'bottom' : 'top') + ' left';   // grow out of the thing that opened it
+    }
     m.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mi]'); if (!b) return;
       const it = items[+b.dataset.mi]; closeMenu(); it.fn && it.fn();
     });
     m.addEventListener('keydown', (e) => {
-      const bs = MH.$$('button', m), i = bs.indexOf(document.activeElement);
+      const bs = MH.$$('[data-mi]', m), i = bs.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
       if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); bs[e.key === 'Home' ? 0 : bs.length - 1].focus(); }
@@ -35,13 +42,13 @@
         if (n) { e.preventDefault(); n.focus(); }
       }
     });
-    MH.$('button', m)?.focus({ preventScroll: true });
+    MH.$('[data-mi]', m)?.focus({ preventScroll: true });
     return m;
   };
-  document.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target) && !e.target.closest('.mh-list')) closeMenu(); }, true);   // .mh-list: the open list of a dropdown inside the panel
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
   window.addEventListener('blur', closeMenu); window.addEventListener('hashchange', closeMenu);
-  document.addEventListener('scroll', (e) => { if (!(e.target.closest && e.target.closest('#fs'))) closeMenu(); }, true);   // lyrics auto-scroll must not close menus
+  document.addEventListener('scroll', (e) => { if (!(e.target.closest && e.target.closest('#fs, .ly-wrap, .mo, .mh-list'))) closeMenu(); }, true);   // lyrics auto-scroll and a panel's own scrolling must not close menus
 
   // ---- modal ----
   MH.modal = (html) => new Promise((resolve) => {
@@ -123,7 +130,7 @@
     }
     if (ctx.plId) items.push('sep', { label: ctx.plId === 'fav-01' ? 'Remove from Liked Music' : 'Remove from this playlist', icon: 'trash', danger: true, fn: () => MH.removeFromPlaylist(ctx.plId, track) });
     if (ctx.extra) items.push('sep', ...ctx.extra);   // player-only items (speed, loudness), from playerui.js
-    MH.menu(items, x, y, pt ? null : anchor);
+    MH.menu(items, x, y, pt ? null : anchor, track.title);
   };
 
   // Removes tracks from a local playlist (or un-likes them) and offers Undo.

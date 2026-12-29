@@ -53,7 +53,7 @@
 
   function open(s) {
     if (s.disabled) return;
-    MH.closeMenu && MH.closeMenu(); close(true);
+    if (!s.closest('.menu')) MH.closeMenu(); close(true);
     const list = document.createElement('div');
     list.className = 'menu mh-list'; list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', s.getAttribute('aria-label') || 'Options');
@@ -115,7 +115,7 @@
 
   // outside click, scroll, resize, route change
   document.addEventListener('pointerdown', (e) => { if (cur && !cur.list.contains(e.target) && !cur.s._mhBtn.contains(e.target)) close(); }, true);
-  document.addEventListener('scroll', (e) => { if (cur && !cur.list.contains(e.target)) close(); }, true);
+  document.addEventListener('scroll', (e) => { if (cur && e.target.contains(cur.s)) close(); }, true);   // only a scroll that moves the select, not the lyrics behind it
   addEventListener('resize', () => close()); addEventListener('blur', () => close()); addEventListener('hashchange', () => close());
 
   const scan = (root) => { if (root.nodeType !== 1 || root.matches('.trow,.card,.cmp,.arow,.q-row,.srow,.ly-line,.toast,.sk,.sk-wrap')) return;   // list rows never hold a <select>: skip the subtree query

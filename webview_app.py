@@ -9,6 +9,11 @@ import threading
 import time
 import urllib.request
 
+if sys.argv[1:2] == ["--karaoke-worker"]:   # the exe starts itself for the vocal separation: no window, tray or single-instance check
+    from muhae.karaoke import worker
+    worker(*sys.argv[2:4])
+    os._exit(0)
+
 from muhae import paths as muhae_paths
 from muhae import recovery as muhae_recovery
 from muhae import watchdog as muhae_watchdog

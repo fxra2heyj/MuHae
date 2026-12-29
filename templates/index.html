@@ -26,10 +26,12 @@
 <link rel="stylesheet" href="/static/css/lystyle.css">
 <link rel="stylesheet" href="/static/css/lyriccard.css">
 <link rel="stylesheet" href="/static/css/fsanim.css">
+<link rel="stylesheet" href="/static/css/morph.css">
 <link rel="stylesheet" href="/static/css/layout2.css">
 <link rel="stylesheet" href="/static/css/motion.css">
 <link rel="stylesheet" href="/static/css/perf.css">
 <link rel="stylesheet" href="/static/css/nation.css">
+<link rel="stylesheet" href="/static/css/karaoke.css">
 <link rel="stylesheet" href="/static/css/recovery.css">
 <script>window.__MH_BOOT={{ boot|tojson }};</script>
 <script>{{ recovery_js|safe }}</script>
@@ -44,6 +46,7 @@
 <script defer src="/static/js/audiofx.js"></script>
 <script defer src="/static/js/lyrics.js"></script>
 <script defer src="/static/js/lyset.js"></script>
+<script defer src="/static/js/karaoke.js"></script>
 <script defer src="/static/js/playerui.js"></script>
 <script defer src="/static/js/miniwin.js"></script>
 <script defer src="/static/js/viz.js"></script>
@@ -51,6 +54,7 @@
 <script defer src="/static/js/nation.js"></script>
 <script defer src="/static/js/panel.js"></script>
 <script defer src="/static/js/motion.js"></script>
+<script defer src="/static/js/morph.js"></script>
 <script defer src="/static/js/menus.js"></script>
 <script defer src="/static/js/select.js"></script>
 <script defer src="/static/js/lyriccard.js"></script>
@@ -124,6 +128,9 @@
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
 <symbol id="i-eq"viewBox="0 0 24 24"><path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="9" r="2"/></symbol>
+<symbol id="i-roman" viewBox="0 0 24 24"><path d="m3 19 5-13 5 13M4.8 14.5h6.4"/><path d="M14.5 5.5h4c0 2.8-1.2 4.6-3.6 5.7M21 4v9M21 8.2h1.8"/></symbol>
+<symbol id="i-translate" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+<symbol id="i-options" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><circle cx="16.75" cy="7.25" r="3.25"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
 </defs></svg>
 
 <div class="app-controls" id="appControls" hidden>
@@ -191,7 +198,11 @@
 <section class="fs" id="fs" hidden aria-label="Now playing">
   <div class="fs-bg" id="fsBg" aria-hidden="true"><div class="bg-layer"></div><div class="bg-layer"></div></div>
   <header class="fs-top pywebview-drag-region">
-    <button class="ib" id="fsClose" aria-label="Collapse player"><svg class="ic"><use href="#i-down"/></svg></button>
+    <button class="ib" id="fsClose" aria-label="Collapse player" title="Collapse (Esc)"><svg class="ic"><use href="#i-down"/></svg></button>
+    <div class="vol">
+      <button class="ib" id="fMute" aria-label="Mute" title="Mute (M)"><svg class="ic"><use href="#i-vol"/></svg></button>
+      <input type="range" id="fVol" min="0" max="1" step="0.01" aria-label="Volume">
+    </div>
     <div class="fs-brand" id="fsBrand"></div>
   </header>
   <div class="fs-body" id="fsBody">
@@ -201,7 +212,7 @@
         <div class="fs-meta">
           <div class="fs-titles"><h2 id="fsTitle"></h2><p id="fsSub"></p><p class="fs-q" id="fsQuality"></p></div>
           <button class="ib like" id="fsLike" aria-label="Like"><svg class="ic"><use href="#i-star"/></svg></button>
-          <button class="ib" id="fsMore" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+          <button class="ib" id="fsMore" aria-label="More options" title="More options" aria-haspopup="menu"><svg class="ic"><use href="#i-more"/></svg></button>
         </div>
         <div class="fs-scrub">
           <div class="scrub" id="fsScrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div>
@@ -219,9 +230,9 @@
     <aside class="fs-side" id="fsSide">
       <div class="side-head">
         <div class="ly-tools" id="lyTools">
-          <button class="chip" id="lyMode" aria-label="Show romanization" aria-pressed="false" hidden>Romanized</button>
-          <button class="chip" id="lyTr" aria-label="Translate lyrics" hidden>Translate</button>
-          <span class="ly-tools-r"><button class="ib sm" id="lySrc" aria-label="Lyric sources" title="Lyric sources" aria-haspopup="menu"><svg class="ic"><use href="#i-lyrics"/></svg></button><button class="ib sm" id="lyMore" aria-label="Lyrics properties" title="Lyrics properties" aria-haspopup="menu"><svg class="ic"><use href="#i-sliders"/></svg></button></span>
+          <button class="ib sm" id="lyMode" aria-pressed="false" hidden><svg class="ic"><use href="#i-roman"/></svg></button>
+          <button class="ib sm" id="lyTr" aria-pressed="false" hidden><svg class="ic"><use href="#i-translate"/></svg></button>
+          <span class="ly-tools-r"><button class="ib sm" id="lySrc" aria-label="Lyric sources" title="Lyric sources" aria-haspopup="dialog"><svg class="ic"><use href="#i-lyrics"/></svg></button><button class="ib sm" id="lyMore" aria-label="Lyrics properties" title="Lyrics properties" aria-haspopup="dialog"><svg class="ic"><use href="#i-sliders"/></svg></button></span>
         </div>
       </div>
       <div class="ly-wrap" id="lyWrap"><div class="ly" id="lyBox"></div></div>
@@ -229,17 +240,23 @@
     </aside>
   </div>
   <footer class="fs-foot">
-    <div class="vol">
-      <button class="ib" id="fMute" aria-label="Mute"><svg class="ic"><use href="#i-vol"/></svg></button>
-      <input type="range" id="fVol" min="0" max="1" step="0.01" aria-label="Volume">
+    <div class="fs-foot-l">
+      <button class="ib" id="fLyrics" aria-label="Lyrics" title="Lyrics (Y)"><svg class="ic"><use href="#i-lyrics"/></svg></button>
+      <button class="ib" id="fQueue" aria-label="Queue" title="Queue (Q)"><svg class="ic"><use href="#i-queue"/></svg></button>
+      <div class="kara" id="fKara" role="group" aria-label="Karaoke mode" hidden>
+        <button class="ib" id="fMic"><svg class="kara-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg><svg class="ic"><use href="#i-mic"/></svg></button>
+        <div class="kara-b" id="fKaraBody">
+          <span class="kara-t" role="status"></span>
+          <input type="range" id="fVocal" min="0" max="1" step="0.01" aria-label="Vocal volume">
+          <output></output>
+          <button class="chip" id="fKaraRetry">Retry</button>
+          <button class="ib sm" id="fKaraOff" aria-label="Turn off karaoke mode" title="Turn off"><svg class="ic"><use href="#i-close"/></svg></button>
+        </div>
+      </div>
     </div>
     <div class="fs-foot-r">
       <button class="chip sleep-chip" id="fSleepChip" hidden></button>
-      <button class="ib" id="fNation" aria-label="Nation visualizer" aria-pressed="false" title="Nation visualizer"><svg class="ic"><use href="#i-nation"/></svg></button>
-      <button class="ib" id="fSleep" aria-label="Sleep timer"><svg class="ic"><use href="#i-moon"/></svg></button>
-      <button class="ib" id="fEq" aria-label="Equalizer"><svg class="ic"><use href="#i-eq"/></svg></button>
-      <button class="ib" id="fLyrics" aria-label="Toggle lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
-      <button class="ib" id="fQueue" aria-label="Toggle queue"><svg class="ic"><use href="#i-queue"/></svg></button>
+      <button class="ib" id="fOpts" aria-label="Player options" title="Player options" aria-haspopup="dialog"><svg class="ic"><use href="#i-options"/></svg></button>
     </div>
   </footer>
 </section>

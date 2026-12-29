@@ -268,8 +268,8 @@
 
   // ================= album =================
   const arow = (t, l, i) => `<div class="trow arow${U.nowCls(t)}" role="button" tabindex="0" data-act="selrow" ${U.attrs(l, i, t)}>
-    <span class="tr-n"><i>${i + 1}</i><button class="tr-play" data-act="playrow" tabindex="-1" aria-label="Play ${esc(t.title)}">${ic('play', 'f')}</button></span>
-    <div class="ar-song">${MH.img(t.thumbnail, 96)}<div class="tr-t"><b>${esc(t.title)}</b></div></div>
+    <span class="tr-n"><i>${i + 1}</i></span>
+    <div class="ar-song">${U.playCv(t)}<div class="tr-t"><b>${esc(t.title)}</b></div></div>
     <span class="ar-ar">${MH.artistLinks(t)}</span><span class="ar-al">${MH.albumLink(t)}</span><span class="tr-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
     <button class="ib like ${MH.liked.has(t.id) ? 'on' : ''}" data-act="like" data-like-id="${esc(t.id)}" aria-label="Like">${ic('star')}</button>
     <button class="ib" data-act="more" aria-label="More options">${ic('more')}</button></div>`;

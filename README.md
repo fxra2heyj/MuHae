@@ -6,12 +6,12 @@
 
 **Your music, your experience.**
 
-YouTube Music on your Windows desktop, with synced lyrics and a look you can make your own.
+YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a look you can make your own.
 
 [![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=flat-square&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=flat-square&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-2c2c2e?style=flat-square&labelColor=1c1c1e)
-[![License](https://img.shields.io/badge/license-MIT-2c2c2e?style=flat-square&labelColor=1c1c1e)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPLv3-2c2c2e?style=flat-square&labelColor=1c1c1e)](LICENSE)
 
 <br>
 
@@ -25,11 +25,26 @@ YouTube Music on your Windows desktop, with synced lyrics and a look you can mak
 
 ## Install
 
-1. Download `MuHae-Setup-0.5.1.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.6.0.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
 Windows SmartScreen may warn about the installer because it is not code-signed yet. Choose **More info**, then **Run anyway**. MuHae uses Microsoft Edge WebView2, which comes with Windows 11 and is checked for on Windows 10.
+
+## Sing along
+
+<div align="center">
+<img src="docs/screenshots/karaoke.webp" alt="Karaoke mode in the full-screen player, with the vocal volume slider at the bottom left" width="860">
+</div>
+
+<br>
+
+Press the microphone in the full-screen player and MuHae lowers the lead vocals of the song that is playing. A slider sets how much of the voice stays, and the lyrics switch to the Karaoke style.
+
+- **It runs on your PC.** An AI model separates the voice. The song is not uploaded anywhere.
+- **The first time downloads 86 MB**, by itself or from Settings, Playback. It takes about 143 MB on disk and can be removed there.
+- **The song keeps playing** while the voice is separated, then changes over without a break. The next song is prepared in advance.
+- **What to expect:** vocals get much quieter but do not vanish, most of all in layered choruses. Songs can be up to 15 minutes long, and slow PCs use a lighter method that removes less.
 
 ## Make it yours
 
@@ -67,7 +82,7 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 </tr>
 </table>
 
-- **Full-screen player** with a background in the album's colors, and animated covers when the album has one.
+- **Full-screen player** with a background in the album's colors, animated covers when the album has one, and the visualizer, sleep timer and equalizer behind one button.
 - **Queue** with shuffle, repeat, autoplay and a sleep timer.
 - **Artist pages** with the artist's own logo and moving background from Apple Music, when available.
 - **Lyric cards** that turn lyric lines into a picture you can share.
@@ -81,20 +96,27 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 1. Search for a song, or start from Home.
 2. Click the cover in the bottom bar to open the full-screen player and lyrics.
 3. Sign in with Google under Settings, Account and Integrations to bring your playlists.
-4. Pick a lyrics style with the sliders button above the lyrics, and change the rest under Settings, Appearance.
+4. Press the microphone at the bottom left of the full-screen player to sing along.
+5. Pick a lyrics style with the sliders button above the lyrics, and change the rest under Settings, Appearance.
 
 ## FAQ
 
 <details>
 <summary>Is MuHae free?</summary>
 
-Yes. It is free and open source under the MIT license. It plays music from YouTube Music and sells nothing.
+Yes. It is free and open source under the GNU GPLv3. It plays music from YouTube Music and sells nothing.
 </details>
 
 <details>
 <summary>Where is my data stored?</summary>
 
 Settings, your login session and caches stay on your computer, in `%LOCALAPPDATA%\MuHae`. Nothing is sent to a MuHae server.
+</details>
+
+<details>
+<summary>Karaoke mode is slow or uses a lot of disk space.</summary>
+
+Separating a 3-minute song takes a bit over a minute on a 12-thread PC and longer on older ones. Finished songs are kept, up to about 1.5 GB, so they start at once next time. Clear them or remove the AI model under Settings, Playback.
 </details>
 
 <details>
@@ -188,6 +210,7 @@ muhae/                 backend package
   routes.py            search, stream, lyrics, playlists, RPC
   library.py           Recently Played, Artists, Albums, New
   motion.py            animated covers and artist visuals (Apple Music)
+  karaoke.py           karaoke mode: downloads the AI model and separates vocals
   recovery.py          crash-loop detection, safe mode, self-repair
   discord_rpc.py       Discord Rich Presence
 templates/ static/     interface (HTML, CSS, JS)
@@ -202,6 +225,9 @@ tests/                 tests (plain scripts)
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Audio streaming | Unlicense |
 | [ytmusicapi](https://github.com/sigma67/ytmusicapi) | YouTube Music catalog and account | MIT |
 | [ybouane/liquidglass](https://github.com/ybouane/liquidglass) | Optional liquid glass engine | MIT |
+| [UVR-MDX-NET Karaoke 2](https://huggingface.co/AI4future/RVC) | Vocal separation model, downloaded on first use | MIT |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the model, downloaded on first use | MIT |
+| [NumPy](https://github.com/numpy/numpy) | Audio maths for the model, downloaded on first use | BSD-3-Clause |
 | [am-lyrics](https://github.com/uimaxbai/am-lyrics) | Lyrics view | MPL-2.0 |
 | [hls.js](https://github.com/video-dev/hls.js) | HLS playback | Apache-2.0 |
 | [SF Pro Display](https://developer.apple.com/fonts/) | Interface typeface (used from your system fonts) | Apple Inc. |
@@ -216,6 +242,6 @@ MuHae is not affiliated with YouTube, Google, Apple or Discord. Please use it in
 
 [![Star History Chart](https://api.star-history.com/chart?repos=fxra2heyj/MuHae&type=date&legend=top-left)](https://www.star-history.com/?repos=fxra2heyj%2FMuHae&type=date&legend=top-left)
 
-MIT License · [JoeeJu](https://github.com/fxra2heyj)
+Copyright © 2026 [JoeeJu/Haeju](https://github.com/fxra2heyj). MuHae is free software under the [GNU General Public License v3.0](LICENSE), without any warranty. Versions up to 0.5.1 were released under the MIT License.
 
 </div>

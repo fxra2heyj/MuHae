@@ -46,10 +46,14 @@
   const inSlider = (el) => !!el.closest && !!el.closest('[role=slider],input[type=range]');
   const isFS = () => { const f = document.getElementById('fs'); return !!f && !f.hidden; };
 
+  let keys = false;   // did focus get here by keyboard? After a mouse click Space must still play / pause, not press that button again
+  window.addEventListener('pointerdown', () => { keys = false; }, true);
+
   // Capture phase and stopImmediatePropagation: this table replaces the older handler in player.js.
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.metaKey || e.isComposing) return;
     const el = e.target, k = e.key, ctrl = e.ctrlKey;
+    if (k === 'Tab' || (el.closest && el.closest('[role=menu],[role=dialog]'))) keys = true;
     if (document.querySelector('.modal:not(.out)') && !(k === '?' && sheet && sheet.isConnected)) return;
     const used = () => { e.preventDefault(); e.stopImmediatePropagation(); return true; };
     const toast = (m) => MH.toast(m);
@@ -66,7 +70,7 @@
     if (typing(el)) return;
     const onBtn = el.closest && el.closest('button,[role=button],a,summary');
     switch (k) {
-      case ' ': if (!onBtn && !inSlider(el)) used() && P.toggle(); break;
+      case ' ': if (!(onBtn && keys) && !inSlider(el)) used() && P.toggle(); break;
       case 'ArrowLeft': case 'ArrowRight':
         if (inSlider(el)) break;
         used(); P.seek(a.currentTime + (k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 5)); break;

@@ -1,8 +1,31 @@
-# 0.5.1
+# 0.6.0
 
-**Fixed in this version**
-- The installer opens on PCs where MuHae was installed for all users. In 0.5.0 it closed without a message
-- If the installer cannot draw its own window on a PC, it falls back to the standard one
+**Karaoke mode**
+- Press the microphone in full screen to lower the lead vocals of any song, and set how much of the voice stays with a slider
+- An AI model does this on your PC. It downloads by itself the first time (86 MB), or from Settings > Playback
+- The song keeps playing while the vocals are separated, then changes over without a break. The next song is prepared in advance
+- Lyrics switch to the Karaoke style while it is on, and your own style comes back afterwards
+- Vocals get much quieter but do not vanish completely, most of all in layered choruses
+
+**Lyrics with style**
+- Nine lyrics styles: Classic, Poster, Kinetic, Story, Handwritten, Typewriter, Karaoke, Neon and Chat. Pick one with the sliders button above the lyrics
+- The color comes from the album cover
+- Lyrics sit in better balance next to the cover instead of close to the right edge
+
+**A tidier full-screen player**
+- Buttons with options now open by growing into their panel, with an X to close
+- Visualizer, sleep timer and equalizer are together behind one button at the bottom right
+- Lyrics, queue and karaoke are at the bottom left, volume is at the top
+- Romanization and translation are icons
+- Closing full screen is faster, takes its colors from the album cover, and the mini player gives a little when it lands
+
+**Around the app**
+- Pages use the full width of the window
+- Hovering a song shows Play on its cover instead of lighting up the whole row
+- Buttons no longer get a highlight box on hover
+- Space always plays or pauses after you click a button with the mouse
+- The queue updates right after "shuffle up next"
+- MuHae is now licensed under the GNU GPLv3
 
 **New since 0.3.0**
 - Browse categories on the Search page: 27 genres and 11 moods, each with its own songs, playlists and albums
@@ -23,7 +46,6 @@
 
 **Look and motion**
 - Full screen opens with a bounce: the cover flies in and settles
-- Closing full screen shrinks into one solid color, and only the cover moves on top until it lands on the mini player
 - The window animates when you minimize, maximize and restore it
 - Romanization and translation lines expand and collapse smoothly
 - Switches squash a little when you flip them
@@ -38,6 +60,7 @@
 - The installer is about a third smaller: 19 MB instead of 28 MB
 
 **Other fixes**
+- The installer opens on PCs where MuHae was installed for all users, and falls back to a standard window if it cannot draw its own
 - Romanization for kanji and small tsu (あって is now "atte")
 - Lyrics no longer flash when you turn romanization or translation on or off
 - The tray menu shows the right play state at once, and the box around it is gone

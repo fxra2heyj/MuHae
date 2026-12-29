@@ -5,13 +5,8 @@
 /* track rows: select, hover play, drag */
 .trow { user-select: none; position: relative; }
 .trow.picked { background: var(--sel); }
-.trow.picked:hover { background: rgba(255, 255, 255, .15); }
 .tr-n { position: relative; display: grid; place-items: center; height: 28px; }
 .tr-n i { font-style: normal; }
-.tr-play { position: absolute; inset: 0; display: none; place-items: center; color: var(--tx); }
-.tr-play .ic { width: 16px; height: 16px; }
-.trow:hover .tr-n i, .trow:focus-within .tr-n i { visibility: hidden; }
-.trow:hover .tr-play, .trow:focus-within .tr-play { display: grid; }
 .trow.now .tr-n i { color: var(--ac); }
 .trow[draggable="true"] { cursor: grab; }
 .trow.dragging { opacity: .4; }
@@ -26,7 +21,6 @@ body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 .selbar[hidden] { display: none; }
 .selbar b { font-size: 13px; margin-right: 8px; white-space: nowrap; }
 .selbar .btn { white-space: nowrap; height: 32px; padding: 0 12px; font-size: 13px; background: transparent; }
-.selbar .btn:hover { background: var(--sel); }
 .selbar .btn.danger { color: var(--ac); }
 
 /* library toolbar */
@@ -49,14 +43,13 @@ body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 .sg { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 8px 0 12px; border-radius: 9px; cursor: pointer; font-size: 14px; }
 .sg .ic { width: 16px; height: 16px; color: var(--mu); }
 .sg span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sg:hover, .sg.act { background: var(--sel); }
+.sg.act { background: var(--sel); }
 .sg-x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--mu); }
-.sg-x:hover { background: var(--s4); color: var(--tx); }
+.sg-x:hover { color: var(--tx); }
 .sg-x .ic { width: 14px; height: 14px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
 .chips[hidden] { display: none; }
 .chips button { height: 32px; padding: 0 14px; border-radius: 999px; background: var(--s2); font-size: 13px; font-weight: 600; color: var(--tx2); transition: background .15s, color .15s; }
-.chips button:hover { background: var(--s3); }
 .chips button[aria-selected="true"] { background: #fff; color: #000; }
 .sec-link { color: var(--mu); font-size: 13px; font-weight: 600; } .sec-link:hover { color: var(--tx); }
 

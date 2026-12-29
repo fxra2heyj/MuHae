@@ -14,7 +14,6 @@ html[data-perf="lite"] .vz-bg { display: none; }
 .vz-cap { font-size: 12px; opacity: .6; padding: 6px 4px 0; }
 .vz-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 .vz-chip { border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: inherit; border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 13px; cursor: pointer; }
-.vz-chip:hover { background: rgba(255, 255, 255, .12); }
 .vz-chip.on { background: #fff; color: #111; border-color: #fff; }
 .vz-bar .grow { flex: 1; }
 .vz-col { width: 44px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px; background: none; cursor: pointer; }

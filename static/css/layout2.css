@@ -74,7 +74,6 @@ body.glass-live .sk { animation: none; }   /* a shimmer under the live-glass bar
 }
 /* songs only highlight on hover: no lift, no zoom */
 html .card[data-act="playrow"]:hover, html .card[data-act="playrow"]:hover .card-img .cv { transform: none; }
-html .card[data-act="playrow"]:hover { background: var(--hov); }
 @keyframes stg-in { from { opacity: 0; transform: translateY(20px); } }
 @keyframes stg-card { from { opacity: 0; transform: translateY(24px) scale(.9); } }
 html[data-perf="balanced"] .card:hover { transform: translateY(-2px); }
