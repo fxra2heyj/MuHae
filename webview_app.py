@@ -901,13 +901,11 @@ class PopupApi:
         _hide_popup()
         _toggle_mini()
 
-    def hide_mini(self):
-        if _mini:
-            _mini.hide()
-
     def _run(self, key):
+        global _state_at
         try:
             _window.evaluate_js(_MAIN_JS[key])
+            _state_at = 0.0             # the cached state is old now: the menu's next look must be fresh
         except Exception:
             pass
 
@@ -1104,73 +1102,88 @@ def _notify(title: str, artist: str) -> None:
         pass
 
 
-# ---- mini player: small always-on-top window (same PopupApi, reads the cached state) ----
-MINI_W, MINI_H = 360, 120
+# ---- mini player: small always-on-top window (templates/mini.html). It talks to the main page directly; Python only opens, moves and hides it. ----
+MINI_PAD = 16                        # transparent margin around the card: room for its shadow
+MINI_W, MINI_H = 372 + 2 * MINI_PAD, 126 + 2 * MINI_PAD
+MINI_FILE = os.path.join(DATA, "mini.json")
 _mini: webview.Window | None = None
+_mini_url = ""
+_mini_busy = threading.Lock()
 
-MINI_HTML = """<!doctype html><meta charset="utf-8"><style>
-*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:13px -apple-system,'Segoe UI',Inter,system-ui,sans-serif;color:#f4f4f6}
-.m{position:relative;height:100%;display:flex;gap:12px;align-items:center;padding:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
-.bgimg{position:absolute;inset:-30px;background:center/cover;filter:blur(28px) saturate(1.5);opacity:.45;z-index:0}.tint{position:absolute;inset:0;background:rgba(12,12,15,.62);z-index:1}
-.drag{position:absolute;inset:0;z-index:2}.m>*:not(.bgimg):not(.tint):not(.drag){position:relative;z-index:3;pointer-events:none}
-.cv{width:92px;height:92px;border-radius:12px;background:#1a1a1d center/cover;flex:none}
-.r{min-width:0;flex:1;display:flex;flex-direction:column;gap:8px}.t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;color:#9a9aa2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.c{display:flex;gap:4px;align-items:center;pointer-events:auto}
-button{all:unset;cursor:default;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#e8e8ec;position:relative;z-index:4;pointer-events:auto}button:hover{background:rgba(255,255,255,.12)}
-button svg{width:18px;height:18px}.pp{background:#fff;color:#000;border-radius:50%}.pp:hover{background:#e4e4e8}.act{color:#ff375f}
-.x{position:absolute;top:6px;right:6px;width:24px;height:24px;z-index:5}.x svg{width:12px;height:12px}
-</style><div class="m"><div class="bgimg" id="bg"></div><div class="tint"></div><div class="drag pywebview-drag-region"></div>
-<div class="cv" id="cv"></div><div class="r"><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div>
-<div class="c"><button id="pv" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
-<button class="pp" id="pp" aria-label="Play or pause"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
-<button id="nx" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button>
-<button id="lk" aria-label="Like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button></div></div>
-<button class="x" id="cl" aria-label="Close mini player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
-<script>
-const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
-const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
-async function tick(){try{const s=await A().now_playing();if(!s)return;
- $('ti').textContent=s.title||'Nothing playing';$('ar').textContent=s.artist||'MuHae';
- const u=s.cover?'url('+s.cover+')':'';$('cv').style.backgroundImage=u;$('bg').style.backgroundImage=u;
- $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';}catch(e){}}
-window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- const m={pv:'prev',pp:'play_pause',nx:'next',lk:'like',cl:'hide_mini'};if(m[b.id]){A()[m[b.id]]();setTimeout(tick,250)}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')A().hide_mini()});
-</script>"""
+
+class MiniApi:
+    def hide(self):
+        ctypes.windll.user32.ShowWindow(_mini_hwnd(), 0)
+
+    def show_main(self):
+        _show()
+        ctypes.windll.user32.SetForegroundWindow(_hwnd())
+
+    def drag(self):
+        """Let Windows move the window: it follows the mouse without a round trip per step."""
+        from System import Action
+        user32, hwnd = ctypes.windll.user32, _mini_hwnd()
+
+        def move():
+            user32.ReleaseCapture()
+            user32.SendMessageW(ctypes.c_void_p(hwnd), 0x112, 0xF012, 0)      # WM_SYSCOMMAND, SC_MOVE by mouse: returns when the button is released
+        _mini.native.Invoke(Action(move))
+        r = ctypes.wintypes.RECT()
+        user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r))
+        _save_json(MINI_FILE, {"x": r.left, "y": r.top})
 
 
 def _mini_hwnd() -> int:
     return int(_mini.native.Handle.ToInt32()) if _mini and _mini.native else 0
 
 
-def _toggle_mini() -> None:
-    global _mini
-    user32 = ctypes.windll.user32
-    if _mini is not None and user32.IsWindowVisible(_mini_hwnd()):
-        _mini.hide()
-        return
-    if _mini is None:
-        _mini = webview.create_window(
-            "MuHae Mini", html=MINI_HTML, js_api=PopupApi(), width=MINI_W, height=MINI_H, x=-32000, y=-32000,
-            frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
-        )
-        for _ in range(60):
-            if _mini_hwnd():
-                break
-            time.sleep(0.1)
-        hw = _mini_hwnd()
-        ex = user32.GetWindowLongW(hw, -20)
-        user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # tool window: no taskbar button
-        _style(hw, shadow=False)
-        time.sleep(0.4)
+def _mini_place() -> tuple:
+    """Last position, kept inside the nearest screen; bottom right of the main screen the first time. (x, y, w, h) in px."""
+    s, mons, pos = _scale(), _monitors(), _load_json(MINI_FILE)
+    w, h, pad = int(MINI_W * s), int(MINI_H * s), int(MINI_PAD * s)
+    try:
+        x, y = int(pos["x"]), int(pos["y"])
+    except (KeyError, TypeError, ValueError):
         wa = ctypes.wintypes.RECT()
-        user32.SystemParametersInfoW(48, 0, ctypes.byref(wa), 0)
-        s = _scale()
-        _mini.resize(MINI_W, MINI_H)
-        _mini.move(int(wa.right / s - MINI_W - 16), int(wa.bottom / s - MINI_H - 16))
-    _wv_visible(_mini, True)
-    _mini.show()
+        ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(wa), 0)
+        return wa.right - w, wa.bottom - h, w, h
+    m = min(mons, key=lambda m: abs(x + w // 2 - (m[0] + m[2]) // 2) + abs(y + h // 2 - (m[1] + m[3]) // 2))
+    return min(max(x, m[0] - pad), m[2] - w + pad), min(max(y, m[1] - pad), m[3] - h + pad), w, h
+
+
+def _toggle_mini() -> None:
+    global _mini, _mini_url
+    user32 = ctypes.windll.user32
+    if not _mini_busy.acquire(blocking=False):      # still opening
+        return
+    try:
+        if _mini is not None and user32.IsWindowVisible(_mini_hwnd()):
+            try:
+                _mini.evaluate_js("window.__hide()")
+            except Exception:
+                MiniApi().hide()
+            return
+        if _mini is None:
+            _mini_url = URL
+            _mini = webview.create_window(
+                "MuHae Mini", url=URL + "mini", js_api=MiniApi(), width=MINI_W, height=MINI_H, x=-32000, y=-32000,
+                frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=True, focus=False, shadow=False, background_color="#000000",
+            )
+            _mini.events.loaded.wait(8)
+            hw = _mini_hwnd()
+            ex = user32.GetWindowLongW(hw, -20)
+            user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # tool window: no taskbar button
+            _see_through(_mini)
+        elif _mini_url != URL:                      # the server moved to another port
+            _mini_url = URL
+            _mini.load_url(URL + "mini")
+            _mini.events.loaded.wait(8)
+        _wv_visible(_mini, True)
+        x, y, w, h = _mini_place()
+        user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1), x, y, w, h, 0x0050)     # HWND_TOPMOST, SHOWWINDOW | NOACTIVATE
+        _mini.evaluate_js("window.__open()")
+    finally:
+        _mini_busy.release()
 
 
 def _start_tray() -> None:

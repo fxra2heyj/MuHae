@@ -39,6 +39,10 @@ def create_app() -> Flask:
         resp.headers["Cache-Control"] = "no-cache"
         return resp
 
+    @app.route("/mini")
+    def mini_window():
+        return render_template("mini.html")
+
     @app.after_request
     def _static_cache(resp):   # fonts never change between releases: skip the revalidation round-trip on every launch (JS/CSS keep ETag revalidation)
         if request.path.startswith("/static/fonts/"):
