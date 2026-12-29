@@ -22,7 +22,6 @@ html[data-perf="balanced"] .page.enter, html[data-perf="balanced"] .page.enter.p
 html[data-perf="balanced"] .sk, html[data-perf="balanced"] .ly-skel i { animation: none; }
 html[data-perf="balanced"] .bg-layer { animation: none !important; }
 html[data-perf="balanced"] .card, html[data-perf="balanced"] .cmp, html[data-perf="balanced"] .trow { transition-duration: .08s; }
-html[data-perf="balanced"] .fs-cover .cv { box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
 
 /* ---------- lite (and the legacy lite switches: battery/eco, reduced motion) ---------- */
 html[data-perf="lite"] .sec, html[data-perf="lite"] .pg-body > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }

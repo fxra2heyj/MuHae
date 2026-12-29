@@ -195,7 +195,7 @@ html[data-fx="full"] body.is-playing:not(.fs-morph) .bg-layer { animation-play-s
 .fs[data-side="lyrics"] .fs-body, .fs[data-side="queue"] .fs-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fs-main { --cw: min(50vh, 40vw, 580px, calc((100vh - 305px) / 1.17)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 0 24px 56px; min-width: 0; }
 .fs-cover { width: var(--cw); aspect-ratio: 1; flex: none; }
-.fs-cover .cv { border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 6px 20px rgba(0, 0, 0, .4); }
+.fs-cover .cv { border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .1); }
 .fs-info { width: var(--cw); display: flex; flex-direction: column; gap: 8px; }
 .fs-meta { display: flex; align-items: center; gap: 4px; }
 .fs-titles { flex: 1; min-width: 0; }

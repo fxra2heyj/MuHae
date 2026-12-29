@@ -71,8 +71,9 @@ def create_app() -> Flask:
     from muhae import routes
     routes.register(app)
     routes.muhae_engine.warm_up()
-    from muhae import library
+    from muhae import categories, library
     library.register(app)
+    categories.register(app)
     from muhae import updater
     updater.register(app)
     return app

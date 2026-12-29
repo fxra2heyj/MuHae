@@ -55,7 +55,7 @@
   }
   addEventListener('resize', () => { ind.classList.remove('anim'); placeInd(); requestAnimationFrame(() => ind.classList.add('anim')); });
   function markActive() {
-    const k = routeKey();
+    const r = routeKey(), k = r === 'category' ? 'search' : r;
     MH.$$('.nav').forEach((n) => { const on = n.dataset.r === k; n.classList.toggle('active', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
     placeInd();
   }
@@ -393,5 +393,5 @@
   MH.on('playlists-dirty', () => { MH.loadPlaylists(); if (/^#\/pl\//.test(location.hash)) render(); });
   MH.on('downloads', () => { if (routeKey() === 'downloads') render(); });
   MH.renderSidebar = renderSidebar; MH.render = render;
-  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, skRows, card, albumCard, compact, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
+  MH.ui = { playAll, row, trackList, section, title, empty, errorState, skel, skRows, card, albumCard, compact, carousel, miniCarousel, trackCarousel, nowCls, attrs, routeKey };
 })();

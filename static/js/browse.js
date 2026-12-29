@@ -305,7 +305,7 @@
     const run = async (text) => {
       text = text.trim(); const my = ++tok; if (ctl) ctl.abort();
       rerun = () => run(q.value);
-      if (!text) { data = null; chips.hidden = true; out.innerHTML = U.empty('search', 'Search MuHae', 'Find songs, albums, artists and playlists from YouTube Music.'); return; }
+      if (!text) { data = null; chips.hidden = true; MH.showCategories(out, () => my === tok && out.isConnected); return; }
       ctl = new AbortController(); const sig = ctl.signal, e = encodeURIComponent(text), get = (u) => fetch(u, { signal: sig }).then((r) => r.json());
       chips.hidden = true; out.innerHTML = U.skRows(8);
       try {
@@ -330,7 +330,9 @@
       history.replaceState(history.state, '', '#/search' + (t ? '?q=' + encodeURIComponent(t) : '')); remember(t); run(t);
     };
     const deb = MH.debounce((v) => run(v), 350);
-    q.addEventListener('focus', () => { if (!q.value.trim()) showRecents(); });
+    let auto = false;   // the page focuses the box itself: recent searches would cover the categories, so they wait for a click or a key
+    q.addEventListener('focus', () => { if (!auto && !q.value.trim()) showRecents(); });
+    q.addEventListener('click', () => { if (sg.hidden && !q.value.trim()) showRecents(); });
     q.addEventListener('blur', () => setTimeout(close, 120));
     q.addEventListener('input', () => {
       const v = q.value.trim(); committed = '';
@@ -357,7 +359,7 @@
     chips.addEventListener('click', pick); out.addEventListener('click', pick);
     out.addEventListener('click', (e) => { if (data && e.target.closest('[data-act]')) remember(data.q); });
     run(q.value);
-    if (!q.value) q.focus();
+    if (!q.value) { auto = true; q.focus({ preventScroll: true }); auto = false; }
   }
 
   // ---------- home: Jump back in, collapsible sections, refresh ----------
