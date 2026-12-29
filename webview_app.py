@@ -131,7 +131,17 @@ def _splash(msg: str, sub: str = "", extra: str = "", spin: bool = True) -> str:
     return SPLASH % {"msg": msg, "sub": sub, "extra": extra, "spin": "" if spin else "display:none"}
 
 
+def _listening() -> bool:
+    """Is something on our port? Windows retries a refused connection for 2 s, so a closed port is given 0.15 s (a local server accepts in under 1 ms)."""
+    import socket
+    with socket.socket() as s:
+        s.settimeout(0.15)
+        return s.connect_ex(("127.0.0.1", PORT)) == 0
+
+
 def _up() -> bool:
+    if not _listening():
+        return False
     try:
         with urllib.request.urlopen(URL + "api/health", timeout=1.5):
             return True
@@ -165,20 +175,14 @@ def _start_backend() -> None:
     global _backend, PORT, URL
     if FROZEN:   # server Flask di thread dalam proses ini (tanpa subprocess python); port bebas bila 5001 dipakai
         from werkzeug.serving import make_server
-        import socket
-        with socket.socket() as s:
-            busy = s.connect_ex(("127.0.0.1", PORT)) == 0
-        if busy:
+        if _listening():
             PORT = _free_port()
             URL = f"http://127.0.0.1:{PORT}/"
         import server
         srv = make_server("127.0.0.1", PORT, server.create_app(), threaded=True)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return
-    import socket
-    with socket.socket() as s:
-        busy = s.connect_ex(("127.0.0.1", PORT)) == 0
-    if busy:
+    if _listening():
         if _same_folder():
             return                   # sudah berjalan (mis. dari terminal): pakai itu dan jangan dimatikan saat keluar
         PORT = _free_port()          # another program, or a MuHae running from another folder
@@ -367,6 +371,22 @@ def _style(hwnd: int, shadow: bool = True) -> None:
             dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(_MARGINS(1, 1, 1, 1)))   # bayangan sistem
     except Exception:
         pass
+
+
+class _BLURBEHIND(ctypes.Structure):
+    _fields_ = [("flags", ctypes.c_ulong), ("enable", ctypes.c_int), ("rgn", ctypes.c_void_p), ("maximized", ctypes.c_int)]
+
+
+def _see_through(hwnd: int) -> None:
+    """Per-pixel transparent window (black = clear), so the page draws its own corners and shadow; Windows only offers an 8 px corner."""
+    gdi, dwm = ctypes.windll.gdi32, ctypes.windll.dwmapi
+    gdi.CreateRectRgn.restype = ctypes.c_void_p
+    rgn = gdi.CreateRectRgn(0, 0, -1, -1)                       # empty region: alpha is honoured, nothing is blurred
+    dwm.DwmEnableBlurBehindWindow(ctypes.c_void_p(hwnd), ctypes.byref(_BLURBEHIND(3, 1, rgn, 0)))
+    gdi.DeleteObject(ctypes.c_void_p(rgn))
+    for attr, val in ((33, 1), (34, 0xFFFFFFFE)):               # corner preference DONOTROUND, border colour NONE
+        v = ctypes.c_uint(val)
+        dwm.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attr, ctypes.byref(v), 4)
 
 
 def _repaint() -> None:
@@ -651,71 +671,67 @@ class _Host:
 _wd = muhae_watchdog.Watchdog(_Host())
 
 
-POPUP_W, POPUP_H = 300, 628
+POPUP_PAD = 14                       # transparent margin around the menu: room for its shadow
+POPUP_W, POPUP_H = 232 + 2 * POPUP_PAD, 351 + 2 * POPUP_PAD
 _popup: webview.Window | None = None
 _popup_shown_at = 0.0
 
 POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
-*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0c0c0f;overflow:hidden;user-select:none;font:14px 'SF Pro Display',-apple-system,'Segoe UI',system-ui,sans-serif;color:#f4f4f6;-webkit-font-smoothing:antialiased}
-:root{--c1:40,40,46;--deep:12,12,15}
-.m{position:relative;height:100%;padding:12px;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
-.m.open{animation:pop .24s cubic-bezier(.16,1,.3,1) both}
-.m.out{opacity:0;transform:translateY(6px) scale(.985);transition:opacity .11s ease-in,transform .11s ease-in}
-@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
-.bgimg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(30px) saturate(1.6);opacity:.5;transition:background-image .4s;z-index:0}
-.bgtint{position:absolute;inset:0;z-index:1;background:linear-gradient(165deg,rgba(var(--c1),.55) 0%,rgba(var(--deep),.9) 62%,rgba(var(--deep),.96) 100%);transition:background .6s}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:transparent;overflow:hidden;user-select:none;font:13px 'SF Pro Text','SF Pro Display',-apple-system,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#f4f4f6;-webkit-font-smoothing:antialiased}
+:root{--c1:40,40,46;--deep:12,12,15}body{padding:14px}
+.m{position:relative;height:100%;padding:6px;border-radius:18px;corner-shape:superellipse(1.4);overflow:hidden;background:#1b1b1e;transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
+.sh{height:100%;border-radius:18px;corner-shape:superellipse(1.4);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 4px 12px rgba(0,0,0,.38);opacity:0}
+.open{animation:pop .2s cubic-bezier(.16,1,.3,1) both}.out{opacity:0;transform:scale(.98);transition:opacity .11s ease-in,transform .11s ease-in}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.open{animation-duration:1ms}}
+.m::after{content:'';position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);pointer-events:none;z-index:3}
+.bgimg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(30px) saturate(1.6);opacity:.45}
+.bgtint{position:absolute;inset:0;background:linear-gradient(170deg,rgba(var(--c1),.5) 0%,rgba(var(--deep),.86) 55%,rgba(var(--deep),.94) 100%);transition:background .6s}
 .m>*:not(.bgimg):not(.bgtint){position:relative;z-index:2}
-.np{display:flex;gap:12px;align-items:center;padding:2px 2px 10px}.cv{width:52px;height:52px;border-radius:10px;background:#1a1a1d center/cover;flex:none}
-.t{min-width:0;flex:1}.t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;font-size:13px;color:#9a9aa2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.eq{display:flex;gap:2px;align-items:flex-end;height:14px;opacity:.7}.eq i{width:3px;background:#8e8e93;border-radius:1px;height:5px}.on .eq i{animation:b 0.9s ease-in-out infinite}.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}@keyframes b{50%{height:14px}}
-.tr{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 10px}
-button{all:unset;cursor:default;display:grid;place-items:center;border-radius:10px;color:#e8e8ec}button{transition:background .12s,transform .12s}button:active{transform:scale(.97)}button:hover{background:rgba(255,255,255,.1)}
-.tr button{width:38px;height:38px}.tr .pp{width:44px;height:44px;border-radius:50%;background:#fff;color:#000}.tr .pp:hover{background:#e4e4e8}.tr .act{color:#0a84ff}
-.sep{height:1px;background:rgba(255,255,255,.1);margin:4px 2px}
-.it{display:flex;align-items:center;gap:14px;padding:9px 10px;border-radius:9px;width:100%;box-sizing:border-box;font-size:14px}.it:hover{background:rgba(255,255,255,.14)}
-.it svg,.tr svg{width:18px;height:18px;flex:none}.it.q{color:#ff6b61}.sp{flex:1}
-</style><div class="m open" id="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
-<div class="np" id="np"><div class="cv" id="cv"></div><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div><div class="eq"><i></i><i></i><i></i></div></div>
-<div class="tr"><button id="sh" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-<button id="pv"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
-<button class="pp" id="pp"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
-<button id="nx"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button>
-<button id="rp" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
+button{all:unset;box-sizing:border-box;cursor:default;display:grid;place-items:center;border-radius:8px;transition:background .12s}button:hover{background:rgba(255,255,255,.12)}button:active{background:rgba(255,255,255,.2)}button:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+svg{width:16px;height:16px;flex:none}
+.np{display:flex;gap:10px;align-items:center;padding:4px 2px 4px 4px}.cv{width:42px;height:42px;border-radius:9px;corner-shape:superellipse(1.4);background:rgba(255,255,255,.1) center/cover;flex:none;display:grid;place-items:center;color:rgba(255,255,255,.5)}.cv.has svg{display:none}
+.t{min-width:0;flex:1}.t b,.t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t b{font-weight:600}.t span{font-size:12px;color:rgba(255,255,255,.6);margin-top:1px}
+.np button{width:30px;height:30px;color:rgba(255,255,255,.75)}.np .act{color:#ff375f}.np .act svg{fill:currentColor}
+.tr{display:flex;justify-content:space-between;align-items:center;padding:0 4px 4px}.tr button{width:32px;height:32px;color:#e8e8ec}.tr .pp{width:34px;height:34px;border-radius:50%;background:#fff;color:#000}.tr .pp:hover{background:#e4e4e8}.tr .pp svg{width:17px;height:17px}.tr .act{color:#ff375f}
+.off{opacity:.4;pointer-events:none}
+.sep{height:1px;background:rgba(255,255,255,.1);margin:4px 8px}
+.it{display:flex;align-items:center;gap:10px;height:28px;padding:0 8px;width:100%}.it svg{opacity:.85}.it.q{color:#ff6961}
+</style><div class="sh open" id="s"><div class="m open" id="m"><div class="bgimg" id="bgimg"></div><div class="bgtint"></div>
+<div class="np"><div class="cv" id="cv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div><div class="t"><b id="ti">Nothing playing</b><span id="ar">MuHae</span></div><button id="lk" aria-label="Like song" title="Like song"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button></div>
+<div class="tr" id="tr"><button id="sh" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button id="pv" aria-label="Previous" title="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button><button class="pp" id="pp" aria-label="Play or pause"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button><button id="nx" aria-label="Next" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l9-6zM2 6v12l9-6z"/></svg></button><button id="rp" aria-label="Repeat" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
 <div class="sep"></div>
-<button class="it" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+<button class="it" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>Open MuHae</button>
 <button class="it" data-nav="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Search</button>
-<button class="it" data-nav="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>New</button>
-<button class="it" data-nav="liked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Liked Music</button>
-<button class="it" data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
-<div class="sep"></div>
-<button class="it" id="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Like song</button>
-<button class="it" id="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/></svg>Mini player</button>
-<button class="it" data-nav="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Check for updates</button>
-<div class="sep"></div>
+<button class="it" id="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="12" width="6" height="5" rx="1"/></svg>Mini player</button>
 <button class="it" id="mu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span id="mut">Mute</span></button>
 <div class="sep"></div>
-<button class="it" id="rc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Recovery...</button>
-<button class="it" id="sf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 7.7 8 9 4.8-1.3 8-4.5 8-9V6z"/></svg>Restart in safe mode</button>
+<button class="it" data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+<button class="it" data-nav="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Check for updates</button>
+<button class="it" id="rc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 7.7 8 9 4.8-1.3 8-4.5 8-9V6z"/></svg>Recovery</button>
 <div class="sep"></div>
-<button class="it q" id="qt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Quit MuHae</button>
-</div>
+<button class="it q" id="qt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Quit MuHae</button>
+</div></div>
 <script>
 const $=id=>document.getElementById(id),A=()=>window.pywebview&&window.pywebview.api;
 const PLAY='M7 4v16l13-8z',PAUSE='M6 4h4v16H6zM14 4h4v16h-4z';
 async function tick(){try{const s=await A().now_playing();if(!s)return;
  $('ti').textContent=s.title||'Nothing playing';$('ar').textContent=s.artist||'MuHae';
- $('cv').style.backgroundImage=s.cover?'url('+s.cover+')':'';$('bgimg').style.backgroundImage=s.cover?'url('+s.cover+')':'';
- if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);$('np').classList.toggle('on',!!s.playing);
+ const u=s.cover?'url('+s.cover+')':'';$('cv').style.backgroundImage=u;$('cv').classList.toggle('has',!!u);$('bgimg').style.backgroundImage=u;
+ if(s.c1)document.documentElement.style.setProperty('--c1',s.c1);if(s.deep)document.documentElement.style.setProperty('--deep',s.deep);
+ for(const id of ['lk','tr'])$(id).classList.toggle('off',!s.title);$('lk').classList.toggle('act',!!s.liked);
  $('ppi').innerHTML='<path d="'+(s.playing?PAUSE:PLAY)+'"/>';$('sh').classList.toggle('act',!!s.shuffle);$('rp').classList.toggle('act',!!s.repeat&&s.repeat!=='off');
  $('mut').textContent=s.muted?'Unmute':'Mute';}catch(e){}}
-window.__close=()=>{const m=$('m');m.classList.remove('open');m.classList.add('out')};
-window.__open=()=>{const m=$('m');m.classList.remove('open','out');void m.offsetWidth;m.classList.add('open');tick()};
+const both=f=>[$('s'),$('m')].forEach(f);
+window.__close=()=>both(m=>{m.classList.remove('open');m.classList.add('out')});
+window.__open=()=>{both(m=>m.classList.remove('open','out'));void $('m').offsetWidth;both(m=>m.classList.add('open'));tick()};
 window.addEventListener('pywebviewready',()=>{tick();setInterval(tick,1000)});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
+document.addEventListener('click',e=>{if(!e.target.closest('.m'))return A().close_popup();const b=e.target.closest('button');if(!b)return;const id=b.id,n=b.dataset.nav;
  if(n)return A().nav(n);
- const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',lk:'like',mn:'toggle_mini',rc:'recovery',sf:'safe_restart',qt:'quit'};
- if(map[id]){A()[map[id]]();if(['pp','sh','rp','mu','pv','nx'].includes(id))setTimeout(tick,250);}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')A().close_popup()});
+ const map={sh:'shuffle',pv:'prev',pp:'play_pause',nx:'next',rp:'repeat',mu:'mute',lk:'like',mn:'toggle_mini',rc:'recovery',qt:'quit'};
+ if(map[id]){A()[map[id]]();if(['pp','sh','rp','mu','pv','nx','lk'].includes(id))setTimeout(tick,250);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')return A().close_popup();
+ const d={ArrowDown:1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const l=[...document.querySelectorAll('.it')],i=l.indexOf(document.activeElement);l[i<0?(d>0?0:l.length-1):(i+d+l.length)%l.length].focus()});
 </script>"""
 
 _MAIN_JS = {
@@ -767,10 +783,6 @@ class PopupApi:
     def recovery(self):
         _hide_popup()
         _open_recovery()
-
-    def safe_restart(self):
-        _hide_popup()
-        _restart(True)
 
     def hide_main(self):
         _hide_popup()
@@ -831,7 +843,7 @@ def _ensure_popup() -> None:
     user32 = ctypes.windll.user32
     _popup = webview.create_window(
         "MuHae Menu", html=POPUP_HTML, js_api=PopupApi(), width=POPUP_W, height=POPUP_H, x=-32000, y=-32000,
-        frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=False, focus=False, shadow=False, background_color="#0c0c0f",
+        frameless=True, on_top=True, resizable=False, easy_drag=False, transparent=True, focus=False, shadow=False, background_color="#000000",
     )
     for _ in range(60):
         if _popup_hwnd():
@@ -840,7 +852,7 @@ def _ensure_popup() -> None:
     hw = _popup_hwnd()
     ex = user32.GetWindowLongW(hw, -20)
     user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # WS_EX_TOOLWINDOW: no taskbar button
-    _style(hw, shadow=False)                                  # DWM rounding, no shadow frame
+    _see_through(hw)
     time.sleep(0.5)                                          # let the menu page finish loading
     _hide_popup(fade=False)
 
@@ -861,8 +873,9 @@ def _toggle_popup() -> None:
     global _popup_gen
     pt, wa, s = _cursor_monitor()
     w, h = int(POPUP_W * s), int(POPUP_H * s)
-    x = min(max(pt.x - w // 2, wa.left + 8), wa.right - w - 8)
-    y = min(max(pt.y - h - 12, wa.top + 8), wa.bottom - h - 8)
+    edge = int((POPUP_PAD - 8) * s)                          # the visible menu stays 8 px from the screen edges
+    x = min(max(pt.x - w // 2, wa.left - edge), wa.right - w + edge)
+    y = min(max(pt.y - h, wa.top - edge), wa.bottom - h + edge)
     _popup_gen += 1                                          # cancel a pending fade-out hide
     hw = _popup_hwnd()
     _wv_visible(_popup, True)
@@ -1057,25 +1070,34 @@ def _error_page(msg: str, sub: str, detail: str = "") -> None:
     _window.load_html(_splash(msg, sub, detail + RETRY_BTN, spin=False))
 
 
-def _boot() -> None:
+def _wait_window() -> None:
+    while _window is None:
+        time.sleep(0.01)
+
+
+def _boot(first: bool = False) -> None:
     """Thread: start the backend, wait until it answers, then load the app. Also used by the Retry button."""
     global _server_error
-    _window.load_html(_splash("Starting MuHae", "starting the backend..."))
+    if not first:                    # at launch the window opens with the splash already in it
+        _window.load_html(_splash("Starting MuHae", "starting the backend..."))
     try:
         _start_backend()
     except Exception:
+        _wait_window()
         _error_page("MuHae could not start its server", "", "<pre>" + traceback.format_exc()[-1500:].replace("<", "&lt;") + "</pre>")
         return
     deadline = time.time() + 120
     while time.time() < deadline:
         if _up():
+            _wait_window()
             _window.load_url(URL)
             _wd.note_load()
             _server_error = False
             return
         if _backend is not None and _backend.poll() is not None:
             break
-        time.sleep(0.6)
+        time.sleep(0.03)
+    _wait_window()
     tail = ""
     try:
         with open(LOG, "rb") as f:
@@ -1175,6 +1197,7 @@ def main() -> None:
         muhae_recovery.apply_shell_pending(DATA)
     except Exception:
         traceback.print_exc()
+    threading.Thread(target=_boot, args=(True,), daemon=True).start()      # the server starts while the window is still being created
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
     _window = webview.create_window(
         "MuHae", html=_splash("Starting MuHae", "starting the backend..."), js_api=Api(),
@@ -1190,7 +1213,6 @@ def main() -> None:
     threading.Thread(target=_watch_state, daemon=True).start()
     threading.Thread(target=_watch_backend, daemon=True).start()
     threading.Thread(target=_wd.run, daemon=True).start()
-    threading.Thread(target=_boot, daemon=True).start()
     os.makedirs(DATA, exist_ok=True)
     # appended to pywebview's own flags (last --disable-features wins, so ElasticOverscroll is repeated); no autofill/translate/SmartScreen/sync work for a music app
     extra = "--disable-features=ElasticOverscroll,Translate,msSmartScreenProtection,AutofillServerCommunication,msEdgeSync --disable-sync --no-pings"

@@ -144,11 +144,22 @@
 
   async function getHome(force) {
     if (!force && homeCache && Date.now() - homeCache.at < 300000) return homeCache.data;
+    if (!force && !homeCache) {   // launch: show the last Home at once and swap in the new one if you have not started using the page
+      const h = MH.store.get('home.last', null);
+      if (h && h.who === homeWho() && Date.now() - h.at < 3 * 864e5) {
+        homeCache = { at: h.at, data: h.data }; let used = false; const mark = () => { used = true; };
+        addEventListener('pointerdown', mark, { once: true, capture: true }); addEventListener('keydown', mark, { once: true, capture: true });
+        getHome(true).then(() => { if (!used && routeKey() === 'home' && $('#main').scrollTop < 40) render({ soft: true }); }).catch(() => {});
+        return h.data;
+      }
+    }
     const j = await MH.api('/api/muhae/home');
     if (!j.sections) throw new Error(j.error || 'Could not load Home');
     homeCache = { at: Date.now(), data: j.sections.filter((s) => s.items && s.items.length) };
+    if (homeCache.data.length) MH.store.set('home.last', { at: homeCache.at, who: homeWho(), data: homeCache.data.slice(0, 9).map((s) => ({ ...s, items: s.items.slice(0, 24) })) });
     return homeCache.data;
   }
+  function homeWho() { try { const u = (JSON.parse(localStorage.getItem('mh.acct')) || {}).user || {}; return u.handle || u.name || ''; } catch (e) { return ''; } }   // another account must not see this feed
 
   MH.getHome = getHome; MH.homeAt = () => (homeCache ? homeCache.at : 0);
 

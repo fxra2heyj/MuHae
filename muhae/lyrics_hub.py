@@ -24,7 +24,7 @@ T.HTTP_TIMEOUT = 4
 
 FAST_CAP, HARD_CAP, TOTAL_BUDGET = 2.5, 8.0, 12.0
 TTL_HIT, TTL_MISS, MEM_MAX, DISK_MAX = 7 * 86400, 30 * 60, 300, 600
-CACHE_VERSION = "v5"
+CACHE_VERSION = "v6"
 RANK = {"syllable": 3, "word": 3, "line": 2, "plain": 1}
 CFG: dict = {}  # last applied user options (local folder, cache limits); set per request by apply_cfg
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -797,16 +797,18 @@ def _payload(res: Optional[dict], pid: Optional[str], bg_from: Optional[str] = N
             "found": False, "synced": False, "lines": [], "plain_lines": [], "has_romanization": False, "raw_synced": "", "raw_plain": ""}}
     from muhae import engine as muhae_engine
     lines, info = res["lines"], {}
+    ja = muhae_engine.japanese_song(" ".join(l["text"] for l in lines))
     for l in lines:
         try:
-            info[id(l)] = muhae_engine.romanize_text(l["text"])
+            info[id(l)] = muhae_engine.romanize_text(l["text"], ja)
         except Exception:
             info[id(l)] = {"romaji": "", "lang": "other"}
         if not l.get("roman") and info[id(l)].get("romaji"):
             l["roman"] = info[id(l)]["romaji"]
         if info[id(l)].get("lang") in ("ko", "ja"):
-            for unit in l["words"] or [l]:
-                unit["ruby"] = muhae_engine.ruby_parts(unit["text"])
+            units = l["words"] or [l]
+            for unit, ruby in zip(units, muhae_engine.ruby_words([u["text"] for u in units], ja)):
+                unit["ruby"] = ruby
     main = [l for l in lines if not l["bg"]]
     synced = res["sync"] != "plain"
     row = lambda l: {"text": l["text"], "romaji": l.get("roman", ""), "lang": info[id(l)].get("lang", "other")}

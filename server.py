@@ -70,6 +70,7 @@ def create_app() -> Flask:
     muhae_recovery.register_routes(app)
     from muhae import routes
     routes.register(app)
+    routes.muhae_engine.warm_up()
     from muhae import library
     library.register(app)
     from muhae import updater
@@ -79,6 +80,7 @@ def create_app() -> Flask:
 
 def main() -> None:
     with socket.socket() as s:   # Windows lets two servers share a port, and the old one keeps answering
+        s.settimeout(0.15)       # a closed port would otherwise take 2 s to say so
         if s.connect_ex(("127.0.0.1", PORT)) == 0:
             sys.exit(f"MuHae: port {PORT} is already in use. Close the other MuHae (or program) first, or pick another port:  $env:MUHAE_PORT=5055")
     app = create_app()

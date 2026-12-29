@@ -119,6 +119,29 @@ def test_backing_vocals_are_combined_from_all_sources():
     assert set(pid.split(",")) == {"genius", "lrclib"}
 
 
+def test_kanji_always_gets_its_reading():
+    from muhae import engine as e
+    line = lambda text, *words: {"start": 0, "end": 1, "text": text, "bg": False, "words": [{"text": w} for w in words]}
+    res = {"sync": "syllable", "lines": [line("\u5922\u3092\u898b\u3066", "\u5922", "\u3092", "\u898b", "\u3066"), line("\u8f2a\u5efb\u8ee2\u751f", "\u8f2a\u5efb", "\u8ee2\u751f")]}
+    a, b = h._payload(res, "bini")["lines"]
+    assert [w["ruby"][0][1] for w in a["words"]] == ["yume", "wo", "mi", "te"]
+    assert b["roman"] == "rinnetensei" and all(w["ruby"][0][1] for w in b["words"])                 # a line of only kanji
+    assert e.ruby_words(["\u541b", "\u3068"], True)[0] == [["\u541b", "kimi"]]
+    zh = {"sync": "line", "lines": [line("\u6211\u611b\u4f60 \u5929\u9577\u5730\u4e45")]}
+    assert not h._payload(zh, "bini")["lines"][0].get("roman")                                     # Chinese stays as it is
+
+
+def test_romaji_is_spelled_across_word_borders():
+    from muhae import engine as e
+    say = lambda t: e.romanize_text(t, True)["romaji"]
+    assert say("\u3042\u3063\u3066") == "atte" and say("\u307e\u3063\u3061\u3083") == "matcha"                 # small tsu doubles the next consonant
+    assert say("\u884c\u3063\u3061\u3083\u3063\u305f") == "itchatta"
+    assert say("\u611b\u3057\u3066").startswith("aishi") and say("\u5922\u306f") == "yume wa"
+    ruby = lambda *u: [x[0][1] for x in e.ruby_words(list(u), True)]
+    assert ruby("\u3042", "\u3063", "\u3066") == ["a", "t", "te"] and ruby("\u65b0", "\u6642", "\u4ee3") == ["shin", "ji", "dai"]
+    assert ruby("2", "\u4eba") == ["futa", "ri"]
+
+
 def test_health_record_roundtrip():
     h.health_put("lrclib", "ok", 120, "line", 40)
     h.health_put("lrclib", "error", 900, err="HTTP 403")

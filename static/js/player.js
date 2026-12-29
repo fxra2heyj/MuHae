@@ -343,7 +343,7 @@
   const ROUTES = { madeforyou: 'mixes', liked: 'pl/fav-01' };
   window.MuHae = {
     state: safe(() => ({
-      title: P.cur ? P.cur.title : '', artist: P.cur ? P.cur.artist : '', cover: P.cur ? P.cur.thumbnail : '',
+      title: P.cur ? P.cur.title : '', artist: P.cur ? P.cur.artist : '', cover: P.cur ? P.cur.thumbnail : '', liked: !!P.cur && MH.liked.has(P.cur.id),
       playing: !A.paused, muted: P.muted, shuffle: P.shuffle, repeat: P.repeat,
       panel: MH.panel ? MH.panel.state() : '', c1: (MH.palette && MH.palette.rgb) || '', deep: (MH.palette && MH.palette.deep) || '',
     })),

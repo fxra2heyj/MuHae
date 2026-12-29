@@ -6,11 +6,10 @@ import threading
 import json
 import shutil
 import logging
+from functools import lru_cache
 from typing import Dict, Any, List, Optional, Tuple
 import requests
-import yt_dlp
 
-from muhae import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
 try:
     from ytmusicapi import YTMusic
     from ytmusicapi.setup import setup_browser
@@ -31,6 +30,19 @@ except Exception:
 
 logger = logging.getLogger("muhae_engine")
 logger.setLevel(logging.INFO)
+
+
+def _ydl(opts: dict):
+    """yt-dlp is the slowest import of the server, so it loads after launch (warm_up) or at the first song."""
+    from muhae import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
+    import yt_dlp
+    return yt_dlp.YoutubeDL(opts)
+
+
+def warm_up() -> None:
+    t = threading.Timer(3, lambda: _ydl({"quiet": True}))
+    t.daemon = True
+    t.start()
 
 # File paths
 from muhae.paths import DATA_DIR as BASE_DIR
@@ -295,21 +307,130 @@ def romanize_korean(text: str) -> str:
         return text
 
 
+def japanese_song(text: str) -> bool:
+    """Whole lyrics: enough kana next to the Han characters means a kanji-only line is Japanese too, not Chinese."""
+    kana, han = len(re.findall(r"[\u3040-\u30ff]", text)), len(_HAN.findall(text))
+    return kana > 0 and kana * 8 >= han
+
+
+_HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]")
+# kimi, hito, hi, kane: standing alone the dictionary reads these as in a compound (kun, nin, nichi, kin)
+_READING = {"\u541b": "\u304d\u307f", "\u4eba": "\u3072\u3068", "\u65e5": "\u3072", "\u91d1": "\u304b\u306d"}
+_PARTICLE = {"\u306f": "\u308f", "\u3078": "\u3048",      # the particles ha and he are said wa and e
+             "\u3053\u3093\u306b\u3061\u306f": "\u3053\u3093\u306b\u3061\u308f", "\u3053\u3093\u3070\u3093\u306f": "\u3053\u3093\u3070\u3093\u308f"}
+_PEOPLE = {"1": "\u3072\u3068", "2": "\u3075\u305f", "\uff11": "\u3072\u3068", "\uff12": "\u3075\u305f"}
+_MORA = re.compile(r"([\u3063\u30c3]+)|(\u30fc+)|([\u3041-\u3096\u30a1-\u30fa][\u3083\u3085\u3087\u3041\u3043\u3045\u3047\u3049\u30e3\u30e5\u30e7\u30a1\u30a3\u30a5\u30a7\u30a9]?)|([^\u3041-\u3096\u30a1-\u30fa\u30fc]+)")
+
+
+@lru_cache(maxsize=4096)
+def _ja_sound(kana: str) -> str:
+    return "".join(i.get("hepburn", "") for i in _kakasi.convert(kana))
+
+
+def _ja_spell(kana: list) -> list:
+    """Romaji for consecutive kana readings, spelled across their borders: a|tsu(small)|te -> a|t|te, ki|ya(small) -> k|ya, a long-vowel mark repeats the vowel."""
+    text, owner, out = "".join(kana), [i for i, k in enumerate(kana) for _ in k], [""] * len(kana)
+    double, vowel = [], ""
+    for m in _MORA.finditer(text):
+        first, last = owner[m.start()], owner[m.end() - 1]
+        if m[1]:
+            double = [owner[i] for i in range(m.start(), m.end())][:1]
+            continue
+        r = vowel * len(m[2]) if m[2] else _ja_sound(m[0])
+        if double and m[3] and r[:1] not in ("", "a", "i", "u", "e", "o", "n"):
+            out[double[0]] += "t" if r.startswith("ch") else r[0]
+        double = []
+        if first != last and m[3]:
+            out[first] += r[:-1]
+            out[last] += r[-1:]
+        elif first != last:                 # punctuation or long marks shared by several pieces
+            for i in range(first, last + 1):
+                part = "".join(text[k] for k in range(m.start(), m.end()) if owner[k] == i)
+                out[i] += vowel * len(part) if m[2] else _ja_sound(part)
+        else:
+            out[first] += r
+        vowel = r[-1] if r[-1:] in tuple("aiueo") else vowel if m[2] else ""
+    return out
+
+
+def _ja_segments(text: str) -> list:
+    """[(start, end, reading in kana)] in order; characters the dictionary skips are simply not covered."""
+    out, at = [], 0
+    for i in _kakasi.convert(text):
+        o = i["orig"]
+        k = text.find(o, at) if o else -1
+        if k < 0:
+            continue
+        at = k + len(o)
+        joined = k and (text[k - 1].isdigit() or _HAN.match(text[k - 1]))
+        kana = _PARTICLE.get(o) or (not joined and _READING.get(o)) or i.get("hira", "")
+        if o == "\u611b\u3057" and text[at:at + 1] not in tuple("\u3044\u304f\u304d\u3055\u3052"):
+            kana = "\u3042\u3044\u3057"                     # aishi(te), not the adjective itoshi(i)
+        if o == "\u4eba" and out and out[-1][1] == k and text[k - 1] in _PEOPLE and not text[:k - 1][-1:].isdigit():      # 1, 2 + person: hitori, futari
+            out[-1] = (*out[-1][:2], out[-1][2][:-1] + _PEOPLE[text[k - 1]])
+            kana = "\u308a"
+        out.append((k, at, kana))
+    return out
+
+
 def romanize_japanese(text: str) -> str:
     """Romanizes Japanese text (Kanji + Kana) into Hepburn Romaji using pykakasi."""
     if not _kakasi:
         return text
     try:
-        result = _kakasi.convert(text)
-        romaji_words = []
-        for item in result:
-            hep = item.get("hepburn", "")
-            if hep.strip():
-                romaji_words.append(hep.strip())
-        return " ".join(romaji_words).strip()
+        segs = _ja_segments(text)
+        out = ""
+        for (a, _, kana), r in zip(segs, _ja_spell([s[2] for s in segs])):
+            small = a and ((text[a] == "\u4eba" and kana == "\u308a") or (text[a - 1] in "\u3063\u30c3" and (is_japanese(text[a]) or _HAN.match(text[a]))) or text[a] in "\u3083\u3085\u3087\u3063\u30e3\u30e5\u30e7\u30c3\u30fc")       # a|tte is one word
+            out += r.strip() if small or not out else " " + r.strip()
+        return re.sub(r" +", " ", out).strip()
     except Exception as e:
         logger.warning(f"Error romanizing Japanese: {e}")
         return text
+
+
+_ONYOMI = "[^\u3083\u3085\u3087\u3093\u3063][\u3083\u3085\u3087]?[\u3044\u3046\u3093\u304f\u304d\u3064\u3061\u3063]?"   # shape of one kanji's reading inside a compound: shi, shin, jou ...
+
+
+def _ja_split(pieces: list, kana: str) -> list:
+    """Kana reading for each piece of one dictionary word that the lyrics cut in several timed units (\u884c|\u304f -> i|ku, \u65b0|\u6642|\u4ee3 -> shin|ji|dai)."""
+    own = ["".join(s[2] for s in _ja_segments(p)) for p in pieces]
+    if "".join(own) == kana:
+        return own
+    hira = lambda ch: re.escape(chr(ord(ch) - 0x60) if "\u30a1" <= ch <= "\u30f6" else ch)
+    han = lambda ch: _HAN.match(ch) or ch == "\u3005"
+    compound = any(han(x[-1]) and han(y[0]) for x, y in zip(pieces, pieces[1:]))      # two kanji side by side: only their reading's shape tells where to cut
+    m = re.fullmatch("".join("(" + "".join((_ONYOMI if compound else ".+?") if han(ch) else hira(ch) for ch in p) + ")" for p in pieces), kana)
+    if m:
+        return list(m.groups())
+    return [kana] + [""] * (len(pieces) - 1)      # \u660e|\u65e5 (ashita) belongs to the pair: keep it whole on the first
+
+
+def ruby_words(units: list, ja: bool = False) -> list:
+    """ruby_parts for every timed unit of a line; Japanese is read as a whole line, so each unit gets the reading it has in that sentence."""
+    text = "".join(units)
+    if is_korean(text) or not (ja or is_japanese(text)) or not _kakasi:
+        return [ruby_parts(u) for u in units]
+    parts, edges, at = [[] for _ in units], [], 0
+    for u in units:
+        edges.append((at, at + len(u)))
+        at += len(u)
+
+    def add(a, b, kana):
+        cut = [(i, text[max(a, x):min(b, y)]) for i, (x, y) in enumerate(edges) if max(a, x) < min(b, y)]
+        said = [""] * len(cut) if not kana or (text[a:b].isascii() and kana == text[a:b]) else [kana] if len(cut) == 1 else _ja_split([c[1] for c in cut], kana)
+        for (i, t), r in zip(cut, said):
+            parts[i].append([t, r])
+    at = 0
+    for a, b, kana in _ja_segments(text):
+        add(at, a, "")                      # what the dictionary skipped still has to be shown
+        add(a, b, kana)
+        at = b
+    add(at, len(text), "")
+    flat = [p for unit in parts for p in unit]
+    for p, r in zip(flat, _ja_spell([p[1] for p in flat])):
+        p[1] = r.strip()
+    return parts
 
 
 def ruby_parts(text: str) -> list:
@@ -317,11 +438,12 @@ def ruby_parts(text: str) -> list:
     if is_korean(text):
         return [[c, romanize_korean(c) if "\uAC00" <= c <= "\uD7A3" else ""] for c in text]
     if is_japanese(text) and _kakasi:
-        return [[i["orig"], "" if i["orig"].isascii() else i.get("hepburn", "").strip()] for i in _kakasi.convert(text)]
+        return ruby_words([text])[0]
     return []
 
 
-def romanize_text(text: str) -> Dict[str, Any]:
+def romanize_text(text: str, ja: bool = False) -> Dict[str, Any]:
+    """`ja`: the text belongs to a Japanese song, so kanji without any kana is read as Japanese."""
     text_clean = text.strip()
     if not text_clean:
         return {"text": "", "romaji": "", "lang": "empty"}
@@ -332,7 +454,7 @@ def romanize_text(text: str) -> Dict[str, Any]:
             "romaji": romanize_korean(text_clean),
             "lang": "ko"
         }
-    elif is_japanese(text_clean):
+    elif is_japanese(text_clean) or (ja and _HAN.search(text_clean)):
         return {
             "text": text_clean,
             "romaji": romanize_japanese(text_clean),
@@ -454,7 +576,7 @@ def search_youtube_music(query: str, limit: int = 20) -> List[Dict[str, Any]]:
 
     results = []
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with _ydl(ydl_opts) as ydl:
             data = ydl.extract_info(search_target, download=False)
             entries = data.get("entries", []) if "entries" in data else [data]
 
@@ -577,7 +699,7 @@ def _get_stream_info_impl(video_id: str, fallback_query: str = "", quality: str 
         if clients:
             opts["extractor_args"] = {"youtube": {"player_client": clients}}
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
+            with _ydl(opts) as ydl:
                 return ydl.extract_info(url, download=False)
         except Exception as e:
             logger.warning(f"Stream extract failed for {video_id} ({url}, clients={clients}): {e}")
