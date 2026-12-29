@@ -212,12 +212,32 @@
   a.addEventListener('loadedmetadata', loadQuality);
 
   // ---- cover-colored background: blurred cover copies + palette gradient (neutral covers stay gray) ----
+  // The blur is drawn once per cover into a small canvas; the drift then only moves a finished picture instead of blurring the screen again every frame.
   let bgUrl = null;
+  const BGQ = 4, BGPAD = 240, bgTmp = document.createElement('canvas');   // drawn at 1/4 size (an 80px blur holds no finer detail); room for the blur outside the box
+  const bgs = new Map(MH.$$('.bg-layer', fs).map((el) => [el, { cv: el.appendChild(document.createElement('canvas')), img: null }]));
+  function drawBg(el) {
+    const l = bgs.get(el), W = el.offsetWidth, H = el.offsetHeight; if (!W || !H) return;
+    const css = getComputedStyle(el), blur = parseFloat(css.getPropertyValue('--bb')) || 0, img = l.img;
+    if (!img || !blur) { l.cv.width = l.cv.height = 0; return; }
+    const w = Math.ceil((W + 2 * BGPAD) / BGQ), h = Math.ceil((H + 2 * BGPAD) / BGQ);
+    bgTmp.width = l.cv.width = w; bgTmp.height = l.cv.height = h;
+    const t = bgTmp.getContext('2d'), c = l.cv.getContext('2d');
+    t.imageSmoothingQuality = 'high'; t.scale(1 / BGQ, 1 / BGQ); t.translate(BGPAD, BGPAD);
+    t.beginPath(); t.rect(0, 0, W, H); t.clip();
+    [[0.5, 0.5, 0.8], [0.95, 0.9, 0.55], [0.08, 0.15, 0.62]].forEach(([x, y, k]) => { const iw = W * k, ih = iw * img.naturalHeight / img.naturalWidth; t.drawImage(img, (W - iw) * x, (H - ih) * y, iw, ih); });
+    c.filter = `blur(${blur / BGQ}px) ${css.getPropertyValue('--bt')}`; c.drawImage(bgTmp, 0, 0);
+    bgTmp.width = bgTmp.height = 0;
+  }
+  const drawBgs = () => bgs.forEach((l, el) => drawBg(el));
+  new ResizeObserver(drawBgs).observe($('#fsBg'));   // also fires when the player opens
+  MH.on('settings', () => requestAnimationFrame(drawBgs));
   function swapBg(url) {
     if (url === bgUrl) return;
     bgUrl = url;
     const layers = MH.$$('.bg-layer', fs), next = layers.find((l) => !l.classList.contains('on')), prev = layers.find((l) => l.classList.contains('on'));
-    next.style.setProperty('--cover', url ? `url("${MH.thumb(url, 400)}")` : 'none');
+    const l = bgs.get(next), img = url ? new Image() : null; l.img = null; drawBg(next);
+    if (img) { img.onload = () => { if (bgUrl === url) { l.img = img; drawBg(next); } }; img.src = MH.thumb(url, 400); }
     next.style.setProperty('--tiny', 'none');
     next.classList.add('on'); if (prev) prev.classList.toggle('on', false);
   }
@@ -236,7 +256,8 @@
     const lp = $('#lp');
     const setCh = (pre, str) => str.split(',').forEach((v, i) => { fs.style.setProperty('--' + pre + 'rgb'[i], v.trim()); lp.style.setProperty('--' + pre + 'rgb'[i], v.trim()); });   // registered numeric channels ease over 600ms
     setCh('p', MH.palette ? MH.palette.rgb : '90,90,96'); setCh('d', MH.palette ? MH.palette.deep : '16,16,18');
-    fs.classList.toggle('neutral', !!(p && p.neutral)); lp.classList.toggle('neutral', !!(p && p.neutral));
+    const wasGray = fs.classList.contains('neutral'); fs.classList.toggle('neutral', !!(p && p.neutral)); if (wasGray !== !!(p && p.neutral)) drawBgs();
+    lp.classList.toggle('neutral', !!(p && p.neutral));
     MH.emit('palette');
     const on = MH.$('.bg-layer.on', fs);   // lite mode paints this tiny palette image instead of the blurred cover
     if (on && p) on.style.setProperty('--tiny', `url(${p.tiny})`);

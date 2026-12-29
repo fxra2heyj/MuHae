@@ -222,6 +222,7 @@
     });
     idx = -2; win = []; snap = true; est = a.currentTime || 0; paint(est, true);
     if (!visible) return;
+    setY = -1;
     if (!same) { wrap.scrollTop = 0; return; }
     wrap.scrollTop = topWas;
     const open = sel.join(', '), g = grow;
@@ -269,12 +270,13 @@
       for (let i = Math.max(0, ni - 2); i <= Math.min(n - 1, ni + 1); i++) near.push(i);
       win.forEach((i) => { if (!near.includes(i)) clearLine(i); });
       win = near; idx = ni;
+      const cur = els[Math.max(0, ni)], mid = cur.offsetTop, view = wrap.clientHeight * 1.2, tops = els.map((el) => el.offsetTop);
       els.forEach((el, i) => {
         const d = ni < 0 ? Math.min(i, 6) : Math.min(Math.abs(i - ni), 6);
         el.style.setProperty('--d', d);
         el.classList.toggle('past', ni >= 0 && i < ni);
         el.classList.toggle('on', i === ni);
-        el.classList.toggle('far', Math.abs(i - ni) > 12);   // far lines are not painted (150 blurred layers are costly); shown again while the user scrolls
+        el.classList.toggle('far', Math.abs(i - ni) > 12 || (Math.abs(i - ni) > 3 && Math.abs(tops[i] - mid) > view));   // lines off screen are not painted (150 blurred layers are costly); shown again while the user scrolls
       });
     }
     win.forEach((i) => {
@@ -285,7 +287,7 @@
         return;
       }
       const on = i === idx || (t >= it.s && t < it.e);
-      if (el.classList.contains('on') !== on) { el.classList.toggle('on', on); el.classList.toggle('past', !on && i < idx); }
+      if (el.classList.contains('on') !== on) { el.classList.toggle('on', on); el.classList.toggle('past', !on && i < idx); geoUntil = performance.now() + 900; }
       const lt = lite();
       it.refs.forEach((w) => {
         let p = (t - w.s) / Math.max(0.05, w.e - w.s); p = p < 0 ? 0 : p > 1 ? 1 : p;
@@ -298,6 +300,8 @@
     });
   }
 
+  let geoEl = null, geoUntil = 0, geoY = 0, setY = -1;
+  const reread = new ResizeObserver(() => { geoUntil = performance.now() + 900; }); reread.observe(box); reread.observe(wrap);
   // Frames come from the shared MH.frame loop (rate = Settings > Frame rate, lowered on Balanced/Lite); it stops while hidden.
   const loop = MH.frame.on('lyrics', (ms, now) => tick(now, Math.min(0.05, ms / 1000 || 0.016)));
   function tick(now, dt) {
@@ -307,15 +311,18 @@
     if (!playing || Math.abs(ct - est) > 0.35) est = ct; else est += dt * (a.playbackRate || 1) + (ct - est) * 0.12;
     paint(est, false);
     const live = L.sync !== 'plain' && L.items.length && idx >= 0, el = live && els[idx];
-    const target = el ? Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38) : 0;
+    // Positions only change around a line change, a fold or a resize; reading them every frame would force a layout.
+    if (el !== geoEl) { geoEl = el; geoUntil = now + 900; }
+    if (el && (now < geoUntil || now < lockUntil || snap)) geoY = Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38);
+    const target = el ? geoY : 0;
     const away = !!el && now < userUntil && Math.abs(target - wrap.scrollTop) > 90;
     if (away !== pillOn) { pillOn = away; pill.classList.toggle('on', away); }
     const free = now < userUntil; if (free !== freeOn) { freeOn = free; box.classList.toggle('free', free); }
-    if (!el || now < userUntil) { curScroll = wrap.scrollTop; return; }
+    if (!el || now < userUntil) { curScroll = wrap.scrollTop; setY = -1; return; }
     if (now < lockUntil) snap = true;
     curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5 * L.cfg('speed') / 100));
     if (Math.abs(target - curScroll) < 0.3) curScroll = target;
-    snap = false; wrap.scrollTop = curScroll;
+    snap = false; if (curScroll !== setY) { wrap.scrollTop = curScroll; setY = curScroll; }
   }
 
   const jump = () => {                                        // seek: no transitions for one frame, scroll snaps

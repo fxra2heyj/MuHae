@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
+from functools import lru_cache
 from typing import Callable, Optional
 
 DONORS = ("lrclib", "unison", "netease", "genius")   # sources that often have the missing parts; backing vocals in brackets
@@ -16,14 +17,17 @@ def _nz(t: str) -> str:
     return re.sub(r"[\W_]", "", t.lower())
 
 
+@lru_cache(maxsize=20000)
 def _sim(a: str, b: str) -> float:
+    """Likeness 0..1; anything clearly under the .72 every caller asks for is 0, which skips the slow comparison."""
     if not a or not b:
         return 0
     if a == b:
         return 1
     if min(len(a), len(b)) >= 6 and (a in b or b in a):
         return .85
-    return SequenceMatcher(None, a, b, autojunk=False).ratio()
+    m = SequenceMatcher(None, a, b, autojunk=False)
+    return m.ratio() if m.real_quick_ratio() >= .7 and m.quick_ratio() >= .7 else 0
 
 
 def enough(res: dict) -> bool:

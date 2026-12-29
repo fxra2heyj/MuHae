@@ -12,8 +12,7 @@
 /* ---------- balanced ---------- */
 html[data-perf="balanced"] .sec, html[data-perf="balanced"] .pg-body > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }
 html[data-perf="balanced"] .card, html[data-perf="balanced"] .cmp { contain: layout style; }
-html[data-perf="balanced"] .bg-layer { filter: blur(40px) saturate(1.8) brightness(.95); }
-html[data-perf="balanced"] .fs.neutral .bg-layer { filter: blur(40px) saturate(1.1) brightness(.6); }
+html[data-perf="balanced"] .bg-layer { --bb: 40; }
 html[data-perf="balanced"] .pg-blur { filter: blur(24px) saturate(1.35); }
 html[data-perf="balanced"] .ly-line { filter: none; will-change: auto; }
 html[data-perf="balanced"] .ly-line.on { will-change: transform, opacity; }
