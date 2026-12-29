@@ -130,15 +130,15 @@
     if (r.status === 'ok' && S.lyTr && !L.hasTr && L.cfg('autoTr')) setTimeout(() => translate(), 0);
   }
 
-  // The lines are shown at once; backing vocals found in a slower source slide in under them when they arrive.
+  // The lines are shown at once; lines and backing vocals found in a slower source slide in when they arrive.
   async function addBacking(track, my, r) {
     const n = await request(track, true, true).p.catch(() => null);
     if (my !== seq || L.items !== r.items || !n || n.status !== 'ok' || n.source !== r.source || !n.bgFrom) return;
     const byText = new Map(); r.items.forEach((x) => { if (x.type === 'line' && x.tr) byText.set(x.text, x.tr); });
     n.items.forEach((x) => { if (x.type !== 'line') return; if (!x.tr) x.tr = byText.get(x.text) || ''; });
     n.items.trLang = r.items.trLang;
-    const had = new Set(); r.items.forEach((x) => (x.bgs || []).forEach((b) => had.add(x.text + '|' + b.text)));
-    grow = (el, i) => { const it = L.items[i]; return [...el.querySelectorAll('.ly-bg')].filter((_, k) => !had.has(it.text + '|' + it.bgs[k].text)); };
+    const had = new Set(); r.items.forEach((x) => { if (x.type !== 'line') return; had.add(x.text); (x.bgs || []).forEach((b) => had.add(x.text + '|' + b.text)); });
+    grow = (el, i) => { const it = L.items[i]; if (!had.has(it.text)) return [...el.children]; return [...el.querySelectorAll('.ly-bg')].filter((_, k) => !had.has(it.text + '|' + it.bgs[k].text)); };
     apply(n); grow = null;
     if (n.items.trLang && S.lyTr) translate();
   }
@@ -473,7 +473,7 @@
   function footHtml() {
     if (!L.source) return '';
     const picked = !!(MH.player.cur && pickOf(L.id));
-    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}${L.bgFrom ? `, back vocals: ${MH.esc(provLabel(L.bgFrom))}` : ''}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
+    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}${L.bgFrom ? `, missing parts: ${MH.esc(L.bgFrom.split(',').map(provLabel).join(', '))}` : ''}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ly]'); if (!b) return;

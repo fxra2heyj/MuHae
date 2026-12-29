@@ -24,7 +24,7 @@ T.HTTP_TIMEOUT = 4
 
 FAST_CAP, HARD_CAP, TOTAL_BUDGET = 2.5, 8.0, 12.0
 TTL_HIT, TTL_MISS, MEM_MAX, DISK_MAX = 7 * 86400, 30 * 60, 300, 600
-CACHE_VERSION = "v3"
+CACHE_VERSION = "v5"
 RANK = {"syllable": 3, "word": 3, "line": 2, "plain": 1}
 CFG: dict = {}  # last applied user options (local folder, cache limits); set per request by apply_cfg
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -843,10 +843,10 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
     got: dict[str, Optional[dict]] = {}
 
     def publish(waiting=()) -> None:
-        """`waiting`: providers still running; one of them may hold the backing vocals the winner lacks."""
+        """`waiting`: providers still running; one of them may hold the lines or backing vocals the winner lacks."""
         nonlocal published, partial
         res, bg_from = pk.best[2] if pk.best else None, None
-        partial = bool(res) and not backing.enough(res) and any(p in backing.DONORS for p in waiting)
+        partial = bool(res) and not backing.complete(res) and any(p in backing.DONORS for p in waiting)
         if res:
             res, bg_from = backing.merge(res, got, script_of)
         payload = _payload(res, ids[pk.best[1]] if pk.best else None, bg_from)

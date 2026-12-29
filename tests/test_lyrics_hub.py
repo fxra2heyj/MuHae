@@ -92,7 +92,31 @@ def test_missing_backing_vocals_are_merged_from_another_source():
     assert pid == "genius" and [(l["text"], l["main"]) for l in out["lines"] if l["bg"]] == [("to the sea", 4), ("oh, no", 8)]
     assert len(best["lines"]) == 5
     other = {"sync": "plain", "lines": [ln(f"something else entirely {i} (hey)", 0, 0) for i in range(6)]}
-    assert h.backing.merge(best, {"genius": other}, h.script_of) == (best, None)      # lyrics of another song
+    assert h.backing.merge(best, {"genius": other}, h.script_of) == (best, "")      # lyrics of another song
+
+
+def test_missing_intro_lines_are_filled_from_another_source():
+    texts = ["walking down the road", "running to the sea", "never looking back", "calling out your name", "until the morning comes"]
+    best = {"sync": "word", "lines": [ln(t, 12 + i * 3, 15 + i * 3, words=[{}]) for i, t in enumerate(texts)]}
+    donor = {"sync": "line", "lines": [ln("Artist - Title", 0, 0.6), ln("Lyrics by: someone", 0.6, 1.5), ln("spoken words first (hey)", 2.5, 6.5), ln("and then some more", 6.5, 12.5)]
+             + [ln(t, 12.5 + i * 3, 15.5 + i * 3) for i, t in enumerate(texts)]}      # 0.5 s late against `best`
+    out, pid = h.backing.merge(best, {"lrclib": donor}, h.script_of)
+    assert pid == "lrclib"
+    assert [(l["text"], l["start"], l["bg"]) for l in out["lines"][:3]] == [("spoken words first", 2.0, False), ("hey", 5.0, True), ("and then some more", 6.0, False)]
+    assert len(out["lines"]) == 8 and h.backing.complete(out)
+    plain = {"sync": "plain", "lines": [ln(t, 0, 0) for t in ["12 ContributorsSong Lyrics", "spoken words first"] + texts]}
+    out, pid = h.backing.merge(best, {"genius": plain}, h.script_of)              # only untimed text has it: placed in the pause
+    assert pid == "genius" and out["lines"][0]["text"] == "spoken words first" and 0 <= out["lines"][0]["start"] < out["lines"][0]["end"] <= 12
+
+
+def test_backing_vocals_are_combined_from_all_sources():
+    texts = ["walking down the road", "running to the sea", "never looking back", "calling out your name", "until the morning comes"]
+    best = {"sync": "word", "lines": [ln(t, i * 4, i * 4 + 3, words=[{}]) for i, t in enumerate(texts)]}
+    a = {"sync": "plain", "lines": [ln(t, 0, 0) for t in [texts[0] + " (hey)", texts[1] + " (ho)"] + texts[2:]]}
+    b = {"sync": "line", "lines": [ln(t, i * 4, i * 4 + 4) for i, t in enumerate([texts[0] + " (hey hey)", texts[1], "never (shut up) looking back (come on)"] + texts[3:])]}
+    out, pid = h.backing.merge(best, {"genius": a, "lrclib": b}, h.script_of)
+    assert sorted(l["text"] for l in out["lines"] if l["bg"]) in (["come on", "hey hey", "ho", "shut up"], ["come on", "hey", "ho", "shut up"])
+    assert set(pid.split(",")) == {"genius", "lrclib"}
 
 
 def test_health_record_roundtrip():
