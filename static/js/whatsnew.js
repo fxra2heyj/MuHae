@@ -13,7 +13,7 @@
       if (!groups.length) groups.push({ t: '', rows: [] });
       groups[groups.length - 1].rows.push(li ? `<li>${inline(li[1])}</li>` : `<li class="p">${inline(l)}</li>`);
     }
-    return groups.filter((g) => g.rows.length).map((g) => `<section class="nt">${g.t ? `<h4>${ic(ICONS[g.t.toLowerCase()] || 'info')}${esc(g.t)}</h4>` : ''}<ul>${g.rows.join('')}</ul></section>`).join('');
+    return groups.filter((g) => g.rows.length).map((g) => `<section class="nt">${g.t ? `<h4>${ic(ICONS[g.t.toLowerCase().split(' ')[0]] || 'info')}${esc(g.t)}</h4>` : ''}<ul>${g.rows.join('')}</ul></section>`).join('');
   };
 
   MH.whatsNew = async () => {

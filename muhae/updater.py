@@ -72,7 +72,7 @@ def pick_release(releases, current: str):
     _, r, a = best
     digest = a.get("digest") or ""
     return {
-        "version": r["tag_name"].lstrip("v"), "notes": (r.get("body") or "").strip()[:2000], "page": r.get("html_url", ""),
+        "version": r["tag_name"].lstrip("v"), "notes": (r.get("body") or "").strip()[:12000], "page": r.get("html_url", ""),
         "asset": {"name": a["name"], "size": a.get("size", 0), "url": a["browser_download_url"],
                   "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else ""},
     }

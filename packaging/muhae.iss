@@ -1,6 +1,6 @@
 ﻿; Inno Setup 6. Build: .\packaging\build.ps1 (setelah PyInstaller menghasilkan dist\MuHae)
 #define AppName "MuHae"
-#define AppVer "0.5.0"
+#define AppVer "0.5.1"
 
 [Setup]
 AppId={{6F1B7C0E-3D52-4B7A-9E0A-4D7C5A1E2B90}
@@ -13,7 +13,8 @@ AppSupportURL=https://github.com/fxra2heyj/MuHae
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=commandline
+; dialog: Setup itself finds a copy installed for all users and asks Windows for permission (never restart {srcexe} from [Code]: Windows denies it)
+PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0.14393
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
@@ -21,7 +22,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=MuHae-Setup-{#AppVer}
 SetupIconFile=..\static\icons\app.ico
 UninstallDisplayIcon={app}\MuHae.exe
-VersionInfoVersion=0.5.0.0
+VersionInfoVersion=0.5.1.0
 VersionInfoCompany=JoeeJu
 VersionInfoDescription=MuHae Setup
 Compression=lzma2/ultra64
@@ -78,6 +79,7 @@ english.UiClose=Close
 english.UiRunning=MuHae is open
 english.UiRunningSub=Setup closes it for you to continue.
 english.UiContinue=Close MuHae and continue
+english.UiFailed=Setup could not draw its window on this PC. Open the installer again and it will use the standard one.
 english.UiLicense=Version %1  ·  Open source, MIT License
 indonesian.UiTagline=YouTube Music di desktop, dengan lirik tersinkron
 indonesian.UiInstall=Pasang
@@ -101,6 +103,7 @@ indonesian.UiClose=Tutup
 indonesian.UiRunning=MuHae sedang terbuka
 indonesian.UiRunningSub=Setup akan menutupnya untuk melanjutkan.
 indonesian.UiContinue=Tutup MuHae dan lanjutkan
+indonesian.UiFailed=Tampilan Setup tidak bisa dibuat di PC ini. Buka lagi installernya, nanti tampilan standar yang dipakai.
 indonesian.UiLicense=Versi %1  ·  Open source, Lisensi MIT
 
 [Tasks]
@@ -154,7 +157,7 @@ var
   Bar, Pct: TBitmapButton;              { windows of their own: a TBitmapImage would repaint the whole form 60 times a second }
   View: TView;
   Scale, TimerId, PctShown: Integer;
-  Updating, Desk, Startup, Dragging, WasDown, Ready: Boolean;
+  Updating, Desk, Startup, Dragging, WasDown, Ready, Alive, Plain, Failed: Boolean;
   Shown, Target: Extended;
   OldVersion: String;
 
@@ -182,17 +185,16 @@ begin
   Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#emit SetupSetting("AppId")}') + '_is1';
 end;
 
-{ MuHae installed for all users: start again in that mode instead of adding a second copy for this user. }
+function Marker: String;
+begin
+  Result := ExpandConstant('{localappdata}\Temp\muhae-setup-ui');
+end;
+
 function InitializeSetup: Boolean;
-var rc: Integer; Args: String;
 begin
   Result := True;
-  if not IsAdminInstallMode and not RegKeyExists(HKCU, UninstallKey) and RegKeyExists(HKLM64, UninstallKey) then begin
-    Args := '/ALLUSERS';
-    if WizardSilent then Args := Args + ' /SILENT /NORESTART /CLOSEAPPLICATIONS';
-    Exec(ExpandConstant('{srcexe}'), Args, '', SW_SHOW, ewNoWait, rc);
-    Result := False;
-  end;
+  { The last start failed while drawing its window (the marker is still there), or /CLASSIC: use Inno Setup's own pages. }
+  Plain := DeleteFile(Marker) or (Pos('/CLASSIC', Uppercase(GetCmdTail)) > 0);
 end;
 
 function Art(const Name: String): TPngImage;
@@ -404,6 +406,10 @@ procedure Tick(A1, A2, A3, A4: Longword);
 var P: TWinPoint; R: TWinRect; W: HWND; I: Integer; Down: Boolean;
 begin
   if Dragging or not Ready or not WizardForm.Visible then Exit;
+  if not Alive then begin
+    Alive := True;
+    DeleteFile(Marker);          { the window is up and running }
+  end;
   if (View = vBusy) and (Shown < Target) then begin
     Shown := Shown + (Target - Shown) * 0.16;
     if Target - Shown < 0.002 then Shown := Target;
@@ -450,7 +456,7 @@ begin
   C.Left := -10000;
 end;
 
-procedure InitializeWizard;
+procedure BuildWindow;
 var Dpi: Integer; V: Longword;
 begin
   Dpi := GetDpiForSystem * 100 div 96;
@@ -502,8 +508,23 @@ begin
   TimerId := SetTimer(0, 0, 16, CreateCallback(@Tick));
 end;
 
+procedure InitializeWizard;
+begin
+  if Plain then Exit;
+  SaveStringToFile(Marker, '', False);
+  try
+    BuildWindow;
+  except
+    Failed := True;
+    Log('Setup window failed: ' + GetExceptionMessage);
+    MsgBox(CustomMessage('UiFailed'), mbInformation, MB_OK);
+    Abort;
+  end;
+end;
+
 procedure DeinitializeSetup;
 begin
+  if not Plain and not Failed then DeleteFile(Marker);
   if TimerId <> 0 then KillTimer(0, TimerId);
   if Scale <> 0 then begin
     RemoveFontResourceEx(ExpandConstant('{tmp}\regular.ttf'), $10, 0);
@@ -513,11 +534,12 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID <> wpReady) and (PageID <> wpFinished);
+  Result := not Plain and (PageID <> wpReady) and (PageID <> wpFinished);
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if Plain then Exit;
   if CurPageID = wpReady then begin
     Desk := WizardIsTaskSelected('desktopicon');
     Startup := WizardIsTaskSelected('startup') or RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'MuHae');       { also switched on inside MuHae }
@@ -532,6 +554,7 @@ end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
+  if Plain then Exit;
   if MaxProgress > 0 then Target := CurProgress * 1.0 / MaxProgress;
   if (CurProgress = MaxProgress) and (Shown < 1) then begin
     Shown := 1;
@@ -541,7 +564,7 @@ end;
 
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
-  Confirm := CurPageID = wpInstalling;         { nothing to lose before the installation starts }
+  Confirm := Plain or (CurPageID = wpInstalling);         { nothing to lose before the installation starts }
 end;
 
 function WebView2Installed(): Boolean;

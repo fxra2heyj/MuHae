@@ -5,6 +5,14 @@ LanguageID=$0421
 LanguageCodePage=0
 
 [Messages]
+PrivilegesRequiredOverrideTitle=Pilih Cara Pemasangan
+PrivilegesRequiredOverrideInstruction=Pasang untuk siapa?
+PrivilegesRequiredOverrideText1=%1 bisa dipasang untuk semua pengguna (perlu izin admin), atau hanya untuk Anda.
+PrivilegesRequiredOverrideText2=%1 bisa dipasang hanya untuk Anda, atau untuk semua pengguna (perlu izin admin).
+PrivilegesRequiredOverrideAllUsers=Untuk &semua pengguna
+PrivilegesRequiredOverrideAllUsersRecommended=Untuk &semua pengguna (disarankan)
+PrivilegesRequiredOverrideCurrentUser=Hanya untuk s&aya
+PrivilegesRequiredOverrideCurrentUserRecommended=Hanya untuk s&aya (disarankan)
 SetupAppTitle=Pemasang
 SetupWindowTitle=Pemasangan - %1
 ButtonBack=< &Kembali
