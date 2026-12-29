@@ -69,6 +69,32 @@ def test_opts_key_changes_only_for_selection_options():
     assert h.opts_key(a) != h.opts_key(h.opts_from({"min": "line"}))
 
 
+def ln(text, start, end, bg=False, words=()):
+    return {"text": text, "start": start, "end": end, "bg": bg, "words": list(words)}
+
+
+def test_ttml_backing_vocals_without_their_own_times_are_kept():
+    out = h.parse_ttml('<tt xmlns:ttm="x"><body><div><p begin="1.0" end="3.0">Fix on me <span ttm:role="x-bg">(fix on)</span></p></div></body></tt>')
+    assert [(l["text"], l["bg"]) for l in out] == [("Fix on me", False), ("fix on", True)] and out[1]["main"] == 1.0
+
+
+def test_lyrics_plus_backing_syllables_become_their_own_line():
+    syl = lambda t, x, bg=False: {"time": t, "duration": 100, "text": x, "isBackground": bg}
+    out = h.conv_lines(h.T._parse_lyrics_plus({"lyrics": [{"time": 1000, "syllabus": [syl(1000, "sit "), syl(1100, "down"), syl(1300, "(hold ", True), syl(1400, "up)", True)]}]}), True)
+    assert [(l["text"], l["bg"], l.get("main")) for l in out] == [("sit down", False, None), ("hold up", True, 1.0)]
+
+
+def test_missing_backing_vocals_are_merged_from_another_source():
+    texts = ["walking down the road", "running to the sea", "never looking back", "calling out your name", "until the morning comes"]
+    best = {"sync": "word", "lines": [ln(t, i * 4, i * 4 + 3, words=[{}]) for i, t in enumerate(texts)]}
+    donor = {"sync": "plain", "lines": [ln(t, 0, 0) for t in [texts[0], texts[1] + " (to the sea)", texts[2], "(oh, no)", texts[3], texts[4] + " (x2)"]]}
+    out, pid = h.backing.merge(best, {"genius": donor}, h.script_of)
+    assert pid == "genius" and [(l["text"], l["main"]) for l in out["lines"] if l["bg"]] == [("to the sea", 4), ("oh, no", 8)]
+    assert len(best["lines"]) == 5
+    other = {"sync": "plain", "lines": [ln(f"something else entirely {i} (hey)", 0, 0) for i in range(6)]}
+    assert h.backing.merge(best, {"genius": other}, h.script_of) == (best, None)      # lyrics of another song
+
+
 def test_health_record_roundtrip():
     h.health_put("lrclib", "ok", 120, "line", 40)
     h.health_put("lrclib", "error", 900, err="HTTP 403")

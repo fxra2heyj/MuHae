@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from html.parser import HTMLParser
 from typing import Any, Callable, Optional
 
+from muhae import lyrics_backing as backing
 from muhae import lyrics_ttml as T
 from muhae.paths import DATA_DIR
 
@@ -23,7 +24,7 @@ T.HTTP_TIMEOUT = 4
 
 FAST_CAP, HARD_CAP, TOTAL_BUDGET = 2.5, 8.0, 12.0
 TTL_HIT, TTL_MISS, MEM_MAX, DISK_MAX = 7 * 86400, 30 * 60, 300, 600
-CACHE_VERSION = "v2"
+CACHE_VERSION = "v3"
 RANK = {"syllable": 3, "word": 3, "line": 2, "plain": 1}
 CFG: dict = {}  # last applied user options (local folder, cache limits); set per request by apply_cfg
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -69,7 +70,14 @@ def make_line(start: float, end: float, text: str, runs=(), explicit=False, bg=F
 
 def conv_lines(lines: list[dict], explicit: bool = False) -> list[dict]:
     """muhae_lyrics_ttml Line dicts (ms) -> hub lines (s)."""
-    return [make_line(l["start"], l["end"], l["text"], l["runs"], explicit) for l in lines if l["text"].strip()]
+    out = []
+    for l in lines:
+        if l["text"].strip():
+            ln = make_line(l["start"], l["end"], l["text"], l["runs"], explicit, bool(l.get("bg")))
+            if l.get("main") is not None:
+                ln["main"] = round(l["main"] / 1000, 3)
+            out.append(ln)
+    return out
 
 
 def sync_of(lines: list[dict]) -> str:
@@ -129,8 +137,9 @@ def _collect_runs(el, runs: list, extras: dict) -> None:
             extras[role] = _span_text(ch).strip()
         elif role == "x-bg":
             sub: list = []
-            _collect_runs(ch, sub, extras)
-            extras.setdefault("bg", []).append(sub)
+            own: dict = {}                       # its translation must not replace the main line's
+            _collect_runs(ch, sub, own)
+            extras.setdefault("bg", []).append((sub, own, "" if sub else _span_text(ch).strip()))
         elif _attr(ch, "begin") is not None and not any(_name(c) == "span" and _attr(c, "begin") is not None for c in ch):
             s = ttml_ms(ch.get("begin"))
             e = ttml_ms(ch.get("end"))
@@ -181,14 +190,18 @@ def parse_ttml(text: str) -> list[dict]:
         out.append(make_line(ps, pe if pe is not None else (runs[-1][1] if runs else ps + 4000), re.sub(r"\s+", " ", body),
                              runs, glue, False, _attr(p, "agent"), extras.get("x-roman") or roman.get(key or ""),
                              extras.get("x-translation") or trans.get(key or "")))
-        for sub in extras.get("bg", []):
-            if sub:
-                bgt = re.sub(r"^\(|\)$", "", "".join(r[2] for r in sub).strip())
-                ln = make_line(sub[0][0], sub[-1][1], re.sub(r"\s+", " ", bgt), sub, glue, True, _attr(p, "agent"))
-                for w in (ln["words"][:1], ln["words"][-1:]):
-                    for x in w:
-                        x["text"] = x["text"].strip("()") or x["text"]
-                out.append(ln)
+        main = out[-1] if out[-1]["text"] else None
+        for sub, own, plain in extras.get("bg", []):
+            bgt = re.sub(r"^\(|\)$", "", ("".join(r[2] for r in sub) if sub else plain).strip())
+            if not bgt:
+                continue
+            bs, be = (sub[0][0], sub[-1][1]) if sub else (ps, pe if pe is not None else ps + 4000)   # line-synced sources give no times of its own
+            ln = make_line(bs, be, re.sub(r"\s+", " ", bgt), sub, glue, True, _attr(p, "agent"), own.get("x-roman"), own.get("x-translation"))
+            for x in ln["words"][:1] + ln["words"][-1:]:
+                x["text"] = x["text"].strip("()") or x["text"]
+            if main:
+                ln["main"] = main["start"]
+            out.append(ln)
     out.sort(key=lambda l: (l["start"], l["bg"]))
     return out
 
@@ -688,6 +701,7 @@ _pruned = False
 class _Entry:
     def __init__(self):
         self.event = threading.Event()
+        self.done = threading.Event()   # every provider has answered; backing vocals are merged
         self.payload: Optional[dict] = None
 
 
@@ -777,7 +791,7 @@ def cache_put(key: str, payload: dict) -> None:
 
 
 # ---------------------------------------------------------------- lookup
-def _payload(res: Optional[dict], pid: Optional[str]) -> dict:
+def _payload(res: Optional[dict], pid: Optional[str], bg_from: Optional[str] = None) -> dict:
     if not res:
         return {"source": None, "sync": None, "lines": [], "lyrics": {
             "found": False, "synced": False, "lines": [], "plain_lines": [], "has_romanization": False, "raw_synced": "", "raw_plain": ""}}
@@ -803,6 +817,8 @@ def _payload(res: Optional[dict], pid: Optional[str]) -> dict:
         "plain_lines": [] if synced else [row(l) for l in main],
     }
     out = {"source": pid, "sync": res["sync"], "lines": lines, "lyrics": legacy}
+    if bg_from:
+        out["bg_source"] = bg_from
     if res.get("ttml"):
         out["ttml"] = res["ttml"]
     return out
@@ -823,12 +839,21 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
     total = o["total"]
     hard, fast = min(HARD_CAP, total), min(FAST_CAP, total / 2)
     pk = Picker(ids, o, script_of(q["title"] + " " + q["artist"]))
-    published = False
+    published = partial = False
+    got: dict[str, Optional[dict]] = {}
 
-    def publish() -> None:
-        nonlocal published
-        payload = _payload(pk.best[2] if pk.best else None, ids[pk.best[1]] if pk.best else None)
-        cache_put(key, payload)
+    def publish(waiting=()) -> None:
+        """`waiting`: providers still running; one of them may hold the backing vocals the winner lacks."""
+        nonlocal published, partial
+        res, bg_from = pk.best[2] if pk.best else None, None
+        partial = bool(res) and not backing.enough(res) and any(p in backing.DONORS for p in waiting)
+        if res:
+            res, bg_from = backing.merge(res, got, script_of)
+        payload = _payload(res, ids[pk.best[1]] if pk.best else None, bg_from)
+        if partial:
+            payload["bg_pending"] = True
+        else:
+            cache_put(key, payload)
         entry.payload = payload
         entry.event.set()
         published = True
@@ -842,12 +867,21 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
                     break
                 f = pool.submit(run_provider, pid, q)
                 try:
-                    pk.offer(i, f.result(timeout=min(o["to"], left))[0])
+                    got[pid] = f.result(timeout=min(o["to"], left))[0]
+                    pk.offer(i, got[pid])
                 except Exception:
                     health_put(pid, "timeout", int(o["to"] * 1000), err="timeout")
                 if pk.satisfied():
                     break
-            publish()
+            rest = [p for p in ids if p in backing.DONORS and p not in got]
+            publish(rest)
+            if partial:
+                for p, f in [(p, pool.submit(run_provider, p, q)) for p in rest]:
+                    try:
+                        got[p] = f.result(timeout=o["to"])[0]
+                    except Exception:
+                        pass
+                publish()
         else:
             futs = {pool.submit(run_provider, pid, q): i for i, pid in enumerate(ids)}
             pending = set(futs)
@@ -855,22 +889,23 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
                 done, pending = wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
                 improved = False
                 for f in done:
-                    improved |= pk.offer(futs[f], f.result()[0])
+                    got[ids[futs[f]]] = f.result()[0]
+                    improved |= pk.offer(futs[f], got[ids[futs[f]]])
                 elapsed = time.time() - t0
                 if elapsed >= o["to"]:  # providers still running past their timeout are abandoned
                     for f in list(pending):
                         health_put(ids[futs[f]], "timeout", int(elapsed * 1000), err="timeout")
                         pending.discard(f)
                 if pk.best and published and improved:
-                    publish()
+                    publish([ids[futs[f]] for f in pending])
                 if pk.best and not published:
                     if not pk.can_improve({futs[f] for f in pending}) or (elapsed >= fast and pk.best[0][1] >= 2) or elapsed >= hard:
-                        publish()
+                        publish([ids[futs[f]] for f in pending])
                 elif not pk.best and not published and elapsed >= hard:  # release waiters; a late hit still lands in the cache
                     entry.payload = _payload(None, None)
                     entry.event.set()
                     published = True
-            if not pk.best or not published:
+            if not pk.best or not published or partial:
                 publish()
     except Exception:
         logger.exception("lyrics worker failed")
@@ -881,6 +916,7 @@ def _worker(entry: _Entry, key: str, q: dict, ids: list[str], o: dict) -> None:
         pool.shutdown(wait=False, cancel_futures=True)
         with _LOCK:
             _INFLIGHT.pop(key, None)
+        entry.done.set()
 
 
 def resolve_ids(wanted: Optional[list]) -> list[str]:
@@ -890,7 +926,8 @@ def resolve_ids(wanted: Optional[list]) -> list[str]:
     return [i for i in dict.fromkeys(wanted) if i in DEFS]
 
 
-def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True, o: Optional[dict] = None) -> Optional[dict]:
+def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True, o: Optional[dict] = None, full: bool = False) -> Optional[dict]:
+    """`full` waits for every provider, so late backing vocals are included."""
     o = o or OPT_DEF
     apply_cfg(o)
     ids = resolve_ids(wanted)
@@ -909,7 +946,7 @@ def lookup(q: dict, wanted: Optional[list] = None, wait_result: bool = True, o: 
         threading.Thread(target=_worker, args=(entry, key, q, ids, o), daemon=True).start()
     if not wait_result:
         return None
-    entry.event.wait(o["total"] + 2)
+    (entry.done if full else entry.event).wait(o["total"] + (o["to"] if full else 0) + 2)
     return entry.payload or _payload(None, None)
 
 

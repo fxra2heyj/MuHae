@@ -310,14 +310,21 @@ def _parse_lyrics_plus(data: dict) -> list[Line]:
     for l in data.get("lyrics") or []:
         if not isinstance(l.get("time"), (int, float)):
             continue
-        runs = [(s["time"], s["time"] + (s.get("duration") or 0), s["text"]) for s in l.get("syllabus") or []
-                if isinstance(s.get("text"), str) and isinstance(s.get("time"), (int, float))]
-        runs = [r for r in runs if r[2].strip()]
-        text = (" ".join(r[2].strip() for r in runs) if runs else (l.get("text") or "")).strip()
-        if not text:
-            continue
-        end = max(runs[-1][1], max(r[1] for r in runs)) if runs else l["time"] + (l.get("duration") or 3000)
-        out.append({"start": min([l["time"]] + [r[0] for r in runs]), "end": end, "text": text, "runs": runs})
+        syl = [s for s in l.get("syllabus") or [] if isinstance(s.get("text"), str) and s["text"].strip() and isinstance(s.get("time"), (int, float))]
+        main = None
+        for bg in (False, True):   # backing syllables share the entry of their main line
+            runs = [(s["time"], s["time"] + (s.get("duration") or 0), s["text"].strip("()") if bg else s["text"]) for s in syl if bool(s.get("isBackground")) == bg]
+            runs = [r for r in runs if r[2].strip()]
+            if bg and not runs:
+                continue
+            text = ("".join(r[2] for r in runs) if any(re.search(r"\s", r[2]) for r in runs) else " ".join(r[2] for r in runs)) if runs else "" if syl else (l.get("text") or "")
+            text = re.sub(r"\s+", " ", text).strip()
+            if not text:
+                continue
+            start = min([r[0] for r in runs] + ([] if bg else [l["time"]]))
+            end = max(r[1] for r in runs) if runs else l["time"] + (l.get("duration") or 3000)
+            out.append({"start": start, "end": end, "text": text, "runs": runs, "bg": bg, "main": main if bg else None})
+            main = start
     return out
 
 

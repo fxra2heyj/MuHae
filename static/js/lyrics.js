@@ -57,17 +57,33 @@
     const text = l.text || words.map((w) => w.t + (w.pw ? '' : ' ')).join('').trim();
     let e = num(l.end, 0); if (words.length) e = Math.max(e, words[words.length - 1].e);
     const bgs = Array.isArray(l.bg) ? l.bg.map((b) => mkItem(b, i)) : [];
-    return { type: 'line', s, e, text, words, roman: l.roman || l.romaji || '', tr: l.translation || '', bgLine: l.bg === true, bgs, agent: l.agent || '', rb: l.ruby || null };
+    return { type: 'line', s, e, text, words, roman: l.roman || l.romaji || '', tr: l.translation || '', bgLine: l.bg === true, main: num(l.main, -1), bgs, agent: l.agent || '', rb: l.ruby || null };
   }
   const CREDIT = /^\s*[\[(]?\s*(lyrics?|words?|music|composed?|composer|written|writer|arrang\w*|produc\w*|mix(?:ed|ing)?|master(?:ed|ing)?|translat\w*|synced?|lrc|作词|作曲|编曲|作詞|編曲|歌詞|가사|작사|작곡|편곡|詞|曲)\s*(by|:|：|-)/i;
   const INSTR = /^[\s\[(（♪♫*~-]*(instrumental|inst\.?|interlude|intro|outro|solo|music|纯音乐[^\n]*|間奏|간주|♪+)?[\s\])）♪♫*~-]*$/i;
   const keepLine = (t) => !(L.cfg('credit') && CREDIT.test(t)) && !(L.cfg('inst') && INSTR.test(t));
+  // Backing vocals belong to the line they are sung with: shown right under (or above) it and lit together with it.
+  function attachBacking(lines) {
+    const mains = lines.filter((l) => !l.bgLine), by = new Map(mains.map((l) => [l.s, l]));
+    const alone = lines.filter((b) => {
+      if (!b.bgLine) return false;
+      const m = by.get(b.main); if (!m) return true;
+      m.bgs.push(b); return false;
+    });
+    mains.forEach((m) => {
+      if (!m.bgs.length) return;
+      m.bgs.sort((x, y) => x.s - y.s); m.bgs.forEach((b) => { b.pre = b.s < m.s - 0.05; });
+      m.s = Math.min(m.s, m.bgs[0].s); m.e = Math.max(m.e, ...m.bgs.map((b) => b.e));
+    });
+    return mains.concat(alone);
+  }
   function normalize(j) {
     if (!j || j.success === false) return { status: 'none', items: [] };
     let lines = [], sync = 'plain', roman = false, tr = false;
     if (Array.isArray(j.lines) && j.lines.length) {
       sync = j.sync || 'line';
       lines = j.lines.map(mkItem).filter((l) => l.text || l.words.length);
+      if (sync !== 'plain') lines = attachBacking(lines);
     } else if (j.lyrics && j.lyrics.found) {
       const d = j.lyrics;
       if (d.synced) { sync = 'line'; lines = d.lines.map((x) => ({ type: 'line', s: x.time, e: 0, text: x.text, words: [], roman: x.romaji || '', tr: '', bgs: [] })); }
@@ -78,30 +94,30 @@
     if (sync === 'plain') return { status: 'ok', sync, items: lines, roman: lines.some((l) => roman_of(l)), tr: false, source: j.source || '' };
     lines.sort((x, y) => x.s - y.s);
     lines.forEach((l, i) => { if (!l.e || l.e <= l.s) l.e = i + 1 < lines.length ? Math.max(l.s + 0.5, Math.min(lines[i + 1].s, l.s + 8)) : l.s + 5; });
-    roman = lines.some((l) => roman_of(l)); tr = lines.some((l) => l.tr);
+    roman = lines.some((l) => roman_of(l) || l.bgs.some(roman_of)); tr = lines.some((l) => l.tr);
     // Apple-style instrumental gaps (> 4 s) become their own timed item.
     const items = [], mk = (s, e) => ({ type: 'gap', s, e });
     if (lines[0].s > 4) items.push(mk(0.5, lines[0].s - 0.3));
     lines.forEach((l, i) => { items.push(l); const nx = lines[i + 1]; if (nx && nx.s - l.e > 4) items.push(mk(l.e + 0.3, nx.s - 0.3)); });
-    return { status: 'ok', sync, items, roman, tr, source: j.source || '' };
+    return { status: 'ok', sync, items, roman, tr, source: j.source || '', pending: !!j.bg_pending, bgFrom: j.bg_source || '' };
   }
 
   // ---------- fetching + cache ----------
-  async function fetchRaw(track) {
+  async function fetchRaw(track, full) {
     const pick = pickOf(track.id);
     const offl = pick ? null : await MH.offline.lyrics(track.id).catch(() => null);
     if (offl) return offl;
-    const body = { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id, prefer_synced: S.lyPrefer !== false, opts: L.opts() };
+    const body = { title: track.title, artist: track.artist, duration: Math.round(track.duration || 0), id: track.id, prefer_synced: S.lyPrefer !== false, opts: L.opts(), full: !!full };
     if (!pick && L.provs === null) await L.loadProviders();
     const pv = pick ? [pick] : provList(); if (pv) body.providers = pv;
     if (pv && !pv.length) return null;                       // every provider switched off
     return MH.api('/api/muhae/lyrics', body).catch(() => null);
   }
-  function request(track, force) {
+  function request(track, force, full) {
     const k = cacheKey(track.id); let c = cache.get(k);
     if (c && !force && L.cfg('cache')) return c;
     c = { r: null, t: Date.now() };
-    c.p = fetchRaw(track).then((j) => { c.r = normalize(j); return c.r; });
+    c.p = fetchRaw(track, full).then((j) => { c.r = normalize(j); return c.r; });
     c.p.catch(() => { cache.delete(k); });
     cache.set(k, c);
     if (cache.size > 40) cache.delete(cache.keys().next().value);
@@ -109,9 +125,22 @@
   }
 
   function apply(r) {
-    L.status = r.status; L.sync = r.sync || 'plain'; L.items = r.items; L.hasRoman = !!r.roman; L.trLang = (r.items && r.items.trLang) || ''; L.hasTr = !!r.tr || !!L.trLang; L.source = r.source || '';
+    L.status = r.status; L.sync = r.sync || 'plain'; L.items = r.items; L.hasRoman = !!r.roman; L.trLang = (r.items && r.items.trLang) || ''; L.hasTr = !!r.tr || !!L.trLang; L.source = r.source || ''; L.bgFrom = r.bgFrom || '';
     dirty = true; if (visible) render();
     if (r.status === 'ok' && S.lyTr && !L.hasTr && L.cfg('autoTr')) setTimeout(() => translate(), 0);
+  }
+
+  // The lines are shown at once; backing vocals found in a slower source slide in under them when they arrive.
+  async function addBacking(track, my, r) {
+    const n = await request(track, true, true).p.catch(() => null);
+    if (my !== seq || L.items !== r.items || !n || n.status !== 'ok' || n.source !== r.source || !n.bgFrom) return;
+    const byText = new Map(); r.items.forEach((x) => { if (x.type === 'line' && x.tr) byText.set(x.text, x.tr); });
+    n.items.forEach((x) => { if (x.type !== 'line') return; if (!x.tr) x.tr = byText.get(x.text) || ''; });
+    n.items.trLang = r.items.trLang;
+    const had = new Set(); r.items.forEach((x) => (x.bgs || []).forEach((b) => had.add(x.text + '|' + b.text)));
+    grow = (el, i) => { const it = L.items[i]; return [...el.querySelectorAll('.ly-bg')].filter((_, k) => !had.has(it.text + '|' + it.bgs[k].text)); };
+    apply(n); grow = null;
+    if (n.items.trLang && S.lyTr) translate();
   }
 
   async function start(track, force) {
@@ -121,6 +150,7 @@
     const r = c.r || await c.p.catch(() => ({ status: 'none', items: [] }));
     if (my !== seq) return;                                  // stale response
     apply(r);
+    if (r.pending) addBacking(track, my, r);
     // The backend may upgrade a line-synced result to syllable later; keep it for the next open, never swap mid-song.
     if (r.status === 'ok' && (r.sync === 'line' || r.sync === 'plain') && !force) {
       upTimer = setTimeout(async () => {
@@ -157,8 +187,8 @@
   }
   const itemHtml = (it, i) => {
     if (it.type === 'gap') return `<div class="ly-gap" data-i="${i}"><i></i><i></i><i></i></div>`;
-    const bgs = (it.bgs || []).map((b) => `<div class="ly-bg">${bodyHtml(b)}</div>`).join('');
-    return `<div class="ly-line${it.bgLine ? ' bgl' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${RTL.test(it.text) ? 'rtl' : 'auto'}">${bodyHtml(it)}${bgs}</div>`;
+    const bg = (pre) => (it.bgs || []).filter((b) => !!b.pre === pre).map((b) => `<div class="ly-bg${pre ? ' pre' : ''}">${bodyHtml(b)}</div>`).join('');
+    return `<div class="ly-line${it.bgLine ? ' bgl' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${RTL.test(it.text) ? 'rtl' : 'auto'}">${bg(true)}${bodyHtml(it)}${bg(false)}</div>`;
   };
 
   function render() {
@@ -166,8 +196,18 @@
     modeBtn.hidden = !L.hasRoman || L.status !== 'ok'; modeBtn.classList.toggle('on', S.lyMode !== 'orig'); modeBtn.setAttribute('aria-pressed', String(S.lyMode !== 'orig'));
     tools();
     const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang].join('|');
-    if (key === builtKey && !dirty) return;
-    builtKey = key; dirty = false;
+    if (key === builtKey && !dirty && !closing) return;
+    // Romanization, translation and late backing vocals open and close under their line instead of popping in.
+    const now2 = { id: L.id, ok: L.status === 'ok', both: S.lyMode === 'both', tr: !!S.lyTr }, was = shown, same = visible && was.ok && now2.ok && was.id === now2.id && !MH.lite() && !calm.matches;
+    const sel = same ? [was.both !== now2.both ? '.ly-r, .ly-u small' : '', was.tr !== now2.tr || trNew ? '.ly-tr' : ''].filter(Boolean) : [];
+    const shut = same && !closing ? [was.both && !now2.both ? '.ly-r, .ly-u small' : '', was.tr && !now2.tr ? '.ly-tr' : ''].filter(Boolean).join(', ') : '';
+    if (shut && fold(near((el) => [...el.querySelectorAll(shut)]), true)) {
+      closing = true; clearTimeout(foldTimer); foldTimer = setTimeout(() => { render(); closing = false; }, FOLD);
+      return;
+    }
+    clearTimeout(foldTimer); closing = false; shown = now2;
+    const at = same && idx >= 0 && els[idx] ? { top: els[idx].getBoundingClientRect().top } : null, topWas = wrap.scrollTop;
+    builtKey = key; dirty = false; trNew = false;
     box.classList.toggle('plain', L.status === 'ok' && L.sync === 'plain');
     if (L.status === 'loading') box.innerHTML = '<div class="ly-skel"><i></i><i></i><i></i><i></i><i></i></div>';
     else if (L.status !== 'ok') box.innerHTML = emptyHtml();
@@ -176,12 +216,36 @@
     L.items.forEach((it, i) => {                              // collect word refs once per render
       const el = els[i]; if (!el) return;
       const ws = [...el.querySelectorAll('.ly-w')];
-      const flat = []; (function walk(x) { if (x.type !== 'line') return; if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); (x.bgs || []).forEach(walk); })(it);
+      const flat = []; (function walk(x) { if (x.type !== 'line') return; const b = x.bgs || []; b.filter((y) => y.pre).forEach(walk); if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); b.filter((y) => !y.pre).forEach(walk); })(it);
       it.refs = ws.map((el2, n) => ({ el: el2, s: (flat[n] || it).s, e: (flat[n] || it).e, p: -1, act: false }));
       it.dots = it.type === 'gap' ? [...el.children] : null;
     });
     idx = -2; win = []; snap = true; est = a.currentTime || 0; paint(est, true);
-    if (visible) wrap.scrollTop = 0;
+    if (!visible) return;
+    if (!same) { wrap.scrollTop = 0; return; }
+    wrap.scrollTop = topWas;
+    const open = sel.join(', '), g = grow;
+    if (open || g) fold(near((el, i) => [...(open ? el.querySelectorAll(open) : []), ...(g ? g(el, i) : [])]), false);
+    if (at && idx >= 0 && els[idx]) wrap.scrollTop += els[idx].getBoundingClientRect().top - at.top;   // lines above changed height: keep the page still
+  }
+  const FOLD = 340, calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let shown = {}, foldTimer = 0, closing = false, lockUntil = 0, grow = null, trNew = false;
+  // Only lines around the visible part move; the rest change at once off screen.
+  function near(pick) {
+    const v = wrap.getBoundingClientRect(), out = [];
+    els.forEach((el, i) => { const r = el.getBoundingClientRect(); if (el.classList.contains('ly-line') && r.bottom > v.top - 200 && r.top < v.bottom + 200) out.push(...pick(el, i)); });
+    return out;
+  }
+  function fold(list, shut) {
+    if (!list.length) return false;
+    const m = list.map((el) => { const c = getComputedStyle(el); return { el, o: c.opacity, h: el.offsetHeight + 'px', w: el.offsetWidth + 'px', mt: c.marginTop, mb: c.marginBottom, sm: el.tagName === 'SMALL' }; });
+    m.forEach(({ el, o, h, w, mt, mb, sm }) => {
+      const a0 = Object.assign({ height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, sm ? { width: '0px' } : {});
+      const a1 = Object.assign({ height: h, opacity: o, marginTop: mt, marginBottom: mb, overflow: 'hidden' }, sm ? { width: w } : {});
+      el.animate(shut ? [a1, a0] : [a0, a1], { duration: shut ? FOLD : 460, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: shut ? 'forwards' : 'none' });
+    });
+    lockUntil = performance.now() + (shut ? FOLD : 460) + 60;   // the current line keeps its place while its neighbours open
+    return true;
   }
 
   // ---------- per-frame engine ----------
@@ -248,6 +312,7 @@
     if (away !== pillOn) { pillOn = away; pill.classList.toggle('on', away); }
     const free = now < userUntil; if (free !== freeOn) { freeOn = free; box.classList.toggle('free', free); }
     if (!el || now < userUntil) { curScroll = wrap.scrollTop; return; }
+    if (now < lockUntil) snap = true;
     curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5 * L.cfg('speed') / 100));
     if (Math.abs(target - curScroll) < 0.3) curScroll = target;
     snap = false; wrap.scrollTop = curScroll;
@@ -362,7 +427,7 @@
     const tr = j && j.success && Array.isArray(j.translations) ? j.translations : [];
     let n = 0; jobs.forEach((x, i) => { const t = tr[i] || ''; x.tr = t && t.toLowerCase() !== x.text.toLowerCase() ? t : ''; if (x.tr) n++; });
     if (!n) { dirty = true; render(); return tr.some(Boolean) ? MH.toast('These lyrics are already in that language') : MH.toast('Translation is unavailable right now', 'err'); }
-    items.trLang = L.trLang = lg; L.hasTr = true; S.lyTr = true; MH.saveSettings(); MH.emit('settings'); dirty = true; render();
+    trNew = !L.hasTr; items.trLang = L.trLang = lg; L.hasTr = true; S.lyTr = true; dirty = true; MH.saveSettings(); MH.emit('settings'); render();
   }
   L.translate = translate;
   trBtn.addEventListener('click', () => {
@@ -408,7 +473,7 @@
   function footHtml() {
     if (!L.source) return '';
     const picked = !!(MH.player.cur && pickOf(L.id));
-    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
+    return `<div class="ly-foot">${L.cfg('showSrc') ? `<span>Lyrics source: ${MH.esc(provLabel(L.source))}${L.bgFrom ? `, back vocals: ${MH.esc(provLabel(L.bgFrom))}` : ''}</span>` : ''}<button class="ly-btn" data-ly="next"${busy ? ' disabled' : ''}>${busy.startsWith('src:') ? 'Trying ' + MH.esc(busy.slice(4)) + '...' : 'Try another source'}</button>${picked ? '<button class="ly-btn" data-ly="auto">Auto</button>' : ''}</div>`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ly]'); if (!b) return;

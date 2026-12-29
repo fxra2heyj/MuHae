@@ -624,7 +624,8 @@ input.eq-r::-webkit-slider-thumb { transform: none; width: 14px; height: 14px; b
   background-image: linear-gradient(90deg, #fff calc(var(--p) * 112% - 12%), rgba(255, 255, 255, .38) calc(var(--p) * 112%)); }
 .ly .ly-line.on .ly-w.act:not(.ly-ln) { transform: translateY(-2px); filter: drop-shadow(0 0 9px rgba(255, 255, 255, .4)); }
 .ly-tr { display: block; font-size: .55em; font-weight: 500; opacity: .6; margin-top: 3px; font-style: italic; }
-.ly-bg { font-size: .62em; font-weight: 600; margin-top: 4px; opacity: .62; }
+.ly-bg { font-size: .66em; font-weight: 600; margin-top: 4px; opacity: .85; }
+.ly-bg.pre { margin: 0 0 4px; }
 .ly-line.bgl { font-size: calc(var(--ly-fs, 30px) * .68); padding-top: 2px; }
 .ly-gap { display: flex; align-items: center; gap: 8px; height: 0; opacity: 0; overflow: hidden; padding: 0 10px; transform-origin: left center; --p: 0; transition: height .5s var(--e-emph), opacity .4s var(--e-std); }
 .ly-gap.on { height: 46px; opacity: 1; animation: lyBreathe 3s ease-in-out infinite; }
