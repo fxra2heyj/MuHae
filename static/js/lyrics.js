@@ -185,52 +185,83 @@
     if (S.lyTr && tr_of(l)) h += `<div class="ly-tr">${MH.esc(tr_of(l))}</div>`;
     return h;
   }
-  const itemHtml = (it, i) => {
-    if (it.type === 'gap') return `<div class="ly-gap" data-i="${i}"><i></i><i></i><i></i></div>`;
+  const lineHtml = (it) => {
+    if (it.type === 'gap') return '<i></i><i></i><i></i>';
     const bg = (pre) => (it.bgs || []).filter((b) => !!b.pre === pre).map((b) => `<div class="ly-bg${pre ? ' pre' : ''}">${bodyHtml(b)}</div>`).join('');
-    return `<div class="ly-line${it.bgLine ? ' bgl' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${RTL.test(it.text) ? 'rtl' : 'auto'}">${bg(true)}${bodyHtml(it)}${bg(false)}</div>`;
+    return bg(true) + bodyHtml(it) + bg(false);
   };
+  const dirOf = (it) => (RTL.test(it.text) ? 'rtl' : 'auto');
+  const itemHtml = (it, i) => (it.type === 'gap' ? `<div class="ly-gap" data-i="${i}">${inner[i]}</div>`
+    : `<div class="ly-line${it.bgLine ? ' bgl' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${dirOf(it)}">${inner[i]}</div>`);
+  // The word elements of a line and their times; progress already painted on them is kept.
+  function collect(it, el) {
+    const flat = []; (function walk(x) { if (x.type !== 'line') return; const b = x.bgs || []; b.filter((y) => y.pre).forEach(walk); if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); b.filter((y) => !y.pre).forEach(walk); })(it);
+    it.refs = [...el.querySelectorAll('.ly-w')].map((w, n) => { const v = w.style.getPropertyValue('--p'); return { el: w, s: (flat[n] || it).s, e: (flat[n] || it).e, p: v === '' ? -1 : +v, act: w.classList.contains('act') }; });
+    it.dots = it.type === 'gap' ? [...el.children] : null;
+  }
 
-  function render() {
+  function render(folded) {
     L.applyDisplay(wrap, box);
     modeBtn.hidden = !L.hasRoman || L.status !== 'ok'; modeBtn.classList.toggle('on', S.lyMode !== 'orig'); modeBtn.setAttribute('aria-pressed', String(S.lyMode !== 'orig'));
     tools();
-    const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang].join('|');
-    if (key === builtKey && !dirty && !closing) return;
     // Romanization, translation and late backing vocals open and close under their line instead of popping in.
-    const now2 = { id: L.id, ok: L.status === 'ok', both: S.lyMode === 'both', tr: !!S.lyTr }, was = shown, same = visible && was.ok && now2.ok && was.id === now2.id && !MH.lite() && !calm.matches;
-    const sel = same ? [was.both !== now2.both ? '.ly-r, .ly-u small' : '', was.tr !== now2.tr || trNew ? '.ly-tr' : ''].filter(Boolean) : [];
-    const shut = same && !closing ? [was.both && !now2.both ? '.ly-r, .ly-u small' : '', was.tr && !now2.tr ? '.ly-tr' : ''].filter(Boolean).join(', ') : '';
-    if (shut && fold(near((el) => [...el.querySelectorAll(shut)]), true)) {
-      closing = true; clearTimeout(foldTimer); foldTimer = setTimeout(() => { render(); closing = false; }, FOLD);
-      return;
-    }
-    clearTimeout(foldTimer); closing = false; shown = now2;
-    const at = same && idx >= 0 && els[idx] ? { top: els[idx].getBoundingClientRect().top } : null, topWas = wrap.scrollTop;
-    builtKey = key; dirty = false; trNew = false;
-    box.classList.toggle('plain', L.status === 'ok' && L.sync === 'plain');
-    if (L.status === 'loading') box.innerHTML = '<div class="ly-skel"><i></i><i></i><i></i><i></i><i></i></div>';
-    else if (L.status !== 'ok') box.innerHTML = emptyHtml();
-    else box.innerHTML = L.items.map(itemHtml).join('') + footHtml();
-    els = MH.$$('.ly-line, .ly-gap', box);
-    L.items.forEach((it, i) => {                              // collect word refs once per render
-      const el = els[i]; if (!el) return;
-      const ws = [...el.querySelectorAll('.ly-w')];
-      const flat = []; (function walk(x) { if (x.type !== 'line') return; const b = x.bgs || []; b.filter((y) => y.pre).forEach(walk); if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); b.filter((y) => !y.pre).forEach(walk); })(it);
-      it.refs = ws.map((el2, n) => ({ el: el2, s: (flat[n] || it).s, e: (flat[n] || it).e, p: -1, act: false }));
-      it.dots = it.type === 'gap' ? [...el.children] : null;
+    const now2 = { id: L.id, ok: L.status === 'ok', sync: L.sync, items: L.items, both: S.lyMode === 'both', tr: !!S.lyTr }, was = shown;
+    const same = visible && was.ok && now2.ok && was.id === now2.id, soft = same && !MH.lite() && !calm.matches;
+    const shut = soft && was.items === L.items ? [was.both && !now2.both && ROM, was.tr && !now2.tr && TRN].filter(Boolean) : [];
+    folding.forEach((an, sel) => {                            // switched back on while closing: open again from where it is
+      if (shut.includes(sel)) return;
+      an.forEach((x) => { x.onfinish = () => x.cancel(); x.reverse(); }); folding.delete(sel); lock(FOLD);
     });
-    idx = -2; win = []; snap = true; est = a.currentTime || 0; paint(est, true);
+    if (!folded) {
+      shut.forEach((sel) => {
+        if (folding.has(sel)) return;
+        const an = fold(near((el) => [...el.querySelectorAll(sel)]), true);
+        if (an.length) { folding.set(sel, an); clearTimeout(foldTimer); foldTimer = setTimeout(() => render(true), FOLD); }
+      });
+      if (folding.size) return;                               // built when the closing has played
+    }
+    clearTimeout(foldTimer); folding.clear();
+    const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang].join('|');
+    if (key === builtKey && !dirty) return;
+    shown = now2;
+    const pinned = same && idx >= 0 && !!els[idx] && els[idx] === geoEl, topWas = wrap.scrollTop, prev = inner;
+    const sel = soft ? [was.both !== now2.both && ROM, (was.tr !== now2.tr || trNew) && TRN].filter(Boolean).join(', ') : '';
+    builtKey = key; dirty = false; trNew = false;
+    inner = now2.ok ? L.items.map(lineHtml) : [];
+    const foot = now2.ok ? footHtml() : '';
+    if (same && was.sync === L.sync && els.length === L.items.length && L.items.every((it, i) => els[i].classList.contains('ly-gap') === (it.type === 'gap'))) {
+      // Same lines: only what changed inside them is replaced, so nothing on screen starts over.
+      L.items.forEach((it, i) => {
+        const el = els[i];
+        if (inner[i] !== prev[i]) el.innerHTML = inner[i];
+        if (it.type !== 'gap') { el.classList.toggle('bgl', !!it.bgLine); el.dir = dirOf(it); if (L.sync !== 'plain') el.dataset.t = it.s; }
+        collect(it, el);
+      });
+      if (foot !== footBuilt) { const f = MH.$('.ly-foot', box); if (f) f.remove(); box.insertAdjacentHTML('beforeend', foot); }
+      paint(est, false); paint(est, true);                    // words first, before the second call reads the layout: new words must not animate from zero
+    } else {
+      if (same) still();
+      box.classList.toggle('plain', now2.ok && L.sync === 'plain');
+      if (L.status === 'loading') box.innerHTML = '<div class="ly-skel"><i></i><i></i><i></i><i></i><i></i></div>';
+      else if (!now2.ok) box.innerHTML = emptyHtml();
+      else box.innerHTML = L.items.map(itemHtml).join('') + foot;
+      els = MH.$$('.ly-line, .ly-gap', box);
+      L.items.forEach((it, i) => { if (els[i]) collect(it, els[i]); });
+      idx = -2; win = []; snap = !same; est = a.currentTime || 0; paint(est, true);
+    }
+    footBuilt = foot;
     if (!visible) return;
     setY = -1;
     if (!same) { wrap.scrollTop = 0; return; }
-    wrap.scrollTop = topWas;
-    const open = sel.join(', '), g = grow;
-    if (open || g) fold(near((el, i) => [...(open ? el.querySelectorAll(open) : []), ...(g ? g(el, i) : [])]), false);
-    if (at && idx >= 0 && els[idx]) wrap.scrollTop += els[idx].getBoundingClientRect().top - at.top;   // lines above changed height: keep the page still
+    if (sel || grow) fold(near((el, i) => [...(sel ? el.querySelectorAll(sel) : []), ...(grow ? grow(el, i) : [])]), false);
+    curScroll = topWas;
+    if (pinned && idx >= 0 && els[idx]) { geoEl = els[idx]; follow(); geoY = centerY(geoEl); geoUntil = performance.now() + 900; }   // lines above changed height: keep the page still
+    wrap.scrollTop = curScroll;
   }
-  const FOLD = 340, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let shown = {}, foldTimer = 0, closing = false, lockUntil = 0, grow = null, trNew = false;
+  const FOLD = 340, ROM = '.ly-r, .ly-u small', TRN = '.ly-tr', calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const folding = new Map();                                  // part being closed -> its animations
+  let shown = {}, inner = [], footBuilt = '', foldTimer = 0, lockUntil = 0, grow = null, trNew = false;
+  const still = () => { box.classList.add('snap'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('snap'))); };   // no transitions for one frame
   // Only lines around the visible part move; the rest change at once off screen.
   function near(pick) {
     const v = wrap.getBoundingClientRect(), out = [];
@@ -238,15 +269,14 @@
     return out;
   }
   function fold(list, shut) {
-    if (!list.length) return false;
+    if (!list.length) return [];
     const m = list.map((el) => { const c = getComputedStyle(el); return { el, o: c.opacity, h: el.offsetHeight + 'px', w: el.offsetWidth + 'px', mt: c.marginTop, mb: c.marginBottom, sm: el.tagName === 'SMALL' }; });
-    m.forEach(({ el, o, h, w, mt, mb, sm }) => {
+    lock(shut ? FOLD : 460);
+    return m.map(({ el, o, h, w, mt, mb, sm }) => {
       const a0 = Object.assign({ height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, sm ? { width: '0px' } : {});
       const a1 = Object.assign({ height: h, opacity: o, marginTop: mt, marginBottom: mb, overflow: 'hidden' }, sm ? { width: w } : {});
-      el.animate(shut ? [a1, a0] : [a0, a1], { duration: shut ? FOLD : 460, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: shut ? 'forwards' : 'none' });
+      return el.animate(shut ? [a1, a0] : [a0, a1], { duration: shut ? FOLD : 460, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: shut ? 'forwards' : 'none' });
     });
-    lockUntil = performance.now() + (shut ? FOLD : 460) + 60;   // the current line keeps its place while its neighbours open
-    return true;
   }
 
   // ---------- per-frame engine ----------
@@ -300,7 +330,16 @@
     });
   }
 
-  let geoEl = null, geoUntil = 0, geoY = 0, setY = -1;
+  let geoEl = null, geoUntil = 0, geoY = 0, geoT = 0, setY = -1, pinRaf = 0;
+  // During a fold the page moves with the current line, so its text stays put. On every screen frame: the shared loop may run slower than the fold.
+  function follow() { const top = geoEl.offsetTop; curScroll += top - geoT; geoT = top; }
+  function pin(now) {
+    pinRaf = 0; if (!visible || now >= lockUntil) return;
+    if (geoEl && geoEl === els[idx] && now >= userUntil) { follow(); wrap.scrollTop = curScroll; setY = curScroll; }
+    pinRaf = requestAnimationFrame(pin);
+  }
+  function lock(ms) { lockUntil = performance.now() + ms + 60; if (!pinRaf) pinRaf = requestAnimationFrame(pin); }   // the current line keeps its place while its neighbours open
+  const centerY = (el) => Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38);
   const reread = new ResizeObserver(() => { geoUntil = performance.now() + 900; }); reread.observe(box); reread.observe(wrap);
   // Frames come from the shared MH.frame loop (rate = Settings > Frame rate, lowered on Balanced/Lite); it stops while hidden.
   const loop = MH.frame.on('lyrics', (ms, now) => tick(now, Math.min(0.05, ms / 1000 || 0.016)));
@@ -312,22 +351,20 @@
     paint(est, false);
     const live = L.sync !== 'plain' && L.items.length && idx >= 0, el = live && els[idx];
     // Positions only change around a line change, a fold or a resize; reading them every frame would force a layout.
-    if (el !== geoEl) { geoEl = el; geoUntil = now + 900; }
-    if (el && (now < geoUntil || now < lockUntil || snap)) geoY = Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38);
+    if (el !== geoEl) { geoEl = el; geoUntil = now + 900; if (el) geoT = el.offsetTop; }
+    if (el && (now < geoUntil || now < lockUntil || snap)) { if (now < lockUntil) follow(); else geoT = el.offsetTop; geoY = centerY(el); }
     const target = el ? geoY : 0;
     const away = !!el && now < userUntil && Math.abs(target - wrap.scrollTop) > 90;
     if (away !== pillOn) { pillOn = away; pill.classList.toggle('on', away); }
     const free = now < userUntil; if (free !== freeOn) { freeOn = free; box.classList.toggle('free', free); }
     if (!el || now < userUntil) { curScroll = wrap.scrollTop; setY = -1; return; }
-    if (now < lockUntil) snap = true;
     curScroll = snap ? target : curScroll + (target - curScroll) * (1 - Math.exp(-dt * 5.5 * L.cfg('speed') / 100));
     if (Math.abs(target - curScroll) < 0.3) curScroll = target;
     snap = false; if (curScroll !== setY) { wrap.scrollTop = curScroll; setY = curScroll; }
   }
 
   const jump = () => {                                        // seek: no transitions for one frame, scroll snaps
-    est = a.currentTime; snap = true; userUntil = 0; box.classList.add('snap');
-    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('snap')));
+    est = a.currentTime; snap = true; userUntil = 0; still();
     if (L.items.length) paint(est, true);
   };
   a.addEventListener('seeked', () => { if (visible) jump(); });
@@ -526,11 +563,11 @@
     const ok = L.status === 'ok' && L.items.length;
     const items = [];
     if (line && line.text) items.push({ label: 'Copy line', fn: () => copy(line.text, 'Line copied') });
-    if (ok) items.push({ label: 'Copy all lyrics', fn: () => copy(allText(), 'Lyrics copied') });
+    if (ok) items.push({ label: 'Copy all lyrics', fn: () => copy(allText(), 'Lyrics copied') }, { label: 'Share lyric card...', fn: () => MH.lyricCard(line) });
     items.push({ label: ok ? 'Replace lyrics...' : 'Add lyrics...', fn: addLyrics }, { label: 'Try another source', fn: nextSource }, 'sep', { label: 'Report wrong lyrics', fn: report });
     return items;
   }
-  L.actionItems = actionItems;
+  L.actionItems = actionItems; L.romanOf = roman_of; L.trOf = tr_of;
   const menu = (line, x, y, anchor) => MH.menu(actionItems(line), x, y, anchor);
   moreBtn.addEventListener('click', () => L.openProps && L.openProps(moreBtn));
   srcBtn.addEventListener('click', () => L.openSources && L.openSources(srcBtn));

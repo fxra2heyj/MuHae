@@ -8,7 +8,6 @@
 .mini-cv:hover .cv-fs, .cv-fs:focus-visible { opacity: 1; }
 .mini-cv:hover .cv-fs .ic, .cv-fs:focus-visible .ic { transform: none; }
 .cv-fs:active .ic { transform: scale(.88); }
-.cv-fs:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 @media (hover: none), (pointer: coarse) { .cv-fs { opacity: .55; background: rgba(0, 0, 0, .2); } .cv-fs .ic { transform: none; } }
 html[data-fx="lite"] .cv-fs .ic { transition: none; transform: none; }
 
@@ -30,7 +29,6 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 .lp-grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 4; cursor: ew-resize; touch-action: none; }
 .lp-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .5); opacity: 0; transition: opacity var(--d2, .2s); }
 .lp-grip:hover::after, .lp-grip:focus-visible::after, .lp.rs .lp-grip::after { opacity: 1; }
-.lp-grip:focus-visible { outline: 0; }
 .lp-head { display: flex; align-items: center; gap: 4px; padding: 14px 10px 8px 16px; flex: none; }
 .lp-head .cv { width: 42px; height: 42px; border-radius: 6px; flex: none; margin-right: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 .lp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }

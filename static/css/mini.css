@@ -30,7 +30,6 @@
 .mini .ib .ic { width: 18px; height: 18px; }
 .mini[data-compact] .ib .ic { width: 16px; height: 16px; }
 .mini .ib:hover { color: var(--tx); background: rgba(255, 255, 255, .1); }
-.mini .ib:focus-visible, .mini .mini-tm:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 1px; }
 .mini .ib.play { width: calc(var(--mi) + 8px); height: calc(var(--mi) + 8px); margin: 0 2px; background: #fff; color: #111; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
 .mini .ib.play:hover { background: #fff; transform: scale(1.06); }
 .mini .ib.play .ic { width: 20px; height: 20px; }
@@ -77,7 +76,6 @@ body.is-playing .mini[data-pulse] .mini-eq { display: flex; }
 #miniCur { text-align: left; } #miniDur { text-align: right; cursor: pointer; } #miniDur:hover { color: var(--tx); }
 .mini-scrub { flex: 1; height: 3px; background: rgba(255, 255, 255, .16); overflow: visible; --p: 0; }
 .mini-scrub:hover, .mini-scrub.drag, .mini-scrub:focus-visible { height: 5px; }
-.mini-scrub:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 3px; }
 .mini-scrub .buf { position: absolute; inset: 0; border-radius: 3px; background: rgba(255, 255, 255, .2); transform-origin: left; transform: scaleX(0); transition: transform .3s; }
 .mini-scrub .fill { background: #fff; }
 .mini[data-tint] .mini-scrub .fill { background: color-mix(in srgb, rgb(var(--ma)) 55%, #fff); }

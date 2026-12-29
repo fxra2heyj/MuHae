@@ -279,7 +279,7 @@
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
   const PAUSED = 0.88;
-  let closing = false, prog = 0, vel = 0, target = 0, raf = 0, geo = null, waiters = [];
+  let closing = false, prog = 0, vel = 0, target = 0, landed = false, raf = 0, geo = null, waiters = [];
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   // outline + lift of the growing capsule (clip-path cuts off the sheet's own border and shadow)
   const rim = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'fs-rim', hidden: true }));
@@ -299,7 +299,7 @@
     fsCover.style.scale = '';
   }
   function apply(p) {
-    const q = clamp01(p);
+    const q = landed ? 1 : clamp01(p);   // once the sheet fills the window it stays full: only the cover and the content bounce
     if (MH.lite() || !geo) { fs.style.opacity = q; return; }
     const g = geo, ip = 1 - q;
     // size and x lead y, so the cover drops into the thumb from above instead of sweeping over the mini bar controls
@@ -313,15 +313,15 @@
     if (g.has) miniCover.style.visibility = 'hidden';   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot adds a small swell.
     // Both are gone at p = 0, so the close lands exactly on the thumb.
-    const over = Math.max(0, p - 1), rest = document.body.classList.contains('is-playing') ? 1 : PAUSED;
-    const f = (1 - (1 - rest) * (1 - ix)) * (1 + over * 0.6), pad = g.w * sc * (1 - f) / 2;
+    const over = landed ? p - 1 : 0, rest = document.body.classList.contains('is-playing') ? 1 : PAUSED;
+    const f = (1 - (1 - rest) * (1 - ix)) * (1 + over * 0.7), pad = g.w * sc * (1 - f) / 2;
     fsCover.style.transformOrigin = '0 0'; fsCover.style.scale = '1';
     fsCover.style.transform = `translate3d(${g.dx * ix + pad}px,${g.dy * iy + pad}px,0) scale(${sc * f})`;
     fsCover.style.borderRadius = `${(g.cr * ix + 14 * f * (1 - ix)) / (sc * f)}px`;
     const out = target === 0;   // collapse: content is gone within the first ~40ms; open: it lands once the sheet is ~40% grown
     kidsEls().forEach((el, i) => {
       const e = out ? clamp01((q - 0.6) / 0.4) : 1 - Math.pow(1 - clamp01((q - 0.4 - i * 0.03) / 0.45), 3);
-      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14 - over * 120}px,0)`;
+      el.style.opacity = e; el.style.transform = `translate3d(0,${(1 - e) * 14 - over * (el.classList.contains('fs-top') ? 40 : 120)}px,0)`;
     });
   }
   function finish() {
@@ -330,23 +330,25 @@
     document.body.classList.remove('fs-morph');
     if (!target) {
       fs.hidden = true; document.body.classList.remove('fs-open'); closing = false; MH.panel.fsClosed();
+      if (!MH.lite() && !matchMedia('(prefers-reduced-motion: reduce)').matches) miniCover.animate([{ scale: 1 }, { scale: 0.93, offset: 0.25 }, { scale: 1.03, offset: 0.65 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });   // the cover lands on the bar
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
     waiters.splice(0).forEach((r) => r());
   }
   const morph = MH.frame.on('morph', (ms) => stepFrame(Math.min(0.05, ms / 1000 || 0.016)));   // spring runs at the Frame rate setting
   function stepFrame(dt) {
-    // open: slightly under-damped (about 4% overshoot, shown by the cover and controls); close: critically damped, so it never passes the thumb. Balanced is snappier.
+    // open: a soft spring (about 11% overshoot, shown by the cover and controls); close: critically damped, so it never passes the thumb. Balanced is snappier.
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
-    const k = (target ? 170 : 200) * bal, c = 2 * Math.sqrt(k) * (target ? 0.72 : 1), n = Math.ceil(dt * 240), h = dt / n;
+    const k = (target ? 50 : 130) * bal, c = 2 * Math.sqrt(k) * (target ? 0.57 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
+    if (target && prog >= 1) landed = true;
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
     apply(prog);
   }
   addEventListener('resize', () => { if (raf) { measure(); apply(prog); } });   // re-measure mid-flight only
   function go(to) {
-    target = to;
+    target = to; landed = false;
     if (!raf) { measure(); apply(prog); raf = 1; morph.start(); }
     return new Promise((r) => waiters.push(r));
   }

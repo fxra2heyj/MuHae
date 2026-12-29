@@ -373,6 +373,140 @@ def _style(hwnd: int, shadow: bool = True) -> None:
         pass
 
 
+class _THUMBBUTTON(ctypes.Structure):
+    _fields_ = [("mask", ctypes.c_uint), ("id", ctypes.c_uint), ("bitmap", ctypes.c_uint), ("icon", ctypes.c_void_p),
+                ("tip", ctypes.c_wchar * 260), ("flags", ctypes.c_uint)]
+
+
+_THUMB_KEYS = ("prev", "play_pause", "next")
+_thumb: dict = {"icons": {}, "list": None, "shown": None}
+
+
+def _thumb_icon(kind: str, light: bool) -> int:
+    """HICON of a transport glyph: dark on a light taskbar, white on a dark one."""
+    if (kind, light) not in _thumb["icons"]:
+        import io
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (128, 128))
+        d, c = ImageDraw.Draw(im), (28, 28, 30, 255) if light else (255, 255, 255, 255)
+        if kind == "pause":
+            d.rounded_rectangle((32, 24, 54, 104), 7, fill=c)
+            d.rounded_rectangle((74, 24, 96, 104), 7, fill=c)
+        elif kind == "play":
+            d.polygon(((38, 20), (106, 64), (38, 108)), fill=c)
+        else:
+            d.polygon(((20, 26), (80, 64), (20, 102)), fill=c)
+            d.rounded_rectangle((86, 26, 102, 102), 6, fill=c)
+            if kind == "prev":
+                im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        b = io.BytesIO()
+        im.resize((32, 32), Image.Resampling.LANCZOS).save(b, "PNG")
+        make = ctypes.windll.user32.CreateIconFromResourceEx
+        make.restype = ctypes.c_void_p
+        _thumb["icons"][kind, light] = make(b.getvalue(), len(b.getvalue()), 1, 0x30000, 32, 32, 0)
+    return _thumb["icons"][kind, light]
+
+
+def _light_taskbar() -> bool:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return bool(winreg.QueryValueEx(k, "SystemUsesLightTheme")[0])
+    except OSError:
+        return False
+
+
+def _thumb_buttons(add: bool = False) -> None:
+    """Previous / play / next under the taskbar thumbnail. UI thread only. `add` after Windows (re)created the taskbar button."""
+    playing, ready = bool(_state and _state.get("playing")), bool(_state and _state.get("title"))
+    want = (playing, ready, _light_taskbar())
+    if not add and want == _thumb["shown"]:
+        return
+    ole = ctypes.windll.ole32
+    if not _thumb["list"]:
+        def guid(text):
+            g = (ctypes.c_byte * 16)()
+            ole.CLSIDFromString(text, g)
+            return g
+        ptr = ctypes.c_void_p()
+        if ole.CoCreateInstance(guid("{56FDF344-FD6D-11D0-958A-006097C9A090}"), None, 1, guid("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}"), ctypes.byref(ptr)) or not ptr:
+            return
+        _thumb["list"] = ptr
+        ctypes.WINFUNCTYPE(ctypes.c_long)(3, "HrInit")(ptr)
+    buttons = (_THUMBBUTTON * 3)()
+    for i, (b, kind, tip) in enumerate(zip(buttons, ("prev", "pause" if playing else "play", "next"), ("Previous", "Pause" if playing else "Play", "Next"))):
+        b.mask, b.id, b.icon, b.tip, b.flags = 0x2 | 0x4 | 0x8, i, _thumb_icon(kind, want[2]), tip, 0 if ready else 1      # icon | tooltip | flags; 1 = disabled
+    put = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p)
+    hr = put(15, "ThumbBarAddButtons")(_thumb["list"], _hwnd(), 3, buttons) if add else 0
+    if not add or hr:
+        hr = put(16, "ThumbBarUpdateButtons")(_thumb["list"], _hwnd(), 3, buttons)
+    _thumb["shown"] = None if hr else want
+
+
+def _thumb_sync() -> None:
+    from System import Action
+    if _SUBCLASS:
+        _window.native.BeginInvoke(Action(_thumb_buttons))
+
+
+def _thumb_click(key: str) -> None:
+    global _state, _state_at
+    PopupApi()._run(key)
+    time.sleep(0.2)
+    _state, _state_at = _read_state(), time.time()
+    _thumb_sync()
+
+
+_SUBCLASS = None        # keeps the ctypes callback alive
+
+
+def _native_frame() -> None:
+    """Windows only animates minimize / maximize / restore for windows with a caption, so give the window one and hide it (no non-client area)."""
+    global _SUBCLASS
+    from System import Action
+    user32, com = ctypes.windll.user32, ctypes.windll.comctl32
+    ptr = ctypes.c_ssize_t
+    proc_t = ctypes.WINFUNCTYPE(ptr, ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ptr, ctypes.c_size_t, ctypes.c_size_t)
+    com.DefSubclassProc.argtypes, com.DefSubclassProc.restype = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ptr], ptr
+    com.SetWindowSubclass.argtypes = [ctypes.c_void_p, proc_t, ctypes.c_size_t, ctypes.c_size_t]
+    user32.MonitorFromRect.restype = ctypes.c_void_p
+    created = user32.RegisterWindowMessageW("TaskbarButtonCreated")      # also sent again after a hide / show and when Explorer restarts
+
+    def proc(hwnd, msg, wp, lp, _id, _data):
+        try:
+            if msg == 0x83 and wp:                       # WM_NCCALCSIZE
+                if user32.IsZoomed(ctypes.c_void_p(hwnd)):      # a maximized captioned window hangs over the screen edges
+                    rc, mi = ctypes.wintypes.RECT.from_address(lp), _MONINFO()
+                    mi.cb = ctypes.sizeof(mi)
+                    if user32.GetMonitorInfoW(ctypes.c_void_p(user32.MonitorFromRect(ctypes.byref(rc), 2)), ctypes.byref(mi)):
+                        rc.left, rc.top, rc.right, rc.bottom = mi.work.left, mi.work.top, mi.work.right, mi.work.bottom
+                return 0
+            if msg == 0x13:                              # WM_QUERYOPEN: page visible before the restore animation, not after it
+                _wv_visible(_window, True)
+            if msg == created:
+                _thumb_buttons(add=True)
+            elif msg == 0x111 and (wp >> 16) & 0xFFFF == 0x1800 and wp & 0xFFFF < 3:      # WM_COMMAND, THBN_CLICKED
+                threading.Thread(target=_thumb_click, args=(_THUMB_KEYS[wp & 0xFFFF],), daemon=True).start()      # not here: the page answers on this thread
+                return 0
+        except Exception as e:
+            print("window frame:", e)
+        return com.DefSubclassProc(hwnd, msg, wp, lp)
+
+    def apply():
+        global _SUBCLASS
+        hwnd = _hwnd()
+        cb = proc_t(proc)
+        if com.SetWindowSubclass(hwnd, cb, 1, 0):
+            _SUBCLASS = cb
+            user32.SetWindowLongW(hwnd, -16, user32.GetWindowLongW(hwnd, -16) | 0x00CF0000)    # WS_OVERLAPPEDWINDOW
+            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0037)      # NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | FRAMECHANGED
+            try:
+                _thumb_buttons(add=True)
+            except Exception as e:
+                print("Taskbar buttons not added:", e)
+    _window.native.Invoke(Action(apply))
+
+
 class _BLURBEHIND(ctypes.Structure):
     _fields_ = [("flags", ctypes.c_ulong), ("enable", ctypes.c_int), ("rgn", ctypes.c_void_p), ("maximized", ctypes.c_int)]
 
@@ -399,17 +533,16 @@ def _see_through(win) -> None:
 
 
 def _repaint() -> None:
-    """WebView2 pada jendela tanpa bingkai bisa kosong setelah minimize/restore: paksa ukuran dihitung ulang."""
+    """WebView2 can stay black after minimize / restore: nudge the page inside the window (not the window itself, that would cut the animation)."""
     try:
-        hwnd = _hwnd()
-        user32 = ctypes.windll.user32
-        r = ctypes.wintypes.RECT()
-        user32.GetWindowRect(hwnd, ctypes.byref(r))
-        x, y, w, h = r.left, r.top, r.right - r.left, r.bottom - r.top
-        flags = 0x0004 | 0x0010                          # NOZORDER | NOACTIVATE
-        user32.SetWindowPos(hwnd, 0, x, y, w + 1, h, flags)
-        time.sleep(0.04)
-        user32.SetWindowPos(hwnd, 0, x, y, w, h, flags)
+        from System import Action
+        from System.Windows.Forms import Padding
+        form = _window.native
+
+        def nudge():
+            form.Padding = Padding(0, 0, 0, 1)
+            form.Padding = Padding(0)
+        form.Invoke(Action(nudge))
         _window.evaluate_js("window.dispatchEvent(new Event('resize'))")
     except Exception:
         pass
@@ -433,7 +566,7 @@ def _wv_visible(win, on: bool) -> None:
         def apply():
             c = wv.GetType().GetField("_coreWebView2Controller", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(wv)
             if c is not None:
-                c.IsVisible = on
+                c.IsVisible = _wv_vis.get(id(win), on)      # the latest wish: a restore may overtake a queued "hide"
         win.native.Invoke(Action(apply))
     except Exception as e:
         _wv_vis.pop(id(win), None)
@@ -571,7 +704,8 @@ def _show() -> None:
     if _window:
         _wv_visible(_window, True)
         _window.show()
-        _window.restore()
+        if ctypes.windll.user32.IsIconic(_hwnd()):
+            ctypes.windll.user32.ShowWindow(_hwnd(), 9)      # SW_RESTORE: back to maximized if it was
         threading.Thread(target=lambda: (time.sleep(0.2), _repaint()), daemon=True).start()
 
 
@@ -697,7 +831,7 @@ POPUP_HTML = """<!doctype html><meta charset="utf-8"><style>
 .bgimg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(30px) saturate(1.6);opacity:.45}
 .bgtint{position:absolute;inset:0;background:linear-gradient(170deg,rgba(var(--c1),.5) 0%,rgba(var(--deep),.86) 55%,rgba(var(--deep),.94) 100%);transition:background .6s}
 .m>*:not(.bgimg):not(.bgtint){position:relative;z-index:2}
-button{all:unset;box-sizing:border-box;cursor:default;display:grid;place-items:center;border-radius:8px;transition:background .12s}button:hover{background:rgba(255,255,255,.12)}button:active{background:rgba(255,255,255,.2)}button:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+button{all:unset;box-sizing:border-box;cursor:default;display:grid;place-items:center;border-radius:8px;transition:background .12s}button:hover{background:rgba(255,255,255,.12)}button:active{background:rgba(255,255,255,.2)}.it:focus-visible{background:rgba(255,255,255,.12)}
 svg{width:16px;height:16px;flex:none}
 .np{display:flex;gap:10px;align-items:center;padding:4px 2px 4px 4px}.cv{width:42px;height:42px;border-radius:9px;corner-shape:superellipse(1.4);background:rgba(255,255,255,.1) center/cover;flex:none;display:grid;place-items:center;color:rgba(255,255,255,.5)}.cv.has svg{display:none}
 .t{min-width:0;flex:1}.t b,.t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t b{font-weight:600}.t span{font-size:12px;color:rgba(255,255,255,.6);margin-top:1px}
@@ -930,7 +1064,7 @@ def _watch_state() -> None:
     global _state, _state_at
     last_key, ticks = None, 0
     while not _quitting:
-        time.sleep(1.0 if _win_shown(_hwnd()) else 3.0)    # tray-hidden: the tooltip/toast only need a slow refresh
+        time.sleep(1.0 if ctypes.windll.user32.IsWindowVisible(_hwnd()) else 3.0)    # tray-hidden: the tooltip/toast only need a slow refresh
         ticks += 1
         if not _window or not _hwnd() or _server_error:
             continue
@@ -943,6 +1077,7 @@ def _watch_state() -> None:
             _window.set_title(f"{label} - MuHae" if label and playing else "MuHae")
             if _tray:
                 _tray.title = (label or "MuHae")[:120]
+            _thumb_sync()
         except Exception:
             pass
         if key != last_key:
@@ -1143,6 +1278,7 @@ def _set_icon() -> None:
     try:
         user32 = ctypes.windll.user32
         hwnd = _hwnd()
+        _native_frame()
         _style(hwnd)
         user32.SetPropW(hwnd, MAIN_PROP, 1)                          # title-independent lookup for the single-instance check
         for kind, size in ((1, 32), (0, 16)):           # ICON_BIG, ICON_SMALL
@@ -1210,6 +1346,7 @@ def main() -> None:
         traceback.print_exc()
     threading.Thread(target=_boot, args=(True,), daemon=True).start()      # the server starts while the window is still being created
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+    webview.settings["ALLOW_DOWNLOADS"] = True      # lyric card and settings export: opens a Save As dialog
     _window = webview.create_window(
         "MuHae", html=_splash("Starting MuHae", "starting the backend..."), js_api=Api(),
         width=1280, height=820, min_size=(MIN_W, MIN_H), frameless=True, easy_drag=False,

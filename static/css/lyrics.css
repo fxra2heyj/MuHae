@@ -7,7 +7,6 @@
 .ly-off .chip:first-child { border-radius: 999px 0 0 999px; } .ly-off .chip:last-child { border-radius: 0 999px 999px 0; } .ly-off .chip:not(:first-child):not(:last-child) { border-radius: 0; }
 .ly-off.nz #lyOffV { background: rgba(255, 255, 255, .92); color: #000; }
 .chip.on { background: rgba(255, 255, 255, .92); color: #000; }
-.chip:focus-visible, .ly-btn:focus-visible { outline: 2px solid rgba(255, 255, 255, .8); outline-offset: 2px; }
 
 /* alignment (RTL lines are always laid out from the right) */
 .ly .ly-line[dir="rtl"] { transform-origin: right center; }

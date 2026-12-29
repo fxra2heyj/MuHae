@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 input { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
 b { font-weight: 600; }
-:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; border-radius: 8px; }
+*:focus, *:focus-visible { outline: 0 !important; }   /* no focus ring on Tab / Shift: the owner's choice */
 ::selection { background: rgba(var(--ac-rgb), .35); }
 * { scrollbar-width: none; scrollbar-gutter: auto; } *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pywebview-drag-region { -webkit-app-region: drag; app-region: drag; }
@@ -434,7 +434,7 @@ a.srow, .srow { transition: background var(--d2), transform var(--d2) var(--e-st
 .srow .chev { transition: transform var(--d3) var(--e-emph), opacity var(--d2); } a.srow:hover .chev { transform: translateX(3px); opacity: 1; }
 .searchbox { transition: border-color var(--d2), background var(--d2), box-shadow var(--d3) var(--e-std); }
 .searchbox:focus-within { box-shadow: 0 0 0 4px rgba(255, 255, 255, .06); }
-.field, .sel { transition: border-color var(--d2), background var(--d2), box-shadow var(--d2); } .field:focus, .sel:focus-visible { box-shadow: 0 0 0 3px rgba(var(--ac-rgb), .25); }
+.field, .sel { transition: border-color var(--d2), background var(--d2), box-shadow var(--d2); } .field:focus { box-shadow: 0 0 0 3px rgba(var(--ac-rgb), .25); }
 img.cv { transition: opacity var(--d3) var(--e-std), transform var(--d4) var(--e-emph); }
 
 /* playing-row equalizer (bars freeze while paused) */
@@ -707,7 +707,6 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 .q-row .q-t { min-width: 0; } .q-row .q-t b, .q-row .q-t span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-row .q-t span { display: block; }
 .q-d { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .5); }
-.q-row:focus-visible, .q-fold:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -2px; }
 .q-row:focus-within .ib { opacity: 1; }
 .q-row.dragging { opacity: .35; }
 .q-row.drop-before { box-shadow: 0 -2px 0 0 var(--ac, #fa2d48); } .q-row.drop-after { box-shadow: 0 2px 0 0 var(--ac, #fa2d48); }

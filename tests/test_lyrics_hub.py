@@ -149,6 +149,15 @@ def test_health_record_roundtrip():
     assert s["status"] == "error" and s["err"] == "HTTP 403" and s["ok"] == 1 and s["fail"] == 1
 
 
+def test_refused_translation_is_not_repeated_line_by_line():
+    asked, gtx, cache = [], h._gtx, h._tr_cache
+    h._gtx, h._tr_cache = lambda texts, lang: asked.append(texts) or [], dict
+    try:
+        assert h.translate_lines(["\u3042%d" % i for i in range(90)], "en") == [""] * 90 and len(asked) == 1
+    finally:
+        h._gtx, h._tr_cache = gtx, cache
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

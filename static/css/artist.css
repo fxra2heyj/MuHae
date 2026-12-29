@@ -1,7 +1,6 @@
 /* Links, cover-tinted pages (artist / album / playlist), artist hero, playlist covers. Loaded after app.css. */
 .lk { color: inherit; border-radius: 3px; cursor: pointer; text-decoration: none; }
 .lk:hover { text-decoration: underline; text-underline-offset: 2px; }
-.lk:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; text-decoration: none; }
 .mini-txt .lk { display: inline; }
 
 /* the content area (not the sidebar) takes the page colour; registered colours cross-fade between pages */
