@@ -1,0 +1,13 @@
+/* Liquid glass: fs surfaces (base material: glass.css) */
+/* Full screen: the cover behind is already a soft blur, so there is nothing a lens could bend. The controls are drops made of light only: no backdrop-filter, no cost while
+   the background drifts, and nothing that could pop when the open / close flight (which cuts a backdrop-filter off) ends. */
+html.lg-on .fs { --film: linear-gradient(160deg, rgba(255, 255, 255, calc(var(--gk-hl, 1) * .24)), rgba(255, 255, 255, calc(var(--gk-hl, 1) * .06)) 55%, rgba(255, 255, 255, calc(var(--gk-hl, 1) * .15)));
+  --film-sh: var(--lg-rim), 0 4px 14px rgba(0, 0, 0, calc(var(--gk-sh, 1) * .16)); }
+html.lg-on :is(#fsClose, #fsLike, #fsMore, #fLyrics, #fQueue, #fOpts, .fs .sleep-chip, .fs .q-auto, .fs .ly-tools, .fs .q-tools) { background: var(--film); box-shadow: var(--film-sh); }
+html.lg-on .fs :is(.ly-tools, .q-tools) { border-radius: 999px; }
+html.lg-on .fs .ib:not(.on, :hover, .fs-ctl *) { color: rgba(255, 255, 255, .86); }
+html.lg-on :is(#fLyrics, #fQueue).on { background: linear-gradient(160deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .22) 55%, rgba(255, 255, 255, .36)); }
+/* mute + volume share one capsule, drawn around them so nothing moves */
+html.lg-on .fs-top .vol { position: relative; isolation: isolate; }
+html.lg-on .fs-top .vol::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px 0 0; border-radius: 999px; background: var(--film); box-shadow: var(--film-sh); }
+html.lg-on :is(#fVol, #fVocal)::-webkit-slider-thumb { background: var(--bead); box-shadow: var(--bead-sh); }

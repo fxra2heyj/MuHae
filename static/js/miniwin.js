@@ -8,11 +8,11 @@
   const post = () => {
     queued = false; if (!on) return;
     const s = window.MuHae.state();
-    sent = { ...s, id: P.cur ? P.cur.id : '', cover: MH.thumb(s.cover, 400), solid: document.body.style.getPropertyValue('--solid'), t: a.currentTime || 0, d: dur(), busy: !!P.buffering, at: Date.now(), theme: document.documentElement.dataset.theme, lite: MH.lite() };
+    sent = { ...s, id: P.cur ? P.cur.id : '', cover: MH.thumb(s.cover, 400), solid: document.body.style.getPropertyValue('--solid'), t: a.currentTime || 0, d: dur(), busy: !!P.buffering, at: Date.now(), theme: document.documentElement.dataset.theme, lite: MH.lite(), glass: MH.glassMat?.('sheet') };
     ch.postMessage({ state: sent });
   };
   const send = () => { if (on && !queued) { queued = true; queueMicrotask(post); } };
-  ['track', 'state', 'mode', 'like', 'palette', 'settings'].forEach((e) => MH.on(e, send));
+  ['track', 'state', 'mode', 'like', 'palette', 'settings', 'glass'].forEach((e) => MH.on(e, send));
   MH.on('time', () => {   // the mini window runs its own clock: correct it only when it is off (seek, buffering, new length)
     if (on && sent && (Math.abs(sent.t + (sent.playing ? (Date.now() - sent.at) / 1000 : 0) - a.currentTime) > 0.35 || Math.abs(sent.d - dur()) > 0.5)) send();
   });

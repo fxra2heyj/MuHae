@@ -26,11 +26,11 @@
 #fOpts { position: relative; } #fOpts::after { content: ""; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: #fff; scale: 0; transition: scale var(--d2) var(--e-spring); } #fOpts.act::after { scale: 1; }
 
 /* karaoke: laid out at full length, clipped to the mic while off */
-.kara { flex: 0 1 292px; min-width: 0; display: flex; align-items: center; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, .16); clip-path: inset(0 0 0 0 round 17px); transition: clip-path var(--d3) var(--e-spring), background var(--d2); }
+.kara { flex: 0 1 264px; min-width: 32px; display: flex; align-items: center; height: 32px; border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, .16); transition: flex-basis var(--d3) var(--e-emph), background var(--d2); }
 .kara[hidden] { display: none; }
-.kara[data-s="off"] { background: transparent; clip-path: inset(0 calc(100% - 34px) 0 0 round 17px); transition: clip-path var(--d2) var(--e-emph), background var(--d2) 80ms; }
-.kara > .ib { flex: none; }
-.kara-ring { position: absolute; inset: 0; width: 34px; height: 34px; rotate: -90deg; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: 0; transition: opacity var(--d2); }
+.kara[data-s="off"] { flex-basis: 32px; background: transparent; }
+.kara > .ib { flex: none; position: relative; } .ly-tools:has(.kara) { flex-wrap: nowrap; } .ly-tools-r { flex: none; }
+.kara-ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: 0; transition: opacity var(--d2); }
 .kara-ring circle { stroke-dasharray: var(--kp, 0) 100; transition: stroke-dasharray .6s linear; } .kara:is([data-s="download"], [data-s="prepare"]) .kara-ring { opacity: 1; }
 .kara-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 6px; font-size: 12.5px; transition: opacity var(--d2), transform var(--d3) var(--e-spring); } .kara[data-s="off"] .kara-b { opacity: 0; transform: translateX(-16px); }
 .kara-t { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

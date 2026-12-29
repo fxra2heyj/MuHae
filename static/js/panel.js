@@ -57,7 +57,7 @@
     if (st.open) MH.slideIn(fsSide);
     place(); buttons(); MH.syncLy();
     if (t === 'queue') MH.queueEnter();
-    persist();
+    persist(); MH.emit('panel');
   }
   function setOpen(v, t) {
     if (t) st.tab = t;
@@ -84,7 +84,7 @@
   st.fsClosed = () => {
     if (!st.open) return;
     const s = fs.dataset.side; if (s === 'lyrics' || s === 'queue') st.tab = s;
-    place(); buttons(); MH.syncLy(); lp.classList.remove('fsx'); persist(); settle();
+    place(); buttons(); MH.syncLy(); lp.classList.remove('fsx'); persist(); settle(); MH.emit('panel');
     if (st.tab === 'queue') MH.renderQueue();
   };
   $('#lpClose').addEventListener('click', () => { setOpen(false); const b = $(st.tab === 'queue' ? '#mQueue' : '#mLyrics'); b && b.focus({ preventScroll: true }); });
@@ -105,12 +105,12 @@
   // resize by dragging the left edge
   grip.addEventListener('pointerdown', (e) => {
     if (mode() !== 'dock') return;
-    e.preventDefault(); grip.setPointerCapture(e.pointerId); root.classList.add('lp-rs'); lp.classList.add('rs');
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); root.classList.add('lp-rs'); lp.classList.add('rs'); MH.emit('panel');
     let raf = 0, cx = 0;
     const move = (ev) => { cx = ev.clientX; if (!raf) raf = requestAnimationFrame(() => { raf = 0; width = Math.max(MIN, Math.min(maxW(), innerWidth - cx)); layout(); }); };
     const up = () => {
       grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); cancelAnimationFrame(raf); if (cx) width = Math.max(MIN, Math.min(maxW(), innerWidth - cx)); layout();
-      root.classList.remove('lp-rs'); lp.classList.remove('rs'); MH.store.set('lpw', wNow());
+      root.classList.remove('lp-rs'); lp.classList.remove('rs'); MH.emit('panel'); MH.store.set('lpw', wNow());
     };
     grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });

@@ -357,7 +357,7 @@ body.glass-on .mini > :not(canvas) { position: relative; z-index: 1; }
 .gl-note .srow-t span { max-width: 460px; }
 
 /* live glass: lens + blur come from backdrop-filter (set by lg_live.js); this is only the surface finish */
-body.glass-live .mini { background: rgba(255, 255, 255, var(--gl-tint, .07)); border: 1px solid rgba(255, 255, 255, calc(.1 + var(--gl-hl, .5) * .14));
+body.glass-live .mini { -webkit-backdrop-filter: var(--lg-f); backdrop-filter: var(--lg-f); background: rgba(255, 255, 255, var(--gl-tint, .07)); border: 1px solid rgba(255, 255, 255, calc(.1 + var(--gl-hl, .5) * .14));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(var(--gl-hl, .5) * .5)), inset 0 -1px 0 rgba(0, 0, 0, .28), 0 12px 36px rgba(0, 0, 0, calc(var(--gl-sh, .5) * .8)); }
 body.glass-live .mini .ib, body.glass-live .mini-txt b { text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
 
@@ -459,7 +459,9 @@ body.fs-morph .fs, body.fs-morph .fs * { transition: none !important; }   /* the
 .fs-cover .cv { will-change: transform; }
 .bg-layer { transition: opacity 1s var(--e-std), visibility 0s 1s; }
 .bg-layer.on { transition-delay: 0s; }
-.fs-ctl .ib.play { transition: transform var(--d3) var(--e-spring), background var(--d2); } .fs-ctl .ib.play:hover { transform: scale(1.08); } .fs-ctl .ib.play:active { transform: scale(.92); }
+.fs-ctl .ib.play { transition: transform var(--d3) var(--e-spring), background var(--d2); } .fs .fs-ctl .ib:hover:not(:active) { transform: none; }   /* transport: bare icons, nothing changes on hover */
+.fs .fs-ctl .ib:is(.big, .play) { color: #fff; } .fs .fs-ctl .ib:not(.big, .play, .on) { color: rgba(255, 255, 255, .7); }
+ .fs-ctl .ib.play:active { transform: scale(.92); }
 .fs[data-side="lyrics"] .ly-wrap, .fs[data-side="queue"] .q-wrap { animation: fadein var(--d3) var(--e-std) 120ms backwards; }
 .q-wrap.q-enter .q-row { animation: rise var(--d3) var(--e-emph) backwards; animation-delay: calc(var(--i, 0) * 28ms + 120ms); }
 .ly-line { transition: opacity var(--d4) var(--e-std), transform .6s var(--e-emph), filter var(--d4) var(--e-std); }

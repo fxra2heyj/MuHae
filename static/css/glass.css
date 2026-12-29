@@ -1,0 +1,8 @@
+/* Liquid glass surfaces. glass.js puts .lg on every element listed in its table and writes the lens to --lg-f; without liquid glass (switched off, lite, unsupported)
+   nothing here applies and the older look of each element stays. Material: --lg-c tint colour, --lg-a how solid, --lg-hl edge light, --lg-sh shadow. The --gk-* factors come from the user's sliders (glass.js). */
+.lg, html.lg-on { --lg-c: 30, 30, 34; --lg-a: .5; --lg-hl: .5; --lg-sh: .5; }
+.lg.lg.lg { background: linear-gradient(160deg, rgba(255, 255, 255, calc(var(--lg-hl) * var(--gk-hl, 1) * .16)), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, calc(var(--lg-hl) * var(--gk-hl, 1) * .06))), rgba(var(--lg-c), calc(var(--lg-a) * var(--gk-a, 1)));
+  -webkit-backdrop-filter: var(--lg-f, blur(16px) saturate(1.5)); backdrop-filter: var(--lg-f, blur(16px) saturate(1.5)); border-color: rgba(255, 255, 255, calc(.06 + var(--lg-hl) * var(--gk-hl, 1) * .1));
+  box-shadow: var(--lg-rim), 0 14px 44px rgba(0, 0, 0, calc(var(--lg-sh) * var(--gk-sh, 1) * .8)); }
+/* the light comes from the top left and leaves through the bottom right */
+.lg, html.lg-on { --lg-rim: inset 1px 1px 1px -.4px rgba(255, 255, 255, calc(var(--lg-hl) * var(--gk-hl, 1) * .85)), inset -1px -1px 1px -.4px rgba(255, 255, 255, calc(var(--lg-hl) * var(--gk-hl, 1) * .5)), inset 0 0 14px rgba(255, 255, 255, calc(var(--lg-hl) * var(--gk-hl, 1) * .1)); }

@@ -1,0 +1,40 @@
+/* Liquid glass: win surfaces (base material: glass.css) */
+
+/* mini player bar: same rim as every other surface, driven by the user's own sliders, plus a brighter line where the glass bends */
+body.glass-live .mini { --lg-hl: var(--gl-hl, .5); --edge: inset 1px 1px 1px -.4px rgba(255, 255, 255, calc(var(--lg-hl) * 1.1)), inset -1px -1px 1px -.4px rgba(255, 255, 255, calc(var(--lg-hl) * .7));
+  background: linear-gradient(180deg, rgba(255, 255, 255, calc(var(--lg-hl) * .2)), rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, calc(var(--lg-hl) * .07))), linear-gradient(rgba(255, 255, 255, var(--gl-tint, .07)) 0 0), rgba(16, 16, 20, .34); --mu: rgba(255, 255, 255, .84);
+  -webkit-backdrop-filter: var(--lg-f, blur(16px)) brightness(.54); backdrop-filter: var(--lg-f, blur(16px)) brightness(.54);   /* dimmed: white text stays readable over white covers, colours still come through */
+  border-color: rgba(255, 255, 255, calc(.05 + var(--lg-hl) * .14));
+  box-shadow: var(--edge), inset 0 0 12px rgba(255, 255, 255, calc(var(--lg-hl) * .16)), 0 12px 36px rgba(0, 0, 0, calc(var(--gl-sh, .5) * .8)); }
+body.glass-live .mini[data-style="dock"] { border-width: 1px 0 0; box-shadow: inset 0 1px 1px -.4px rgba(255, 255, 255, var(--lg-hl)), inset 0 10px 14px -10px rgba(255, 255, 255, calc(var(--lg-hl) * .3)), 0 -8px 28px rgba(0, 0, 0, calc(var(--gl-sh, .5) * .6)); }
+
+/* glass beads and wells: controls inside another surface, no lens of their own */
+html.lg-on { --bead: linear-gradient(160deg, #fff 30%, #dcdce2); --bead-sh: inset 0 1px 1px #fff, inset 0 -1px 2px rgba(0, 0, 0, .14), 0 1px 5px rgba(0, 0, 0, .4);
+  --well: inset 0 1px 2px rgba(0, 0, 0, .3), inset 0 -1px 0 rgba(255, 255, 255, .1);
+  --lens: linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .07) 60%, rgba(255, 255, 255, .13)); --lens-sh: var(--lg-rim); }
+html.lg-on .mini .ib.play, html.lg-on .mini .ib.play:hover { background: var(--bead); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px rgba(0, 0, 0, .14), 0 3px 12px rgba(0, 0, 0, .34); }
+html.lg-on .mini .ib.on:not(.like), html.lg-on .mini .sleep-chip { background: var(--lens); box-shadow: var(--lens-sh); }
+html.lg-on :is(#mShuffle, #mRepeat).on::after { bottom: 3px; }
+html.lg-on .mini .mini-scrub { box-shadow: var(--well); }
+html.lg-on .mini-scrub::before { background: var(--bead); box-shadow: var(--bead-sh); }
+html.lg-on .mini #mVolIn::-webkit-slider-thumb { background: var(--bead); box-shadow: var(--bead-sh); }
+
+/* switches on a glass panel */
+html.lg-on .lg .switch { box-shadow: var(--well); }
+html.lg-on .lg .switch i { background: var(--bead); box-shadow: var(--bead-sh); }
+
+/* preview on the liquid glass page: a sharp picture, so the bend is easy to see */
+.gl-prev { position: sticky; top: 8px; z-index: 3; height: 190px; margin-bottom: 12px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); user-select: none; }
+.gl-pic { position: absolute; inset: 0; background: radial-gradient(circle at 12% 25%, #ff375f, transparent 42%), radial-gradient(circle at 45% 90%, #ff9f0a, transparent 46%), radial-gradient(circle at 70% 15%, #0a84ff, transparent 48%), radial-gradient(circle at 95% 80%, #30d158, transparent 44%), #5e3bd1; }
+.gl-pic img { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); object-fit: cover; filter: blur(1.5px) saturate(1.3); }
+.gl-pill, .gl-card, .gl-btn { position: absolute; color: #fff; border: 1px solid rgba(255, 255, 255, .14); background: rgba(40, 40, 44, .8); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.gl-pill { left: 24px; top: 65px; width: 190px; height: 60px; border-radius: 30px; display: grid; place-items: center; font-weight: 600; cursor: grab; touch-action: none; transition: scale var(--d3) var(--e-spring); }
+.gl-pill.drag { cursor: grabbing; scale: 1.06; }
+.gl-card { right: 24px; top: 24px; width: 210px; height: 142px; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; }
+.gl-card span { font-size: 12.5px; opacity: .8; }
+.gl-btn { right: 256px; top: 71px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; transition: scale var(--d2) var(--e-spring); }
+.gl-btn:active { scale: .9; }
+.gl-prev .lg-pill { --lg-a: .12; --lg-hl: .8; }
+/* the card shows the real menu material */
+.gl-prev .lg.lg.lg.gl-card { --lg-c: 16, 16, 20; --lg-a: .32; --lg-hl: .75; -webkit-backdrop-filter: var(--lg-f) brightness(.6); backdrop-filter: var(--lg-f) brightness(.6); }
+@media (max-width: 700px) { .gl-card { width: 150px; } .gl-btn { right: 190px; } }

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/css/app.css">
 <link rel="stylesheet" href="/static/css/motion.css">
 <link rel="stylesheet" href="/static/css/miniwin.css">
+<script defer src="/static/js/lg_live.js"></script>
 <script defer src="/static/js/miniwin_view.js"></script>
 </head>
 <body>
@@ -23,7 +24,7 @@
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
 </svg>
 <main class="mw idle" id="card" aria-label="Mini player">
-  <div class="bg" id="bg" aria-hidden="true"></div>
+  <div class="bg" id="bg" aria-hidden="true"></div><div class="glass" id="glass" aria-hidden="true"></div>
   <button class="art" id="art" aria-label="Open MuHae" title="Open MuHae"><svg class="ic"><use href="#i-expand"/></svg></button>
   <div class="col">
     <div class="top"><div class="txt" id="txt"><b id="ti">Nothing playing</b><span id="ar"></span></div>

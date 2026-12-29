@@ -39,6 +39,7 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 
 /* the shared lyrics / queue node while it lives in the panel */
 .lp .fs-side { flex: 1; min-height: 0; display: flex; opacity: 1; pointer-events: auto; transition: none; padding: 0 4px 0 14px; }
+.lp .kara { display: none; }
 .lp .side-head { justify-content: flex-start; padding: 2px 8px 8px 0; }
 .lp .ly-tools { justify-content: flex-start; gap: 5px; }
 .lp #lyOnly, .lp #lyMinus, .lp #lyPlus { display: none; }

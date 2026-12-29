@@ -201,7 +201,7 @@
     { t: 'Welcome to MuHae', b: () => '<p><b>Your music, your experience.</b></p><p>YouTube Music on your desktop, with synced lyrics and a look you can make your own. Search a song and press play, no account needed.</p>' },
     { t: 'Sign in with Google (optional)', b: () => `<p>Sign in to see your playlists, likes and albums. You can skip this and do it later from Settings.</p><button class="btn primary" id="wGoogle">${ic('google')}Sign in with Google</button>` },
     { t: 'Pick your look', b: () => `<div class="wseg" role="group" aria-label="Theme"><button class="btn ${S.theme !== 'black' ? 'sel' : ''}" data-th="gray" aria-pressed="${S.theme !== 'black'}">Gray</button><button class="btn ${S.theme === 'black' ? 'sel' : ''}" data-th="black" aria-pressed="${S.theme === 'black'}">Black</button></div>
-      <div class="wseg" role="group" aria-label="Glass"><button class="btn ${S.glassOn ? 'sel' : ''}" data-gl="1" aria-pressed="${!!S.glassOn}">Glass on</button><button class="btn ${!S.glassOn ? 'sel' : ''}" data-gl="0" aria-pressed="${!S.glassOn}">Glass off</button></div>` },
+      <div class="wseg" role="group" aria-label="Glass"><button class="btn ${S.glassOn ? 'sel' : ''}" data-gl="1" aria-pressed="${!!S.glassOn}">Glass on</button><button class="btn ${!S.glassOn ? 'sel' : ''}" data-gl="0" aria-pressed="${!S.glassOn}">Glass off</button></div><p>Liquid glass bends the colours behind the player, menus, dialogs and buttons.</p>` },
   ];
   const closeWelcome = () => {
     if (!card) return; const c = card, back = c._back; card = null;

@@ -1,0 +1,30 @@
+/* Liquid glass: chrome surfaces (base material: glass.css). Things that lie on a flat page only get the light of glass (--lens, --bead: glass_win.css), no backdrop-filter. */
+
+/* ---- lenses: round buttons over covers, photos and scrolling content ---- */
+.main.pg-pale .lg { --lg-c: 255, 255, 255; --lg-hl: .9; }
+:is(.car-btn, .card-play, .pg-back, .pg-bar-t, .pg-circ).lg.lg.lg { box-shadow: var(--lg-rim), 0 4px 16px rgba(0, 0, 0, calc(var(--lg-sh) * var(--gk-sh, 1) * .6)); }
+.main:not(.pg-pale) .card-play.lg { --lg-c: 0, 0, 0; --lg-a: .46; --lg-hl: .8; }
+/* every lens in view runs again on each scrolled frame, so only the row / card under the pointer has one; other arrows are plain blur, unseen buttons nothing */
+.car-wrap:not(:hover) .car-btn.lg.lg { -webkit-backdrop-filter: blur(4px) saturate(1.5); backdrop-filter: blur(4px) saturate(1.5); }
+.card:not(:hover, :focus-visible) .card-play.lg.lg, :is(.at-start > .car-btn.l, .at-end > .car-btn.r, .no-scroll > .car-btn).lg.lg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card .card-play.lg { color: var(--tx); }
+html.lg-on .card-play.lg:hover { background: var(--lens), var(--ac); }
+.pg-hero .pg-circ.lg { --lg-a: .26; --lg-hl: .7; }
+.pg-back.lg { --lg-a: .34; --lg-hl: .7; }
+
+/* artist / album title bar: no plate across the page, the back button and the title float as glass over a soft fade of the page colour */
+html.lg-on .pg-bar.solid { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+html.lg-on .pg-bar::before { content: ""; position: absolute; inset: 0 0 -18px; z-index: -1; pointer-events: none; opacity: 0; transition: opacity var(--d2) var(--e-std);
+  background: linear-gradient(color-mix(in srgb, var(--pg-a, #1c1c1e) 90%, transparent) 30%, transparent); }
+html.lg-on .pg-bar.solid::before { opacity: 1; }
+.pg-bar-t.lg { height: 38px; line-height: 36px; padding: 0 16px; border: 1px solid; border-radius: 999px; }
+.pg-bar:not(.solid) .pg-bar-t.lg.lg { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* unseen: a lens at opacity 0 still runs */
+
+/* ---- light only: things on a flat page (not in Settings) ---- */
+html.lg-on .pg .pg-play { background-image: linear-gradient(160deg, rgba(255, 255, 255, .34), transparent 48%, rgba(255, 255, 255, .12)); box-shadow: var(--lg-rim), 0 8px 26px var(--play-sh, rgba(250, 45, 72, .42)); }
+.pg.pale { --play-sh: rgba(0, 0, 0, .25); }
+html.lg-on .page:not(:has(.set-page)) :is(.searchbox, .filter, .chips button, .pg-circ:not(.lg), .btn:not(.primary, .ghost, .sel)) { background-image: var(--lens); box-shadow: var(--lens-sh); }
+html.lg-on .page:not(:has(.set-page)) .searchbox:focus-within { box-shadow: var(--lens-sh), 0 0 0 4px rgba(255, 255, 255, .06); }
+html.lg-on .page:not(:has(.set-page)) :is(.searchbox, .filter) input::placeholder { color: rgba(235, 235, 245, .62); }
+html.lg-on .page:not(:has(.set-page)) .chips button[aria-selected="true"] { background: var(--bead); box-shadow: var(--bead-sh); }
+html.lg-on .cat:not(.sk)::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; box-shadow: var(--lg-rim); }

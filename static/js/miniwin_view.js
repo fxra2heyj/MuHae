@@ -6,7 +6,7 @@
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   const icon = (b, n) => { const u = b.querySelector('use'), h = '#i-' + n; if (u.getAttribute('href') !== h) { u.setAttribute('href', h); b.classList.remove('swap'); void b.offsetWidth; b.classList.add('swap'); } };
-  let s = {}, drag = null, settle = 0, cover = null, timer = 0;
+  let s = {}, lens = null, drag = null, settle = 0, cover = null, timer = 0;
 
   const pos = () => Math.min(s.d || 0, (s.t || 0) + (s.playing && !s.busy ? (Date.now() - s.at) / 1000 : 0));
   function clock() {
@@ -32,6 +32,8 @@
     const has = !!s.title;
     card.classList.toggle('idle', !has); card.classList.toggle('busy', !!s.busy); card.classList.toggle('playing', !!s.playing);
     root.dataset.theme = s.theme || 'gray'; root.classList.toggle('lite', !!s.lite);
+    root.classList.toggle('lg-on', !!s.glass);
+    if (!s.glass) { lens?.destroy(); lens = null; } else if (lens) lens.update(s.glass); else lens = LGLive.attach($('glass'), s.glass);
     if (s.solid) root.style.setProperty('--solid', s.solid);
     if ($('ti').textContent !== (s.title || 'Nothing playing')) { const t = $('txt'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }
     text($('ti'), s.title || 'Nothing playing'); text($('ar'), s.artist || 'Pick a song in MuHae');

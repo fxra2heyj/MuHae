@@ -56,3 +56,14 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 @keyframes wait { to { opacity: .4; } }
 .idle .time { opacity: .45; pointer-events: none; }
 .lite *, .lite *::before, .lite *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+
+/* liquid glass (.lg-on from the main window): a lens over the window's own cover, which is all a web page can see here */
+.glass { display: none; }
+.lg-on .glass { display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: var(--lg-f); backdrop-filter: var(--lg-f);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 44%, rgba(255, 255, 255, .05)); }
+.lg-on .bg img { filter: blur(7px) saturate(1.4) brightness(.62); }
+.lg-on .mw::after { box-shadow: inset 1px 1px 1px -.4px rgba(255, 255, 255, .6), inset -1px -1px 1px -.4px rgba(255, 255, 255, .36), inset 0 0 14px rgba(255, 255, 255, .08); }
+.lg-on .ib.play, .lg-on .ib.play:hover { background: linear-gradient(160deg, #fff 30%, #dcdce2); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px rgba(0, 0, 0, .14), 0 3px 10px rgba(0, 0, 0, .3); }
+.lg-on :is(#shuffle, #repeat).on { background: linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)); box-shadow: inset 1px 1px 1px -.4px rgba(255, 255, 255, .42), inset -1px -1px 1px -.4px rgba(255, 255, 255, .24); }
+.lg-on .time .scrub { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+.lg-on .time .scrub::before { background: linear-gradient(160deg, #fff 30%, #dcdce2); box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .14), 0 1px 5px rgba(0, 0, 0, .4); }

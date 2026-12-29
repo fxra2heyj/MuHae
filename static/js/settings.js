@@ -35,7 +35,7 @@
       { kind: 'range', key: 'crossfade', icon: 'layers', title: 'Crossfade', sum: 'Blend the end of a song into the next one. Off at 0.', min: 0, max: 12, step: 1, unit: 's' },
       { kind: 'link', to: 'eq', icon: 'eq', title: 'Equalizer', get sum() { return MH.fx.eqSummary(); } },
       { kind: 'group', title: 'Karaoke' },
-      { kind: 'karaoke', icon: 'kmic', title: 'Karaoke mode', sum: 'Lowers the lead vocals with an AI model that runs on this PC. Turn it on with the microphone button in full screen.' },
+      { kind: 'karaoke', icon: 'kmic', title: 'Karaoke mode', sum: 'Lowers the lead vocals with an AI model that runs on this PC. Turn it on with the microphone button above the lyrics.' },
       { kind: 'group', title: 'Listening' },
       { kind: 'link', to: 'lyrics', icon: 'lyrics', title: 'Lyrics', get sum() { return MH.lyrics.summary(); } },
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
@@ -55,8 +55,8 @@
       { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Auto follows your display' + (MH.perf ? ' (' + MH.perf.hz + ' Hz)' : '') + '. Higher is smoother but uses more CPU and GPU.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
       { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Switch to lighter visuals automatically while on battery. Hidden windows always idle.' },
       { kind: 'group', title: 'Liquid glass' },
-      { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Live refractive glass on the mini player. Needs Full visuals.' },
-      { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) refreshes after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
+      { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Glass that bends what is behind it, on the mini player, menus, dialogs and buttons. Needs Full visuals.' },
+      { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) redraws the mini player after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
       { kind: 'group', title: 'Album cover' },
       { kind: 'toggle', key: 'coloredBg', icon: 'image', title: 'Colored background in full-screen player', sum: 'Tint the player with the album cover colors.' },
@@ -112,8 +112,7 @@
     if (it.kind === 'rpc') return '<div id="rpcRoot" class="rp-root"></div>';
     if (it.kind === 'link') return `<a class="srow" href="#/settings/${it.to}">${left(it)}${ic('right', 'chev')}</a>`;
     if (it.kind === 'sliders') {
-      const st = MH.glassState ? MH.glassState() : 'off';
-      return `<div class="srow gl-note"><div class="srow-t"><b>Live preview</b><span id="glState">${esc(MH.glassStateText ? MH.glassStateText() : '')} The mini player bar below updates as you drag.</span></div><button class="btn ghost" id="glReset">Reset to defaults</button></div>` +
+      return `</div>${MH.glassPreview()}<div class="slist"><div class="srow gl-note"><div class="srow-t"><b>Live preview</b><span id="glState">${esc(MH.glassStateText())}</span></div><button class="btn ghost" id="glReset">Reset to defaults</button></div>` +
         MH.glassList().map((d) => `<label class="srow slider"><div class="srow-t"><b>${esc(d.label)}</b></div><input type="range" data-g="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${gval(d)}" aria-label="${esc(d.label)}"><output>${gval(d)}</output></label>`).join('');
     }
     let ctl = '';
@@ -186,6 +185,7 @@
       }
     });
     $('#glReset')?.addEventListener('click', () => { S.glass = {}; MH.saveSettings(); MH.emit('glass'); MH.refreshRoute(); });
+    if (arg === 'glass') MH.bindGlassPreview();
     const f = $('#logoFile');
     if (f) {
       f.addEventListener('change', async () => { const url = f.files[0] && await toLogo(f.files[0]).catch(() => null); if (!url) return MH.toast('Could not read that image', 'err'); set('appLogo', url); $('#logoPrev').src = url; });
