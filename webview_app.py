@@ -555,7 +555,8 @@ def _exit() -> None:
     _flush_state()
     try:
         if "muhae.discord_rpc" in sys.modules:       # in-process backend (installed app): drop the Discord presence
-            sys.modules["muhae.discord_rpc"].muhae_rpc.clear_presence()
+            t = threading.Thread(target=sys.modules["muhae.discord_rpc"].muhae_rpc.clear_presence, daemon=True)
+            t.start(); t.join(2)   # Discord may not answer; never keep the app from closing
     except Exception:
         pass
     try:

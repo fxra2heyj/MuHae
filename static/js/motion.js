@@ -12,7 +12,7 @@
   function lookup(t) {
     if (info.has(t.id)) return info.get(t.id);
     const q = new URLSearchParams({ title: t.title || '', artist: t.artist || '', album: t.album || '' });
-    const p = MH.api('/api/muhae/motion?' + q).then((j) => (j && j.found ? j : null));
+    const p = MH.api('/api/muhae/motion?' + q).then((j) => { if (!j || j.success === false) throw new Error('motion lookup failed'); return j.found ? j : null; });
     info.set(t.id, p);
     p.catch(() => info.delete(t.id));
     if (info.size > 60) info.delete(info.keys().next().value);

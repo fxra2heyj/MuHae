@@ -213,6 +213,9 @@ class DiscordIPCClient:
         self._ipc_active = False
         self._asset_cache: Dict[str, str] = {}
         self._lock = threading.RLock()
+        self._q_lock = threading.Lock()
+        self._q_next: Optional[Dict[str, Any]] = None
+        self._q_busy = False
         self._last_track_id: Optional[str] = None
         self._last_playing_state: bool = False
         self._last_sync_time: float = 0
@@ -670,6 +673,28 @@ class DiscordIPCClient:
             if _retry and self._find_and_connect_pipe():
                 return self._send(op, payload, _retry=False)
             return None
+
+    def queue_presence(self, **state: Any) -> None:
+        """update_presence() in the background, newest state wins. Discord can take 20 s to answer; a web request that waits
+        for it holds one of the browser's 6 connections, and a few song changes then block animated covers, lyrics and audio."""
+        with self._q_lock:
+            self._q_next = state
+            if self._q_busy:
+                return
+            self._q_busy = True
+        threading.Thread(target=self._drain_presence, daemon=True).start()
+
+    def _drain_presence(self) -> None:
+        while True:
+            with self._q_lock:
+                state, self._q_next = self._q_next, None
+                if state is None:
+                    self._q_busy = False
+                    return
+            try:
+                self.update_presence(**state)
+            except Exception as e:
+                logger.warning("Discord presence: %s", e)
 
     def update_presence(
         self,

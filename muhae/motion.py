@@ -210,7 +210,7 @@ def _lookup(title: str, artist: str, album: str, storefront: str) -> Optional[di
     root = _catalog("search", {"term": _song_term(title, artist, album), "types": "songs", "limit": 10,
                                "extend": "editorialVideo", "include": "albums"}, storefront)
     if root is None:
-        return None
+        raise ConnectionError("Apple Music did not answer")   # not "no cover": must not be cached
     hits = (((root.get("results") or {}).get("songs") or {}).get("data")) or []
     scored = [(s, h) for h in hits if (s := _score(h, title, artist, album)) is not None and s >= _MIN_SCORE]
     for _, song in sorted(scored, key=lambda x: -x[0]):
@@ -239,17 +239,14 @@ def _art(attrs: dict) -> Optional[str]:
 
 def find_motion_artwork(title: str, artist: str, album: str = "", quality: str = "auto",
                         storefront: str = "us") -> Optional[dict]:
-    """Cari motion artwork; None bila tak ada/gagal. `quality` hanya ikut di kunci cache (dipakai proxy)."""
+    """Cari motion artwork; None bila tak ada, exception bila jaringan gagal (tidak di-cache). `quality` hanya ikut di kunci cache (dipakai proxy)."""
     title, artist, album = (title or "").strip(), (artist or "").strip(), (album or "").strip()
     if not title or not artist:
         return None
     key = (_norm(title), _norm(artist), _norm(album), storefront)
     hit, val = _cache_get(key)
     if not hit:
-        try:
-            val = _lookup(title, artist, album, storefront)
-        except Exception:
-            val = None
+        val = _lookup(title, artist, album, storefront)
         _cache_put(key, val)
     return dict(val) if val else None
 

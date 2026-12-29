@@ -341,8 +341,8 @@ def register(app) -> None:
         is_playing = bool(data.get("is_playing", False))
         position = max(0.0, float(data.get("position") or 0))
         duration = max(0.0, float(data.get("duration") or 0))
-        ok = muhae_rpc.update_presence(track=track, is_playing=is_playing, position=position, duration=duration, lyric=str(data.get("lyric") or ""), hidden=bool(data.get("hidden")))
-        return jsonify({"success": ok, "rpc": muhae_rpc.get_status()})
+        muhae_rpc.queue_presence(track=track, is_playing=is_playing, position=position, duration=duration, lyric=str(data.get("lyric") or ""), hidden=bool(data.get("hidden")))
+        return jsonify({"success": True})
 
     @app.route("/api/muhae/rpc/toggle", methods=["POST"])
     def api_muhae_rpc_toggle():
