@@ -612,9 +612,9 @@ input.eq-r::-webkit-slider-thumb { transform: none; width: 14px; height: 14px; b
 .ly-g { display: inline-block; white-space: nowrap; }
 .ly-w { --p: 0; display: inline-block; transition: transform .35s var(--e-emph), filter .35s var(--e-std); }
 .ly-w.ly-ln { display: inline; }
-.ly .ly-line.on .ly-w { color: transparent; -webkit-background-clip: text; background-clip: text;
+.ly[data-style="classic"] .ly-line.on .ly-w { color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(90deg, #fff calc(var(--p) * 112% - 12%), rgba(255, 255, 255, .38) calc(var(--p) * 112%)); }
-.ly .ly-line.on .ly-w.act:not(.ly-ln) { transform: translateY(-2px); filter: drop-shadow(0 0 9px rgba(255, 255, 255, .4)); }
+.ly[data-style="classic"] .ly-line.on .ly-w.act:not(.ly-ln) { transform: translateY(-2px); filter: drop-shadow(0 0 9px rgba(255, 255, 255, .4)); }
 .ly-tr { display: block; font-size: .55em; font-weight: 500; opacity: .6; margin-top: 3px; font-style: italic; }
 .ly-bg { font-size: .66em; font-weight: 600; margin-top: 4px; opacity: .85; }
 .ly-bg.pre { margin: 0 0 4px; }
@@ -635,7 +635,7 @@ html[data-fx="lite"] .ly .ly-line { filter: none !important; transition: opacity
 html[data-fx="lite"] .ly .ly-line.on .ly-w { transition: none; }
 html[data-fx="lite"] .ly-skel i, html[data-fx="lite"] .ly-gap.on { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .ly .ly-line.on .ly-w.act:not(.ly-ln) { transform: none; filter: none; }
+  .ly[data-style] .ly-line.on .ly-w.act:not(.ly-ln) { transform: none; filter: none; }
   .ly .ly-line { filter: none !important; transition: opacity .2s; }
   .ly-gap.on, .ly-skel i { animation: none; }
 }

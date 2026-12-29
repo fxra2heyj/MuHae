@@ -57,7 +57,7 @@ indonesian.NeedWebView2=MuHae butuh Microsoft Edge WebView2 Runtime (gratis, dar
 indonesian.WebView2Failed=Gagal mengunduh. Pasang manual dari https://go.microsoft.com/fwlink/p/?LinkId=2124703
 indonesian.DeleteData=Hapus juga data MuHae (login, setelan, riwayat) di folder pengguna?
 
-english.UiTagline=YouTube Music for your desktop, with synced lyrics
+english.UiTagline=Your music, your experience.
 english.UiInstall=Install
 english.UiUpdate=Update
 english.UiTitleInstall=Install MuHae
@@ -81,7 +81,7 @@ english.UiRunningSub=Setup closes it for you to continue.
 english.UiContinue=Close MuHae and continue
 english.UiFailed=Setup could not draw its window on this PC. Open the installer again and it will use the standard one.
 english.UiLicense=Version %1  ·  Open source, MIT License
-indonesian.UiTagline=YouTube Music di desktop, dengan lirik tersinkron
+indonesian.UiTagline=Your music, your experience.
 indonesian.UiInstall=Pasang
 indonesian.UiUpdate=Perbarui
 indonesian.UiTitleInstall=Pasang MuHae

@@ -31,21 +31,33 @@
     { sec: 'behaviour', id: 'cmax', key: 'cmax', t: 'range', dep: 'cache', title: 'Cache size limit', sum: 'The oldest lyrics are removed first.', min: 50, max: 3000, step: 50, fmt: px(' songs') },
     { sec: 'behaviour', id: 'remember', top: 1, key: 'lpRemember', t: 'toggle', title: 'Remember lyrics panel', sum: 'Reopen the lyrics panel on the right the next time MuHae starts.' },
 
+    { sec: 'display', id: 'style', key: 'style', t: 'style', title: 'Lyrics style', sum: 'Typography and motion of the lyrics. The color comes from the album cover.' },
     { sec: 'display', id: 'fs', top: 1, key: 'lyFs', t: 'range', title: 'Text size', sum: 'Also available as A- and A+ above the lyrics.', min: 18, max: 52, step: 2, fmt: px('px') },
     { sec: 'display', id: 'sp', key: 'sp', t: 'range', title: 'Line spacing', sum: 'Space above and below every line.', min: 0, max: 24, step: 1, fmt: px('px') },
     { sec: 'display', id: 'align', top: 1, key: 'lyAlign', t: 'select', title: 'Alignment', sum: 'Align the lyrics to the left or center them.', opts: [['left', 'Left'], ['center', 'Center']] },
-    { sec: 'display', id: 'scale', key: 'scale', t: 'range', title: 'Active line scale', sum: 'How large the line being sung is. Other lines stay smaller.', min: 90, max: 120, step: 1, fmt: px('%') },
-    { sec: 'display', id: 'blur', key: 'blur', t: 'range', title: 'Inactive line blur', sum: 'Blur added for every line away from the current one. 0 keeps all lines sharp.', min: 0, max: 2.5, step: 0.1, fmt: (v) => (+v).toFixed(1) + 'px' },
+    { sec: 'display', id: 'scale', classic: 1, key: 'scale', t: 'range', title: 'Active line scale', sum: 'Classic style only. How large the line being sung is. Other lines stay smaller.', min: 90, max: 120, step: 1, fmt: px('%') },
+    { sec: 'display', id: 'blur', classic: 1, key: 'blur', t: 'range', title: 'Inactive line blur', sum: 'Classic style only. Blur added for every line away from the current one. 0 keeps all lines sharp.', min: 0, max: 2.5, step: 0.1, fmt: (v) => (+v).toFixed(1) + 'px' },
     { sec: 'display', id: 'dim', key: 'dim', t: 'range', title: 'Inactive line opacity', sum: 'How visible the lines that are not being sung are.', min: 20, max: 80, step: 1, fmt: px('%') },
-    { sec: 'display', id: 'wipe', key: 'wipe', t: 'select', title: 'Word highlight', sum: 'Fill sweeps each word as it is sung, Glow lights it up, Line only highlights the whole line at once.', opts: [['fill', 'Fill sweep'], ['glow', 'Glow'], ['none', 'Line only']] },
+    { sec: 'display', id: 'wipe', classic: 1, key: 'wipe', t: 'select', title: 'Word highlight', sum: 'Classic style only. Fill sweeps each word as it is sung, Glow lights it up, Line only highlights the whole line at once.', opts: [['fill', 'Fill sweep'], ['glow', 'Glow'], ['none', 'Line only']] },
     { sec: 'display', id: 'speed', key: 'speed', t: 'range', title: 'Animation speed', sum: 'Speed of line transitions and scrolling. 100% is the default.', min: 50, max: 200, step: 5, fmt: px('%') },
-    { sec: 'display', id: 'lift', key: 'lift', t: 'toggle', title: 'Syllable lift', sum: 'Raise the word being sung slightly, like karaoke.' },
+    { sec: 'display', id: 'lift', classic: 1, key: 'lift', t: 'toggle', title: 'Syllable lift', sum: 'Classic style only. Raise the word being sung slightly, like karaoke.' },
     { sec: 'display', id: 'mode', t: 'mode', title: 'Extra text under lyrics', sum: 'Show romanization, a translation, both, or only romanization when the provider has it.' },
     { sec: 'display', id: 'lang', top: 1, key: 'lyLang', t: 'select', title: 'Translate to', sum: 'Language used for translations and the Translate button above the lyrics.', opts: LANGS },
     { sec: 'display', id: 'src', key: 'showSrc', t: 'toggle', title: 'Show provider credit', sum: 'Show which provider the lyrics came from at the end of the lyrics.' },
     { sec: 'display', id: 'off', t: 'offset', title: 'Sync offset', sum: 'Shift lyrics earlier or later for every song. Use the buttons above the lyrics for a single song.' },
     { sec: 'display', id: 'offmem', key: 'offMem', t: 'toggle', title: 'Remember offset per song', sum: 'Save the offset you set above the lyrics separately for each song.' },
   ];
+  L.STYLES = [['classic', 'Classic', 'Smooth and simple'], ['poster', 'Poster', 'Words fill the width like a gig poster'], ['kinetic', 'Kinetic', 'One line at a time, words jump in'],
+    ['story', 'Story', 'Soft book type that fades in'], ['hand', 'Handwritten', 'Written out as it is sung'], ['type', 'Typewriter', 'Typed letter by letter'],
+    ['karaoke', 'Karaoke', 'Two lines and a bouncing ball'], ['neon', 'Neon', 'A sign that lights up word by word'], ['chat', 'Chat', 'Lines arrive as messages, duets on both sides']];
+  const tiles = () => `<div class="lst-g" role="radiogroup" aria-label="Lyrics style">${L.STYLES.map(([id, n, d]) => `<button class="lst${L.cfg('style') === id ? ' on' : ''}" data-lst="${id}" role="radio" aria-checked="${L.cfg('style') === id}" title="${esc(d)}"><b>${n}</b></button>`).join('')}</div>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lst]'); if (!b) return;
+    L.setCfg('style', b.dataset.lst); MH.emit('settings');
+    document.querySelectorAll('[data-lst]').forEach((x) => { const on = x.dataset.lst === b.dataset.lst; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    document.querySelectorAll('[data-classic]').forEach((x) => x.classList.toggle('dis', b.dataset.lst !== 'classic'));
+    if (root && root.isConnected) deps();
+  });
   const SPECS = new Map(SPEC.map((r) => [r.id, r]));
   const val = (r) => (r.top ? S[r.key] : L.cfg(r.key));
   const store = (r, v) => { if (r.top) { S[r.key] = v; MH.saveSettings(); } else L.setCfg(r.key, v); };
@@ -58,6 +70,7 @@
   const sw = (id, on, label) => `<button class="switch ${on ? 'on' : ''}" data-ls="${id}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
   const rowOf = (r, ctl, cls = '') => `<div class="srow lys-r ${cls}" data-row="${r.id}"><div class="srow-t"><b>${esc(r.title)}</b><span>${esc(r.sum)}</span></div><div class="srow-c">${ctl}</div></div>`;
   function control(r) {
+    if (r.t === 'style') return tiles();
     if (r.t === 'toggle') return sw(r.id, val(r), r.title);
     if (r.t === 'select') return `<select class="sel" data-ls="${r.id}" aria-label="${esc(r.title)}">${r.opts.map(([v, l]) => `<option value="${v}" ${String(val(r)) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     if (r.t === 'range') { const v = val(r); return `<input type="range" data-ls="${r.id}" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}" aria-label="${esc(r.title)}"><output>${esc(r.fmt(v))}</output>`; }
@@ -66,7 +79,7 @@
     return '';
   }
   const fmtOff = (v) => (v > 0 ? '+' : '') + v.toFixed(1) + 's';
-  const rows = (sec) => SPEC.filter((r) => r.sec === sec).map((r) => rowOf(r, control(r), r.t === 'range' ? 'range' : '')).join('');
+  const rows = (sec) => SPEC.filter((r) => r.sec === sec).map((r) => rowOf(r, control(r), r.t === 'range' ? 'range' : r.t === 'style' ? 'lst-row' : '')).join('');
 
   const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const ago = (ts) => { const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
@@ -146,8 +159,9 @@
     }).join('');
     const lines = [...el.querySelectorAll('.ly-line')];
     pv = { el, lines, words: lines.map((ln, i) => [...ln.querySelectorAll('.ly-w')].map((w, n) => ({ el: w, s: (mode === 'romaji' && SAMPLE[i].roman ? { s: SAMPLE[i].s, e: SAMPLE[i].e } : SAMPLE[i].ws[n]).s, e: (mode === 'romaji' && SAMPLE[i].roman ? { e: SAMPLE[i].e } : SAMPLE[i].ws[n]).e }))), idx: -2, sc: 0 };
-    L.applyDisplay(el, el);
+    L.applyDisplay(el, el); L.fit(el);
   }
+  MH.on('settings', () => { if (pv && pv.el.isConnected) { L.applyDisplay(pv.el, pv.el); L.fit(pv.el); } });
   let raf = 0;
   function loopPreview(now) {
     if (!pv || !pv.el.isConnected) { raf = 0; pv = null; return; }
@@ -156,11 +170,11 @@
     if (ni !== pv.idx) {
       pv.idx = ni;
       pv.lines.forEach((ln, i) => { ln.style.setProperty('--d', Math.min(Math.abs(i - Math.max(ni, 0)), 6)); ln.classList.toggle('on', i === ni); ln.classList.toggle('past', ni >= 0 && i < ni); });
-      pv.words.forEach((ws) => ws.forEach((w) => { w.el.style.removeProperty('--p'); w.el.classList.remove('act'); }));
+      pv.words.forEach((ws) => ws.forEach((w) => { w.el.style.removeProperty('--p'); w.el.classList.remove('act', 'sung'); }));
     }
     if (ni >= 0) pv.words[ni].forEach((w) => {
       const p = Math.max(0, Math.min(1, (t - w.s) / Math.max(0.05, w.e - w.s)));
-      w.el.style.setProperty('--p', Math.round(p * 500) / 500); w.el.classList.toggle('act', t >= w.s && t < w.e);
+      w.el.style.setProperty('--p', Math.round(p * 500) / 500); w.el.classList.toggle('act', t >= w.s && t < w.e); w.el.classList.toggle('sung', t >= w.s);
     });
     const ln = pv.lines[Math.max(ni, 0)], target = ln.offsetTop + ln.offsetHeight / 2 - el.clientHeight / 2;
     pv.sc += (target - pv.sc) * Math.min(1, 0.06 * L.cfg('speed') / 100 * 2); el.scrollTop = pv.sc;
@@ -170,7 +184,7 @@
   // ---------- actions ----------
   const sched = () => { clearTimeout(applyT); applyT = setTimeout(L.providersChanged, 600); };
   function deps() {
-    root.querySelectorAll('[data-row]').forEach((row) => { const r = SPECS.get(row.dataset.row); if (r && r.dep) row.classList.toggle('dim', !val(SPECS.get(r.dep))); });
+    root.querySelectorAll('[data-row]').forEach((row) => { const r = SPECS.get(row.dataset.row); if (r && r.classic) row.classList.toggle('dim', L.cfg('style') !== 'classic'); if (r && r.dep) row.classList.toggle('dim', !val(SPECS.get(r.dep))); });
     const on = L.cfg('cache'); ['lysClear'].forEach((id) => { const b = $('#' + id); if (b) b.disabled = false; }); void on;
   }
   function changed(r) {
@@ -293,19 +307,20 @@
     paint(); m._paint = paint; after(m, paint); return m;
   };
   const seg = (id, cur, opts) => `<div class="lyp-seg" data-seg="${id}">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
-  const pr = (label, ctl, cls = '') => `<div class="lyp-r ${cls}"><span>${label}</span>${ctl}</div>`;
+  const pr = (label, ctl, cls = '') => `<div class="lyp-r ${cls}"${/^(Inactive blur|Highlight)$/.test(label) ? ' data-classic' : ''}><span>${label}</span>${ctl}</div>`;
   const pRange = (id, v, min, max, step, out) => `<input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${id}"><output>${out}</output>`;
 
   L.openProps = (anchor) => {
     const body = () => {
       const off = L.offset(), rom = L.hasRoman;
       return `<div class="mhead">Lyrics properties</div>
+        ${tiles()}<hr>
         ${pr('Sync offset', `<div class="lyp-step"><button data-off="-0.1" aria-label="Earlier">-</button><output id="lypOff">${fmtOff(off)}</output><button data-off="0.1" aria-label="Later">+</button><button data-off="0" class="rs">Reset</button></div>`, L.timed ? '' : 'dis')}
         ${pr('Text size', pRange('fs', S.lyFs, 18, 52, 2, S.lyFs + 'px'))}
         ${pr('Line spacing', pRange('sp', L.cfg('sp'), 0, 24, 1, L.cfg('sp') + 'px'))}
-        ${pr('Inactive blur', pRange('blur', L.cfg('blur'), 0, 2.5, 0.1, L.cfg('blur').toFixed(1) + 'px'))}
+        ${pr('Inactive blur', pRange('blur', L.cfg('blur'), 0, 2.5, 0.1, L.cfg('blur').toFixed(1) + 'px'), L.cfg('style') === 'classic' ? '' : 'dis')}
         ${pr('Alignment', seg('align', S.lyAlign === 'center' ? 'center' : 'left', [['left', 'Left'], ['center', 'Center']]))}
-        ${pr('Highlight', seg('wipe', L.cfg('wipe'), [['fill', 'Fill'], ['glow', 'Glow'], ['none', 'Line']]))}
+        ${pr('Highlight', seg('wipe', L.cfg('wipe'), [['fill', 'Fill'], ['glow', 'Glow'], ['none', 'Line']]), L.cfg('style') === 'classic' ? '' : 'dis')}
         ${pr('Romanization only', sw('p:romaji', S.lyMode === 'romaji', 'Romanization only'), rom ? '' : 'dis')}
         ${pr('Lyrics only', sw('p:only', L.isOnly(), 'Lyrics only'))}
         <hr>${L.actionItems().map((it, i) => (it === 'sep' ? '<hr>' : `<button class="lyp-a" data-a="${i}">${esc(it.label)}</button>`)).join('')}

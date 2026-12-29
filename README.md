@@ -4,7 +4,9 @@
 
 # MuHae
 
-YouTube Music for your Windows desktop, with synced lyrics and an Apple Music feel.
+**Your music, your experience.**
+
+YouTube Music on your Windows desktop, with synced lyrics and a look you can make your own.
 
 [![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=flat-square&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=flat-square&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
@@ -13,12 +15,7 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 <br>
 
-<img src="docs/screenshots/home.jpg" alt="MuHae Home with K-pop songs and the floating mini player" width="860">
-
-<br><br>
-
-<img src="docs/screenshots/player.jpg" alt="Full-screen player with synced Korean lyrics" width="425">
-<img src="docs/screenshots/category.jpg" alt="The K-Pop category page, opened from Search" width="425">
+<img src="docs/screenshots/home.webp" alt="MuHae Home with K-pop songs and the compact mini player" width="860">
 
 </div>
 
@@ -34,45 +31,57 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 Windows SmartScreen may warn about the installer because it is not code-signed yet. Choose **More info**, then **Run anyway**. MuHae uses Microsoft Edge WebView2, which comes with Windows 11 and is checked for on Windows 10.
 
-## What it does
+## Make it yours
 
-**Listening**
-- A floating mini player and a full-screen player with a background that follows the album colors.
-- An audio visualizer around the cover in full screen that follows the kick drum: nine styles, presets including **Bass**, a live preview and its own settings page.
-- A compact mini player with its own options (tint, cover pulse and compact mode are off by default).
-- Queue, shuffle, repeat, autoplay, sleep timer, crossfade, a 10-band equalizer and loudness normalization.
-- Browse categories on the Search page: genres, moods and moments, each with its own songs, playlists and albums.
-- Previous, play and next buttons on the Windows taskbar preview.
-- Artist, album and playlist pages, a command palette on **Ctrl+K**, and offline downloads.
+<div align="center">
+<img src="docs/screenshots/lyrics.webp" alt="Six lyrics styles: Poster, Kinetic, Story, Karaoke, Neon and Handwritten" width="860">
+</div>
 
-**Artist pages**
-- The artist's own name logo and a moving background from Apple Music, when it has them.
-- A soft ambient light in the artist's colors that carries into the sidebar.
+<br>
 
-**Lyrics**
-- Syllable-synced lyrics that are ready as soon as a song starts, from 14 providers that you can order in Settings.
-- Translation, and romanization for Korean and Japanese.
-- A **Lyric Sources** menu in the player, and romanization shown only for non-Latin lines.
-- Lyric cards: turn lyric lines into a picture you can share.
-- Lyrics and the queue open in a side panel over the page, so the layout behind it stays put.
+| What | Your options |
+|---|---|
+| **Lyrics style** | Classic, Poster, Kinetic, Story, Handwritten, Typewriter, Karaoke, Neon and Chat. The color comes from the album cover. |
+| **Lyrics text** | Size, spacing, alignment, romanization, translation and which lyrics source comes first. |
+| **Visualizer** | Nine styles around the cover that follow the kick drum, with presets and a live preview. |
+| **Mini player** | Floating or docked, compact, corner radius, tint and cover pulse. It can also stay on top of other windows. |
+| **Theme** | Gray or OLED black, optional Liquid Glass, and your own app name and logo. |
+| **Sound** | 10-band equalizer, crossfade, loudness normalization and Spatial Audio. |
+| **Discord status** | Your own text with templates and presets. |
+| **Performance** | Auto, Full, Balanced or Lite, and a frame rate from 30 fps up to your display's refresh rate. |
 
-**Your account**
-- Sign in with Google to bring your playlists and library.
-- Discord Rich Presence with a template editor and presets.
+<div align="center">
+<img src="docs/screenshots/styles.webp" alt="Choosing a lyrics style in the full-screen player" width="860">
+</div>
 
-**Appearance and performance**
-- Gray and OLED black themes, SF Pro Display, an optional liquid glass effect, and your own app name and logo.
-- A performance mode (Auto, Full, Balanced, Lite) and a frame rate setting, from 30 fps up to your display's refresh rate. Auto lowers effects by itself on slower machines.
+## Features
 
-**Recovery**
-- If the app freezes or fails to start, it offers to reload, restart in safe mode, or reset the session. You can also reach these under Settings, Recovery, or on the `/recovery` page.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/player.webp" alt="Full-screen player with synced Korean lyrics"></td>
+<td width="50%"><img src="docs/screenshots/category.webp" alt="The K-Pop category page, opened from Search"></td>
+</tr>
+<tr>
+<td valign="top"><b>Lyrics that follow the singing</b><br>Syllable by syllable, from 14 sources, with translation and with romanization for Korean and Japanese.</td>
+<td valign="top"><b>Something new to play</b><br>Genres, moods and moments, each with its own songs, playlists and albums.</td>
+</tr>
+</table>
+
+- **Full-screen player** with a background in the album's colors, and animated covers when the album has one.
+- **Queue** with shuffle, repeat, autoplay and a sleep timer.
+- **Artist pages** with the artist's own logo and moving background from Apple Music, when available.
+- **Lyric cards** that turn lyric lines into a picture you can share.
+- **Offline downloads**, and a command palette on **Ctrl+K**.
+- **Windows taskbar buttons** for previous, play and next.
+- **Google sign-in** to bring your playlists and library. MuHae also works without an account.
+- **Recovery** when something goes wrong: reload, safe mode or a session reset, under Settings, Recovery.
 
 ## Getting started
 
 1. Search for a song, or start from Home.
 2. Click the cover in the bottom bar to open the full-screen player and lyrics.
 3. Sign in with Google under Settings, Account and Integrations to bring your playlists.
-4. Adjust the look under Settings, Appearance.
+4. Pick a lyrics style with the sliders button above the lyrics, and change the rest under Settings, Appearance.
 
 ## FAQ
 

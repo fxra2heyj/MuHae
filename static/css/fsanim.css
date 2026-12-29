@@ -8,14 +8,14 @@
    Impl: playerui.js spring on MH.frame (open k=110 under-damped, ~9% overshoot; close k=190 critically damped, x1.5 on Balanced; Lite = 150ms fade). */
 body.fs-morph .fs { will-change: clip-path, opacity; }
 .fs-rim { position: fixed; z-index: 61; pointer-events: none; contain: strict; border: 1px solid rgba(255, 255, 255, .28); box-shadow: 0 16px 48px rgba(0, 0, 0, .6); }
-.fs-solid { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; }
-body.fs-morph .fs-solid { will-change: opacity; }
+.fs-solid { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; transform-origin: 0 0; background-color: rgb(var(--solid, 28, 28, 32)); background-image: var(--mesh, none); }
+body.fs-morph .fs-solid { will-change: opacity, transform; }
 body.fs-morph .fs-body { z-index: auto; }   /* or the cover could not rise above the sheet */ body.fs-morph .fs-cover { z-index: 4; }
 html[data-perf="balanced"] .fs-rim { box-shadow: none; }
 body.fs-morph .fs-bg, body.fs-morph .fs-cover, body.fs-morph .fs-info > *, body.fs-morph .fs-top, body.fs-morph .fs-foot, body.fs-morph .fs-side { will-change: transform, opacity; }
 
 /* collapse: the sheet lands as a solid pill in the cover's colour, the mini bar wears the same colour, then fades back to glass */
-.mini::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; z-index: -1; pointer-events: none; background: rgb(var(--solid, 28, 28, 32)); opacity: 0; transition: opacity .5s var(--e-std); }
+.mini::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; z-index: -1; pointer-events: none; background-color: rgb(var(--solid, 28, 28, 32)); background-image: var(--mesh, none); opacity: 0; transition: opacity .5s var(--e-std); }
 body.mini-solid .mini::after { opacity: 1; transition: none; }
 
 /* cover breathes with play / pause (0.88 = PAUSED in playerui.js). `scale`, so the visualizer's transform still applies. */

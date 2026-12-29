@@ -25,7 +25,9 @@
   const LX = { sync: ['word', ['syllable', 'word', 'line', 'any']], strat: ['parallel', ['parallel', 'sequential']], min: ['any', ['any', 'line', 'word']],
     to: [4, 1.5, 15], total: [12, 4, 30], orig: [false], inst: [false], credit: [false], pre: [1, 1, 3], cache: [true], ttl: [7, 1, 90], cmax: [600, 50, 3000], dir: [''],
     sp: [9, 0, 24], scale: [100, 90, 120], blur: [0.9, 0, 2.5], dim: [52, 20, 80], wipe: ['fill', ['fill', 'glow', 'none']], speed: [100, 50, 200],
-    showSrc: [true], offG: [0, -5, 5], offMem: [true], lift: [true], autoTr: [false] };
+    showSrc: [true], offG: [0, -5, 5], offMem: [true], lift: [true], autoTr: [false],
+    style: ['classic', ['classic', 'poster', 'kinetic', 'story', 'hand', 'type', 'karaoke', 'neon', 'chat']] };
+  const ANCHOR = { poster: 0.46, kinetic: 0.46, karaoke: 0.5, chat: 0.64 };   // where the current line rests, as a share of the view height (0.38 elsewhere)
   L.LX = LX;
   L.cfg = (k) => {
     const d = LX[k], v = (S.lyx || {})[k];
@@ -173,13 +175,24 @@
     });
     return h + (open ? '</span>' : '');
   };
+  // Timed pieces of a line. A styled line without word timing still enters word by word: a quick cascade at its start, not a guess at the singing.
+  const cutter = new Intl.Segmenter(undefined, { granularity: 'word' });
+  function parts(l) {
+    const rm = roman_of(l), useRom = S.lyMode === 'romaji' && !!rm;
+    if (l.words.length && !useRom) return l.words;
+    if (L.cfg('style') === 'classic' || L.sync === 'plain' || (S.lyMode === 'both' && rm && l.rb && l.rb.length)) return null;
+    const text = useRom ? rm : l.text, ts = /\s/.test(text.trim()) ? text.trim().split(/\s+/) : [...cutter.segment(text)].map((x) => x.segment);
+    const step = Math.min(0.07, (l.e - l.s) / 2 / ts.length), joined = !/\s/.test(text.trim());
+    return ts.map((t, i) => ({ s: l.s + i * step, e: l.s + i * step + 0.3, t, pw: joined && i < ts.length - 1, rb: null }));
+  }
   function bodyHtml(l, rom) {
     const mode = S.lyMode, rm = roman_of(l), useRom = mode === 'romaji' && !!rm;
     const timed = L.sync !== 'plain';
     const ruby = mode === 'both' && !!rm && (l.words.length ? l.words.some((w) => w.rb && w.rb.length) : !!(l.rb && l.rb.length));
+    const ps = parts(l);
     let main;
-    if (useRom || !l.words.length) { const x = ruby ? rubyHtml(l.rb) : MH.esc(useRom ? rm : l.text); main = timed ? `<span class="ly-w ly-ln">${x}</span>` : x; }
-    else main = wordHtml(l.words, ruby);
+    if (!ps) { const x = ruby ? rubyHtml(l.rb) : MH.esc(useRom ? rm : l.text); main = timed ? `<span class="ly-w ly-ln">${x}</span>` : x; }
+    else main = wordHtml(ps, ruby);
     let h = `<div class="ly-m">${main}</div>`;
     if (mode === 'both' && rm && !ruby) h += `<div class="ly-r">${MH.esc(rm)}</div>`;
     if (S.lyTr && tr_of(l)) h += `<div class="ly-tr">${MH.esc(tr_of(l))}</div>`;
@@ -190,13 +203,14 @@
     const bg = (pre) => (it.bgs || []).filter((b) => !!b.pre === pre).map((b) => `<div class="ly-bg${pre ? ' pre' : ''}">${bodyHtml(b)}</div>`).join('');
     return bg(true) + bodyHtml(it) + bg(false);
   };
+  const duo = (it) => !!it.agent && it.agent !== lead;         // sung by someone other than the first singer
   const dirOf = (it) => (RTL.test(it.text) ? 'rtl' : 'auto');
   const itemHtml = (it, i) => (it.type === 'gap' ? `<div class="ly-gap" data-i="${i}">${inner[i]}</div>`
-    : `<div class="ly-line${it.bgLine ? ' bgl' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${dirOf(it)}">${inner[i]}</div>`);
+    : `<div class="ly-line${it.bgLine ? ' bgl' : ''}${duo(it) ? ' duo' : ''}" data-i="${i}"${L.sync !== 'plain' ? ` data-t="${it.s}"` : ''} dir="${dirOf(it)}">${inner[i]}</div>`);
   // The word elements of a line and their times; progress already painted on them is kept.
   function collect(it, el) {
-    const flat = []; (function walk(x) { if (x.type !== 'line') return; const b = x.bgs || []; b.filter((y) => y.pre).forEach(walk); if (x.words.length && !(S.lyMode === 'romaji' && roman_of(x))) x.words.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); b.filter((y) => !y.pre).forEach(walk); })(it);
-    it.refs = [...el.querySelectorAll('.ly-w')].map((w, n) => { const v = w.style.getPropertyValue('--p'); return { el: w, s: (flat[n] || it).s, e: (flat[n] || it).e, p: v === '' ? -1 : +v, act: w.classList.contains('act') }; });
+    const flat = []; (function walk(x) { if (x.type !== 'line') return; const b = x.bgs || []; b.filter((y) => y.pre).forEach(walk); const ps = parts(x); if (ps) ps.forEach((w) => flat.push(w)); else flat.push({ s: x.s, e: x.e }); b.filter((y) => !y.pre).forEach(walk); })(it);
+    it.refs = [...el.querySelectorAll('.ly-w')].map((w, n) => { const v = w.style.getPropertyValue('--p'); return { el: w, s: (flat[n] || it).s, e: (flat[n] || it).e, p: v === '' ? -1 : +v, act: w.classList.contains('act'), sg: w.classList.contains('sung') }; });
     it.dots = it.type === 'gap' ? [...el.children] : null;
   }
 
@@ -221,12 +235,13 @@
       if (folding.size) return;                               // built when the closing has played
     }
     clearTimeout(foldTimer); folding.clear();
-    const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang].join('|');
+    const key = [L.id, L.status, L.sync, S.lyMode, !!S.lyTr, L.items.length, L.source, busy, L.trLang, L.cfg('style')].join('|');
     if (key === builtKey && !dirty) return;
     shown = now2;
     const pinned = same && idx >= 0 && !!els[idx] && els[idx] === geoEl, topWas = wrap.scrollTop, prev = inner;
     const sel = soft ? [was.both !== now2.both && ROM, (was.tr !== now2.tr || trNew) && TRN].filter(Boolean).join(', ') : '';
     builtKey = key; dirty = false; trNew = false;
+    lead = (L.items.find((x) => x.agent) || {}).agent || '';
     inner = now2.ok ? L.items.map(lineHtml) : [];
     const foot = now2.ok ? footHtml() : '';
     if (same && was.sync === L.sync && els.length === L.items.length && L.items.every((it, i) => els[i].classList.contains('ly-gap') === (it.type === 'gap'))) {
@@ -234,11 +249,11 @@
       L.items.forEach((it, i) => {
         const el = els[i];
         if (inner[i] !== prev[i]) el.innerHTML = inner[i];
-        if (it.type !== 'gap') { el.classList.toggle('bgl', !!it.bgLine); el.dir = dirOf(it); if (L.sync !== 'plain') el.dataset.t = it.s; }
+        if (it.type !== 'gap') { el.classList.toggle('bgl', !!it.bgLine); el.classList.toggle('duo', duo(it)); el.dir = dirOf(it); if (L.sync !== 'plain') el.dataset.t = it.s; }
         collect(it, el);
       });
       if (foot !== footBuilt) { const f = MH.$('.ly-foot', box); if (f) f.remove(); box.insertAdjacentHTML('beforeend', foot); }
-      paint(est, false); paint(est, true);                    // words first, before the second call reads the layout: new words must not animate from zero
+      paint(est, false); L.fit(box); paint(est, true);        // words first, before the second call reads the layout: new words must not animate from zero
     } else {
       if (same) still();
       box.classList.toggle('plain', now2.ok && L.sync === 'plain');
@@ -247,7 +262,7 @@
       else box.innerHTML = L.items.map(itemHtml).join('') + foot;
       els = MH.$$('.ly-line, .ly-gap', box);
       L.items.forEach((it, i) => { if (els[i]) collect(it, els[i]); });
-      idx = -2; win = []; snap = !same; est = a.currentTime || 0; paint(est, true);
+      idx = -2; win = []; snap = !same; est = a.currentTime || 0; paint(est, true); L.fit(box); paint(est, true);
     }
     footBuilt = foot;
     if (!visible) return;
@@ -260,6 +275,7 @@
   }
   const FOLD = 340, ROM = '.ly-r, .ly-u small', TRN = '.ly-tr', calm = matchMedia('(prefers-reduced-motion: reduce)');
   const folding = new Map();                                  // part being closed -> its animations
+  let lead = '', fitW = 0;
   let shown = {}, inner = [], footBuilt = '', foldTimer = 0, lockUntil = 0, grow = null, trNew = false;
   const still = () => { box.classList.add('snap'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('snap'))); };   // no transitions for one frame
   // Only lines around the visible part move; the rest change at once off screen.
@@ -287,7 +303,7 @@
   }
   const clearLine = (i) => {
     const it = L.items[i]; if (!it || !it.refs) return;
-    it.refs.forEach((w) => { if (w.p !== -1) { w.el.style.removeProperty('--p'); w.p = -1; } if (w.act) { w.el.classList.remove('act'); w.act = false; } });
+    it.refs.forEach((w) => { if (w.p !== -1) { w.el.style.removeProperty('--p'); w.p = -1; } if (w.act) { w.el.classList.remove('act'); w.act = false; } if (w.sg) { w.el.classList.remove('sung'); w.sg = false; } });
     if (it.dots) els[i].style.removeProperty('--p');
   };
 
@@ -326,6 +342,7 @@
         if (p !== w.p) { w.p = p; w.el.style.setProperty('--p', p); }
         const act = t >= w.s && t < w.e && !lt;
         if (act !== w.act) { w.act = act; w.el.classList.toggle('act', act); }
+        const sg = t >= w.s; if (sg !== w.sg) { w.sg = sg; w.el.classList.toggle('sung', sg); }   // sung: styles start a word's entrance from this class
       });
     });
   }
@@ -339,8 +356,8 @@
     pinRaf = requestAnimationFrame(pin);
   }
   function lock(ms) { lockUntil = performance.now() + ms + 60; if (!pinRaf) pinRaf = requestAnimationFrame(pin); }   // the current line keeps its place while its neighbours open
-  const centerY = (el) => Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * 0.38);
-  const reread = new ResizeObserver(() => { geoUntil = performance.now() + 900; }); reread.observe(box); reread.observe(wrap);
+  const centerY = (el) => Math.max(0, el.offsetTop + el.offsetHeight / 2 - wrap.clientHeight * (ANCHOR[L.cfg('style')] || 0.38));
+  const reread = new ResizeObserver(() => { if (visible && wrap.clientWidth !== fitW) { fitW = wrap.clientWidth; L.fit(box); } geoUntil = performance.now() + 900; }); reread.observe(box); reread.observe(wrap);
   // Frames come from the shared MH.frame loop (rate = Settings > Frame rate, lowered on Balanced/Lite); it stops while hidden.
   const loop = MH.frame.on('lyrics', (ms, now) => tick(now, Math.min(0.05, ms / 1000 || 0.016)));
   function tick(now, dt) {
@@ -387,8 +404,41 @@
     const st = host.style;
     st.setProperty('--ly-fs', S.lyFs + 'px'); st.setProperty('--ly-sp', L.cfg('sp') + 'px'); st.setProperty('--ly-on', L.cfg('scale') / 100);
     st.setProperty('--ly-op', L.cfg('dim') / 100); st.setProperty('--ly-bl', L.cfg('blur') + 'px'); st.setProperty('--ly-k', 100 / L.cfg('speed'));
-    el.dataset.align = ALIGNS.includes(S.lyAlign) ? S.lyAlign : 'left'; el.dataset.wipe = L.cfg('wipe'); el.dataset.lift = L.cfg('lift') ? 'on' : 'off';
+    el.dataset.align = ALIGNS.includes(S.lyAlign) ? S.lyAlign : 'left'; el.dataset.style = L.cfg('style'); el.dataset.wipe = L.cfg('wipe'); el.dataset.lift = L.cfg('lift') ? 'on' : 'off';
   };
+
+  // Typography a stylesheet cannot do alone: poster rows stretched to the full width, and one key word picked per line.
+  L.fit = (host) => {
+    const st = host.dataset.style, ms = [...host.querySelectorAll('.ly-m')], jobs = [];
+    host.querySelectorAll('.key').forEach((u) => u.classList.remove('key')); ms.forEach((m) => m.classList.remove('tall'));
+    host.querySelectorAll('[data-fit]').forEach((u) => { u.style.fontSize = ''; delete u.dataset.fit; });
+    if (st === 'classic') return;
+    ms.forEach((m) => {
+      const us = [...m.querySelectorAll('.ly-g')].flatMap((g) => (NONLATIN.test(g.textContent) && g.children.length > 3 ? [...g.children] : [g]));
+      if (!us.length) return;
+      m.classList.toggle('tall', NONLATIN.test(m.textContent));
+      const len = us.map((u) => u.textContent.replace(/[^\p{L}\p{N}]/gu, '').length), top = Math.max(...len);
+      if (us.length > 2 && top > 1) us[len.indexOf(top)].classList.add('key');
+      m.querySelectorAll('.ly-w').forEach((w) => { w.dataset.w = w.textContent; w.style.setProperty('--n', Math.max(1, w.textContent.length)); });
+      jobs.push([m, us]);
+    });
+    if (st !== 'poster') return;
+    const read = jobs.map(([m, us]) => [us, m.clientWidth * 0.98, us.map((u) => u.offsetWidth), parseFloat(getComputedStyle(m).fontSize) * 0.45]);
+    read.forEach(([us, W, ws, sp]) => {
+      if (W < 40) return;
+      let row = [], sum = 0;
+      const flush = () => { const k = Math.min(2.8, (W - sp * row.length) / sum); row.forEach((i) => { us[i].style.fontSize = k.toFixed(3) + 'em'; us[i].dataset.fit = '1'; }); row = []; sum = 0; };
+      ws.forEach((w, i) => { if (row.length && (sum + w) * 1.7 > W) flush(); row.push(i); sum += w; });   // a new row before the words would get smaller than 1.7x
+      if (row.length) flush();
+    });
+  };
+  // The styles take one color from the cover, lightened until it reads on the dark background.
+  const tint = () => {
+    const p = MH.palette; let c = p && !p.neutral && p.accent ? p.accent.split(',').map(Number) : [255, 255, 255];
+    while (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 165) c = c.map((v) => v + (255 - v) * 0.12);
+    root.style.setProperty('--ly-ac', c.map(Math.round).join(','));
+  };
+  MH.on('palette', tint); tint();
 
   // ---------- Settings > Playback > Lyrics (rendered here, mounted by settings.js) ----------
   L.SYNC = { syllable: 'Syllable', word: 'Word', line: 'Line', plain: 'Plain' };
@@ -413,7 +463,7 @@
       fetch('/api/muhae/lyrics/prefetch?' + q).catch(() => {});
     }
   });
-  MH.on('settings', () => { L.applyDisplay(wrap, box); if (visible) render(); });
+  MH.on('settings', () => { L.applyDisplay(wrap, box); if (visible) { render(); L.fit(box); } });
 
   ['wheel', 'touchstart', 'pointerdown'].forEach((ev) => wrap.addEventListener(ev, () => { userUntil = performance.now() + 4000; }, { passive: true }));
   box.addEventListener('click', (e) => {

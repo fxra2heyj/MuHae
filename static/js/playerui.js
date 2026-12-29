@@ -231,6 +231,19 @@
     next.style.setProperty('--tiny', 'none');
     next.classList.add('on'); if (prev) prev.classList.toggle('on', false);
   }
+  // The closing sheet: the cover's own colors where they sit on the cover (3 x 3 averages of its tiny copy), over a lit accent corner and a deep base.
+  async function mesh(p) {
+    const im = new Image(); im.src = p.tiny; try { await im.decode(); } catch (_) { return ''; }
+    const cv = document.createElement('canvas'); cv.width = cv.height = 3;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, 3, 3);
+    const px = cx.getImageData(0, 0, 3, 3).data, lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, cap = p.neutral ? 0.7 : 1;
+    const tone = (c, max, sat) => {                          // more saturated, and never brighter than white text can stand on
+      const l = lum(c), s = c.map((v) => Math.max(0, Math.min(255, l + (v - l) * (Math.max(...c) - Math.min(...c) < 10 ? 1 : sat)))), k = Math.min(1, max * cap / (lum(s) || 1));
+      return s.map((v) => Math.round(v * k)).join(',');
+    };
+    const spot = (c, x, y, r) => `radial-gradient(${r}% ${r * 1.15}% at ${x}% ${y}%, rgb(${c}), rgba(${c}, 0))`, at = (i, max) => tone([...px.slice(i * 4, i * 4 + 3)], max, 1.6);   // uneven brightness on purpose: close colors still read as a blend
+    return [spot(tone(p.accent, 135, 1.3), 6, 0, 52), spot(at(2, 62), 98, 0, 58), spot(at(6, 58), 0, 100, 58), spot(at(8, 118), 94, 100, 54), spot(at(4, 92), 52, 45, 50)].join(', ') + `, linear-gradient(135deg, rgb(${solid}), rgb(${tone(p.deep, 40, 1.3)}))`;
+  }
   async function applyPalette(url) {
     const my = ++token;
     swapBg(url);
@@ -249,7 +262,8 @@
     const wasGray = fs.classList.contains('neutral'); fs.classList.toggle('neutral', !!(p && p.neutral)); if (wasGray !== !!(p && p.neutral)) drawBgs();
     lp.classList.toggle('neutral', !!(p && p.neutral));
     const c = (p && p.rgb || [90, 90, 96]).map((v, i) => v * 0.6 + (p && p.deep || [16, 16, 18])[i] * 0.4), dim = Math.min(1, (p && !p.neutral ? 105 : 48) / (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 || 1));   // dark enough for the white controls
-    solid = c.map((v) => Math.round(v * dim)).join(','); document.body.style.setProperty('--solid', solid);
+    solid = c.map((v) => Math.round(v * dim)).join(','); document.body.style.setProperty('--solid', solid); document.body.style.removeProperty('--mesh');
+    if (p) mesh(p).then((m) => { if (m && my === token) document.body.style.setProperty('--mesh', m); });
     MH.emit('palette');
     const on = MH.$('.bg-layer.on', fs);   // lite mode paints this tiny palette image instead of the blurred cover
     if (on && p) on.style.setProperty('--tiny', `url(${p.tiny})`);
@@ -275,13 +289,13 @@
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   // outline + lift of the growing capsule (clip-path cuts off the sheet's own border and shadow)
   const rim = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'fs-rim', hidden: true }));
-  // closing: a solid sheet in the cover's colour over everything but the flying cover (z-index in fsanim.css)
+  // closing: an opaque sheet in the cover's colors (--mesh) over everything but the flying cover (z-index in fsanim.css)
   const fsSolid = fs.appendChild(Object.assign(document.createElement('i'), { className: 'fs-solid' }));
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   function clearInline() {
     ['clipPath', 'opacity', 'background'].forEach((k) => { fs.style[k] = ''; });
-    fsBg.style.opacity = ''; fsSolid.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
+    fsBg.style.opacity = ''; fsSolid.style.opacity = fsSolid.style.transform = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
     fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.visibility = ''; rim.hidden = true;
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
@@ -305,7 +319,8 @@
     fs.style.clipPath = `inset(${box} round ${rad})`;
     rim.hidden = false; rim.style.inset = box; rim.style.borderRadius = rad; rim.style.opacity = Math.min(1, q * 6) * (1 - q ** 4);   // 0 at both ends: no pop
     fsBg.style.opacity = clamp01((q - 0.1) / 0.45);   // the blurred cover melts into that colour
-    fsSolid.style.background = `rgb(${solid})`; fsSolid.style.opacity = veil * base;
+    fsSolid.style.opacity = veil * base;
+    fsSolid.style.transform = `translate(${g.l * ip}px,${g.t * ip}px) scale(${1 - (g.l + g.r) * ip / innerWidth},${1 - (g.t + g.b) * ip / innerHeight})`;   // shrinks with the shape, so all its colors arrive on the bar
     if (g.has) miniCover.style.visibility = 'hidden';   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot carries the cover past its place along the flight path and adds a small swell.
     // Both are gone at p = 0, so the close lands exactly on the thumb.
