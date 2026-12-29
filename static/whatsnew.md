@@ -1,8 +1,26 @@
-# 0.6.0
+# 0.6.1
+
+**Lighter and faster karaoke**
+- The vocals are separated on your graphics card when it is fast enough (DirectX 12), and by the processor otherwise. Settings > Playback shows which one is used
+- Karaoke needs far less of your PC: in our test about half a processor core on the graphics card instead of six
+- Karaoke starts sooner after you press the button, also without a graphics card
+- MuHae slows the AI down once it is well ahead of the song, and closes it after a minute without work
+- A new karaoke microphone icon
+- If you already use karaoke, a smaller engine update (about 42 MB) downloads the next time you turn it on
+
+**Tray and closing**
+- Quit closes MuHae at once. It could hang before when a page or Discord did not answer
+- Clicking the tray icon reacts right away, also while a page is busy
+- Closing the window to the tray is instant
+- The tray menu repairs itself when its buttons stop working
+
+**Also in this update**
+- Lyrics and covers load with much less processor work
+- The lyrics source line at the end of the lyrics is gone. Change the source with the menu above the lyrics
 
 **Karaoke mode**
 - Press the microphone in full screen to lower the lead vocals of any song, and set how much of the voice stays with a slider
-- An AI model does this on your PC. It downloads by itself the first time (86 MB), or from Settings > Playback
+- An AI model does this on your PC. It downloads by itself the first time (95 MB), or from Settings > Playback
 - The song keeps playing while the vocals are separated, then changes over without a break. The next song is prepared in advance
 - Lyrics switch to the Karaoke style while it is on, and your own style comes back afterwards
 - Vocals get much quieter but do not vanish completely, most of all in layered choruses

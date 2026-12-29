@@ -1,6 +1,6 @@
 ﻿; Inno Setup 6. Build: .\packaging\build.ps1 (setelah PyInstaller menghasilkan dist\MuHae)
 #define AppName "MuHae"
-#define AppVer "0.6.0"
+#define AppVer "0.6.1"
 
 [Setup]
 AppId={{6F1B7C0E-3D52-4B7A-9E0A-4D7C5A1E2B90}
@@ -22,7 +22,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=MuHae-Setup-{#AppVer}
 SetupIconFile=..\static\icons\app.ico
 UninstallDisplayIcon={app}\MuHae.exe
-VersionInfoVersion=0.6.0.0
+VersionInfoVersion=0.6.1.0
 VersionInfoCompany=JoeeJu
 VersionInfoDescription=MuHae Setup
 Compression=lzma2/ultra64

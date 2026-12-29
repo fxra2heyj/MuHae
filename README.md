@@ -25,7 +25,7 @@ YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a 
 
 ## Install
 
-1. Download `MuHae-Setup-0.6.0.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.6.1.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
