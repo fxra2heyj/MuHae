@@ -139,6 +139,14 @@ def _up() -> bool:
         return False
 
 
+def _same_folder() -> bool:
+    try:
+        with urllib.request.urlopen(URL + "api/health", timeout=3) as r:
+            return os.path.normcase(json.load(r).get("dir", "")) == os.path.normcase(BASE)
+    except Exception:
+        return False
+
+
 def _python_exe() -> str:
     exe = sys.executable
     return exe[:-len("pythonw.exe")] + "python.exe" if exe.lower().endswith("pythonw.exe") else exe
@@ -167,11 +175,17 @@ def _start_backend() -> None:
         srv = make_server("127.0.0.1", PORT, server.create_app(), threaded=True)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return
-    if _up():
-        return                       # sudah berjalan (mis. dari terminal): pakai itu dan jangan dimatikan saat keluar
+    import socket
+    with socket.socket() as s:
+        busy = s.connect_ex(("127.0.0.1", PORT)) == 0
+    if busy:
+        if _same_folder():
+            return                   # sudah berjalan (mis. dari terminal): pakai itu dan jangan dimatikan saat keluar
+        PORT = _free_port()          # another program, or a MuHae running from another folder
+        URL = f"http://127.0.0.1:{PORT}/"
     log = open(LOG, "ab")
     _backend = subprocess.Popen(
-        [_python_exe(), BACKEND], cwd=BASE, stdout=log, stderr=subprocess.STDOUT,
+        [_python_exe(), BACKEND], cwd=BASE, stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "MUHAE_PORT": str(PORT)},
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
     )
 

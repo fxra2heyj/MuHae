@@ -187,6 +187,12 @@
     document.title = p && p.cur ? `${p.cur.title} - ${p.cur.artist}` : n;
   };
   MH.lite = () => document.documentElement.dataset.fx === 'lite' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Toggle squash: the knob stretches along its path, then settles. `scale` leaves the CSS slide (transform) alone. Covers every .switch.
+  document.addEventListener('click', (e) => {
+    const k = e.target.closest && e.target.closest('.switch:not([disabled]) > i, .switch:not([disabled])'), i = k && (k.matches('i') ? k : k.querySelector('i'));
+    if (!i || MH.lite()) return;
+    i.animate({ scale: ['1 1', '1.45 .7', '.88 1.1', '1.04 .97', '1 1'], offset: [0, 0.3, 0.62, 0.82, 1] }, { duration: 420, easing: 'ease-out' });
+  }, true);
 
   MH.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 })();

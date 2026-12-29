@@ -3,9 +3,16 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
+import sys
 
-from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request, send_from_directory
+try:
+    from dotenv import load_dotenv
+    from flask import Flask, jsonify, render_template, request, send_from_directory
+    from markupsafe import escape
+    from werkzeug.exceptions import HTTPException
+except ModuleNotFoundError as e:
+    sys.exit(f"MuHae: the Python package '{e.name}' is missing. Run:  .venv\\Scripts\\python -m pip install -r requirements.txt")
 
 from muhae import paths as muhae_paths
 
@@ -46,7 +53,19 @@ def create_app() -> Flask:
 
     @app.route("/api/health")
     def health():
-        return jsonify({"ok": True, "app": "muhae"})
+        return jsonify({"ok": True, "app": "muhae", "dir": BASE})
+
+    @app.errorhandler(Exception)
+    def failed(e):   # say what broke instead of a bare "Internal Server Error"
+        if isinstance(e, HTTPException):
+            return e
+        logger.exception("%s %s", request.method, request.path)
+        why = f"{type(e).__name__}: {e}"
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": why}), 500
+        return (f"<!doctype html><meta charset=utf-8><title>MuHae</title><body style='font:15px system-ui;max-width:640px;margin:15vh auto;padding:0 20px'>"
+                f"<h2>MuHae could not open this page</h2><pre style='white-space:pre-wrap'>{escape(why)}</pre>"
+                f"<p>Running from <code>{escape(BASE)}</code>. If you moved or deleted that folder, close MuHae there and start it again.</p>"), 500
 
     muhae_recovery.register_routes(app)
     from muhae import routes
@@ -59,6 +78,9 @@ def create_app() -> Flask:
 
 
 def main() -> None:
+    with socket.socket() as s:   # Windows lets two servers share a port, and the old one keeps answering
+        if s.connect_ex(("127.0.0.1", PORT)) == 0:
+            sys.exit(f"MuHae: port {PORT} is already in use. Close the other MuHae (or program) first, or pick another port:  $env:MUHAE_PORT=5055")
     app = create_app()
     logger.info("MuHae berjalan di http://127.0.0.1:%d", PORT)
     app.run(host="127.0.0.1", port=PORT, threaded=True, use_reloader=False)
