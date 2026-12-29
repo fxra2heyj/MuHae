@@ -1,4 +1,4 @@
-/* Mini player cover: full-screen affordance, and the docked lyrics / Up Next panel */
+/* Mini player cover: full-screen affordance, and the docked lyrics / queue panel */
 
 /* ---- mini cover: hover / focus full-screen button ---- */
 .mini-cv { cursor: pointer; }
@@ -29,17 +29,13 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 .lp-grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 4; cursor: ew-resize; touch-action: none; }
 .lp-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .5); opacity: 0; transition: opacity var(--d2, .2s); }
 .lp-grip:hover::after, .lp-grip:focus-visible::after, .lp.rs .lp-grip::after { opacity: 1; }
-.lp-head { display: flex; align-items: center; gap: 4px; padding: 14px 10px 8px 16px; flex: none; }
-.lp-head .cv { width: 42px; height: 42px; border-radius: 6px; flex: none; margin-right: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
-.lp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.lp-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lp-t span { font-size: 12.5px; color: rgba(255, 255, 255, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-head { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; padding: 14px 12px 10px; flex: none; }
 .lp .ib { color: rgba(255, 255, 255, .7); } .lp .ib:hover { color: #fff; background: rgba(255, 255, 255, .12); }
 .lp .ib.sm { width: 30px; height: 30px; } .lp .ib.sm .ic { width: 18px; height: 18px; }
-.lp-tabs { align-self: center; margin: 2px 0 6px; flex: none; background: rgba(255, 255, 255, .1); }
+.lp-tabs { grid-column: 2; justify-self: center; background: rgba(255, 255, 255, .1); }
 .lp-tabs button { min-width: 88px; transition: background var(--d2), color var(--d2); }
 .lp .chip { background: rgba(var(--pal), .3); } .lp .chip:hover { background: rgba(var(--pal), .45); } .lp .chip.on, .lp .ly-off.nz #lyOffV { background: rgba(255, 255, 255, .92); color: #000; }
-.lp .q-row.now { background: rgba(var(--pal), .4); } .lp .q-row:hover { background: rgba(var(--pal), .28); }
+.lp .q-row:hover { background: rgba(var(--pal), .28); }
 .lp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* the shared lyrics / queue node while it lives in the panel */
@@ -55,7 +51,6 @@ html[data-fx="lite"] .lp { -webkit-backdrop-filter: none; backdrop-filter: none;
 .lp .ly.plain .ly-line { font-size: calc(var(--ly-fs, 30px) * .56); }
 .lp .ly .ly-line.bgl { font-size: calc(var(--ly-fs, 30px) * .54); }
 .lp .ly-pill { bottom: 22px; }
-.lp .q-head { padding-left: 8px; }
 
 /* narrower windows: the panel floats over the page instead of shrinking it */
 @media (max-width: 900px) {

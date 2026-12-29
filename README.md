@@ -24,11 +24,11 @@ YouTube Music for your Windows desktop, with synced lyrics and an Apple Music fe
 
 <br>
 
-> MuHae is still in alpha. It is usable day to day, but some parts are rough and may change.
+> MuHae is still in development. It is usable day to day, but some parts are rough and may change.
 
 ## Install
 
-1. Download `MuHae-Setup-0.4.0-alpha.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.5.0.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  // Docked lyrics / Up Next panel. It does not fork the lyrics or queue views: the existing #fsSide node
+  // Docked lyrics / queue panel. It does not fork the lyrics or queue views: the existing #fsSide node
   // (toolbar + lyrics + queue) is moved into this panel or back into the full-screen player, one place at a time.
   const MH = window.MH, P = MH.player, $ = MH.$;
   const lp = $('#lp'), lpBody = $('#lpBody'), fs = $('#fs'), fsSide = $('#fsSide'), fsBody = $('#fsBody'), root = document.documentElement;
@@ -45,13 +45,6 @@
     if (want === lpBody) fsSide.dataset.pm = st.tab; else delete fsSide.dataset.pm;
   }
 
-  function head() {
-    const t = P.cur; if (!t) return;
-    const swapped = lp.dataset.tid !== t.id; lp.dataset.tid = t.id;
-    $('#lpTitle').textContent = t.title; $('#lpArtist').textContent = t.artist;
-    $('#lpCover').src = MH.thumb(t.thumbnail, 96);
-    if (swapped && lp.classList.contains('open')) { MH.fadeIn($('#lpCover')); MH.slideIn($('#lpTitle'), 0); MH.slideIn($('#lpArtist'), 40); }
-  }
   function buttons() {
     const on = st.open;
     [['mLyrics', 'lyrics', 'Lyrics (Y)'], ['mQueue', 'queue', 'Queue (Q)']].forEach(([id, t, tip]) => {
@@ -70,7 +63,7 @@
     if (t) st.tab = t;
     if (v && !P.cur) return;
     st.open = v; lp.classList.toggle('open', v); lp.inert = !v;
-    if (v) { head(); lp.classList.remove('fsx'); if (fs.hidden) place(); }
+    if (v) { lp.classList.remove('fsx'); if (fs.hidden) place(); }
     layout(); buttons(); persist(); settle(); MH.emit('panel');
     if (fs.hidden) { MH.syncLy(); if (v && st.tab === 'queue') MH.queueEnter(); }
   }
@@ -94,7 +87,6 @@
     place(); buttons(); MH.syncLy(); lp.classList.remove('fsx'); persist(); settle();
     if (st.tab === 'queue') MH.renderQueue();
   };
-  $('#lpFs').addEventListener('click', () => MH.openFS(st.tab));
   $('#lpClose').addEventListener('click', () => { setOpen(false); const b = $(st.tab === 'queue' ? '#mQueue' : '#mLyrics'); b && b.focus({ preventScroll: true }); });
   lp.querySelector('.lp-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== st.tab) setTab(b.dataset.tab); });
   lp.querySelector('.lp-tabs').addEventListener('keydown', (e) => {
@@ -128,7 +120,6 @@
   });
   grip.addEventListener('dblclick', () => { width = DEF; layout(); MH.store.set('lpw', DEF); });
   addEventListener('resize', layout);
-  MH.on('track', head);
   MH.on('track', () => { if (restore) { const r = restore; restore = null; setOpen(true, r.tab); } });
   let restore = null;
   { const r = remember() && MH.store.get('lp', null); if (r && r.open) restore = { tab: r.tab === 'queue' ? 'queue' : 'lyrics' }; if (r && r.tab) st.tab = r.tab === 'queue' ? 'queue' : 'lyrics'; }

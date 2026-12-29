@@ -6,7 +6,7 @@
 /* ---------- all tiers: skip layout + paint of rows that are scrolled out of view (sizes = real row heights, nothing shifts) ---------- */
 .tlist > .trow { content-visibility: auto; contain-intrinsic-size: auto 56px; }
 .tlist > .trow.drop-before, .tlist > .trow.drop-after, .tlist > .trow.dragging { content-visibility: visible; }   /* drop marker pokes 1px outside the row */
-.q-list > .q-row:not(.now):not(.drop-before):not(.drop-after) { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.q-list > .q-row:not(.drop-before):not(.drop-after) { content-visibility: auto; contain-intrinsic-size: auto 56px; }
 .arow:not(.ah) { content-visibility: auto; contain-intrinsic-size: auto 56px; }
 
 /* ---------- balanced ---------- */

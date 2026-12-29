@@ -34,7 +34,7 @@
   };
 
   const SLOTS = { miniTitle: (t) => MH.albumLink(t, t.title), miniArtist: (t) => MH.artistLinks(t), fsTitle: (t) => MH.albumLink(t, t.title),
-    fsSub: (t) => [MH.artistLinks(t), t.album ? MH.albumLink(t) : ''].filter(Boolean).join(' \u2022 '), lpTitle: (t) => MH.albumLink(t, t.title), lpArtist: (t) => MH.artistLinks(t) };
+    fsSub: (t) => [MH.artistLinks(t), t.album ? MH.albumLink(t) : ''].filter(Boolean).join(' \u2022 ') };
   function linkTrack(enriched) {
     const t = P.cur; if (!t) return;
     const key = [t.id, t.title, t.artist, t.album, t.albumId, (t.artists || []).map((x) => x.id).join()].join('|');

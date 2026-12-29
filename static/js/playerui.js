@@ -83,51 +83,38 @@
     ['mLike', 'fsLike'].forEach((id) => { const b = $('#' + id); set(b, on); b.setAttribute('aria-label', on ? 'Unlike' : 'Like'); });
     MH.$$('[data-like-id]').forEach((el) => set(el, MH.liked.has(el.dataset.likeId)));
   }
-  // ---- queue panel: Previous / Now playing / Up next, drag to reorder, remove with undo, save as playlist ----
-  let prevOpen = false, lastQId = '', dragFrom = -1;
+  // ---- queue panel: Up next only (the playing song is already in the bar and in full screen), drag to reorder, remove with undo, save as playlist ----
+  let dragFrom = -1;
   const longTime = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : '< 1 min'; };
-  const qRow = (t, i, now) => `<div class="q-row ${now ? 'now' : ''} ${t.auto ? 'auto' : ''}" style="--i:${Math.min(Math.abs(i - P.index), 14)}" data-q="${i}" data-tid="${MH.esc(t.id)}" role="button" tabindex="0" ${now ? '' : 'draggable="true"'} aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
-      <span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span><span class="q-cv">${MH.img(t.thumbnail, 96)}${now ? '' : `<span class="q-play" aria-hidden="true">${MH.ic('play')}</span>`}</span><div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
-      <span class="q-d">${t.duration ? MH.fmt(t.duration) : ''}</span>
-      ${now ? '<i class="q-pg" aria-hidden="true"><i></i></i>' : `<button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue">${MH.ic('close')}</button>`}</div>`;
-  // Now playing card: elapsed / total and a thin progress bar, refreshed on each time tick while the queue is on screen
-  function qProgress() {
-    const r = $('.q-row.now', qBox); if (!r || !P.cur) return;
-    const d = a.duration || P.cur.duration || 0, c = a.currentTime || 0;
-    $('.q-pg i', r).style.transform = `scaleX(${d ? Math.min(1, c / d) : 0})`;
-    $('.q-d', r).textContent = d ? `${MH.fmt(c)} / ${MH.fmt(d)}` : '';
-  }
+  const qRow = (t, i) => `<div class="q-row" style="--i:${Math.min(i - P.index - 1, 14)}" data-q="${i}" data-tid="${MH.esc(t.id)}" role="button" tabindex="0" draggable="true" aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
+      <span class="q-cv">${MH.img(t.thumbnail, 96)}<span class="q-play" aria-hidden="true">${MH.ic('play')}</span></span><div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
+      <span class="q-end"><span class="q-d">${t.duration ? MH.fmt(t.duration) : ''}</span><button class="ib sm" data-qrm="${i}" aria-label="Remove ${MH.esc(t.title)} from queue" title="Remove">${MH.ic('close')}</button></span><span class="q-grip" aria-hidden="true">${MH.ic('menu')}</span></div>`;
+  const autoText = () => (S().autoplay ? 'Similar songs keep playing after the queue' : 'Playback stops when the queue ends');
   let qTok = 0;
   function renderQueue() {
     if (fs.hidden && !(MH.panel && MH.panel.open && MH.panel.tab === 'queue')) return;
     const q = $('#qBox');
     if (!P.queue.length) { q.innerHTML = `<div class="q-none">${MH.ic('queue')}<b>Nothing in the queue</b><span>Play a song, or add some with "Add to queue".</span></div>`; return; }
     const keep = $('.q-list', q), top = keep ? keep.scrollTop : 0;
-    const prev = P.queue.slice(0, P.index), up = P.queue.slice(P.index + 1);
-    const left = Math.max(0, (P.cur.duration || 0) - (a.currentTime || 0)) + up.reduce((n, t) => n + (t.duration || 0), 0);
-    let autoMark = false;
-    const upRows = up.map((t, k) => { const h = t.auto && !autoMark ? (autoMark = true, '<div class="q-auto">Autoplay: similar songs</div>') : ''; return h + qRow(t, P.index + 1 + k); });
+    const up = P.queue.slice(P.index + 1), total = up.reduce((n, t) => n + (t.duration || 0), 0), first = up.findIndex((t) => t.auto);
+    const upRows = up.map((t, k) => (k === first ? `<h4 class="q-sec">${MH.ic('spark')}Similar songs from Autoplay</h4>` : '') + qRow(t, P.index + 1 + k));
+    const tool = (k, icon, label, off) => `<button class="ib sm" data-${k} aria-label="${label}" title="${label}" ${off ? 'disabled' : ''}>${MH.ic(icon)}</button>`;
     // long queues: first screenful now, the rest in idle chunks (unless the list was already scrolled deep, which needs its full height back)
     const CH = 50, deep = !!keep && top > 500, my = ++qTok, upHtml = (deep ? upRows : upRows.slice(0, CH)).join('');
     q.classList.toggle('q-enter', qEnter);
-    const paint = () => { q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Queue</b><span>${up.length} up next${left ? ' \u2022 ' + longTime(left) + ' left' : ''}</span></div>
-      <div class="q-tools"><button class="chip" data-qshuf title="Shuffle up next" ${up.length > 1 ? '' : 'disabled'}>${MH.ic('shuffle')}Shuffle</button><button class="chip" data-qsleep title="Sleep timer">${MH.ic('moon')}<span>${MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'}</span></button><button class="chip" data-qsave title="Save the queue as a playlist">${MH.ic('plus')}Save</button><button class="chip" data-qclear title="Clear up next" ${P.queue.length > 1 ? '' : 'disabled'}>${MH.ic('trash')}Clear</button></div></div>
-      <div class="q-list">
-      ${prev.length ? `<button class="q-sec q-fold" data-qprev aria-expanded="${prevOpen}">Previous tracks (${prev.length})${MH.ic(prevOpen ? 'down' : 'right')}</button>${prevOpen ? prev.map((t, i) => qRow(t, i)).join('') : ''}` : ''}
-      <h4 class="q-sec">Now playing</h4>${qRow(P.cur, P.index, true)}
-      <h4 class="q-sec">Up next</h4>${upHtml || '<p class="q-empty">Nothing up next.</p>'}
-      <p class="q-hint">${S().autoplay ? 'Autoplay is on. Similar songs keep playing when the queue ends.' : 'Autoplay is off. Playback stops when the queue ends.'}
-        <button class="q-link" data-qauto>${S().autoplay ? 'Turn off' : 'Turn on'}</button></p></div>`;
-    const list = $('.q-list', q), now = $('.q-row.now', list); qProgress();
-    if (now && (fs.hidden ? MH.panel.tab : fs.dataset.side) === 'queue' && (qEnter || lastQId !== P.cur.id)) { if (lastQId && !qEnter) enter(now, 'translateY(14px)'); lastQId = P.cur.id; now.scrollIntoView({ block: 'center' }); } else list.scrollTop = top;
+    const paint = () => { q.innerHTML = `<div class="q-head"><div class="q-sum"><b>Up next</b><span>${up.length ? `${up.length} song${up.length === 1 ? '' : 's'}${total ? ' \u2022 ' + longTime(total) : ''}` : 'No songs waiting'}</span></div>
+      <div class="q-tools">${tool('qshuf', 'shuffle', 'Shuffle up next', up.length < 2)}${tool('qsave', 'plus', 'Save the queue as a playlist')}${tool('qclear', 'trash', 'Clear up next', !up.length)}</div></div>
+      <div class="q-auto">${MH.ic('spark')}<div><b>Autoplay</b><span>${autoText()}</span></div><button class="switch ${S().autoplay ? 'on' : ''}" data-qauto role="switch" aria-checked="${!!S().autoplay}" aria-label="Autoplay"><i></i></button></div>
+      <div class="q-list">${upHtml || `<div class="q-none">${MH.ic('queue')}<b>Nothing up next</b><span>Add songs with "Add to queue" or "Play next".</span></div>`}</div>`;
+    const list = $('.q-list', q); list.scrollTop = qEnter ? 0 : top;
     if (!deep && upRows.length > CH) {
       let at = CH; const idle = window.requestIdleCallback || ((f) => setTimeout(f, 30));
-      const more = () => { const hint = my === qTok && $('.q-hint', list); if (!hint) return; hint.insertAdjacentHTML('beforebegin', upRows.slice(at, at + CH).join('')); at += CH; if (at < upRows.length) idle(more); };
+      const more = () => { if (my !== qTok || !list.isConnected) return; list.insertAdjacentHTML('beforeend', upRows.slice(at, at + CH).join('')); at += CH; if (at < upRows.length) idle(more); };
       idle(more);
     }
     };
-    // reorder / remove / add / undo on the same song: rows glide to their new places (a track change or first open re-renders plainly)
-    if (!qEnter && P.cur && lastQId === P.cur.id && keep) MH.flip(q, '.q-row', paint, (el) => el.dataset.tid); else paint();
+    // reorder / remove / add / undo / next song: rows glide to their new places (the first open re-renders plainly)
+    if (!qEnter && keep) MH.flip(q, '.q-row', paint, (el) => el.dataset.tid); else paint();
   }
   function removeAt(idx, row) {
     const t = P.queue[idx];
@@ -148,7 +135,7 @@
     const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id, up = P.queue.slice(P.index + 1);
     if (up.length < 2) return;
     for (let i = up.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [up[i], up[j]] = [up[j], up[i]]; }
-    P.queue = P.queue.slice(0, P.index + 1).concat(up); MH.emit('queue');
+    P.queue = P.queue.slice(0, P.index + 1).concat(up.filter((t) => !t.auto), up.filter((t) => t.auto));   // the user's own songs stay ahead of Autoplay's MH.emit('queue');
     MH.toast('Up next shuffled', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
   }
   async function saveQueue() {
@@ -164,12 +151,15 @@
   qBox.addEventListener('click', (e) => {
     const rm = e.target.closest('[data-qrm]');
     if (rm) return removeAt(+rm.dataset.qrm, rm.closest('.q-row'));
-    const sb = e.target.closest('[data-qsleep]'); if (sb) return MH.fx.sleepMenu(sb);
     if (e.target.closest('[data-qsave]')) return saveQueue();
     if (e.target.closest('[data-qshuf]')) return shuffleUpNext();
     if (e.target.closest('[data-qclear]')) return clearQueue();
-    if (e.target.closest('[data-qprev]')) { prevOpen = !prevOpen; return renderQueue(); }
-    if (e.target.closest('[data-qauto]')) { S().autoplay = !S().autoplay; MH.saveSettings(); MH.emit('settings'); return renderQueue(); }
+    const au = e.target.closest('.q-auto');
+    if (au) {   // in place, so the switch slides
+      S().autoplay = !S().autoplay; MH.saveSettings(); MH.emit('settings');
+      const s = $('.switch', au); s.classList.toggle('on', S().autoplay); s.setAttribute('aria-checked', String(!!S().autoplay)); $('span', au).textContent = autoText();
+      return;
+    }
     const row = e.target.closest('[data-q]'); if (row) P.load(+row.dataset.q);
   });
   qBox.addEventListener('keydown', (e) => {
@@ -179,7 +169,7 @@
     else if ((e.key === 'Delete' || e.key === 'Backspace') && i !== P.index) { e.preventDefault(); removeAt(i, null); }
     else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && i !== P.index) {
       e.preventDefault(); const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-      if (to >= 0 && to < P.queue.length && to !== P.index) { P.move(i, to); const r = $(`.q-row[data-q="${to}"]`, qBox); r && r.focus(); }
+      if (to > P.index && to < P.queue.length) { P.move(i, to); const r = $(`.q-row[data-q="${to}"]`, qBox); r && r.focus(); }
     }
   });
   // drag to reorder (HTML5 drag and drop on the rows)
@@ -281,15 +271,17 @@
 
   // ---- open / close morph: one spring-driven progress p (0 = mini pill, 1 = full screen), interruptible, measured once ----
   const PAUSED = 0.88;
-  let solid = '28,28,32', closing = false, prog = 0, vel = 0, target = 0, landed = false, raf = 0, geo = null, waiters = [];
+  let solid = '28,28,32', closing = false, prog = 0, vel = 0, target = 0, landed = false, raf = 0, geo = null, waiters = [], veil = 0;
   const fsBg = $('#fsBg'), fsSide = $('#fsSide'), CH = '.fs-top, .fs-info > *, .fs-foot';
   // outline + lift of the growing capsule (clip-path cuts off the sheet's own border and shadow)
   const rim = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'fs-rim', hidden: true }));
+  // closing: a solid sheet in the cover's colour over everything but the flying cover (z-index in fsanim.css)
+  const fsSolid = fs.appendChild(Object.assign(document.createElement('i'), { className: 'fs-solid' }));
   const kidsEls = () => MH.$$(CH, fs).concat(fs.dataset.side ? [fsSide] : []);
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   function clearInline() {
     ['clipPath', 'opacity', 'background'].forEach((k) => { fs.style[k] = ''; });
-    fsBg.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
+    fsBg.style.opacity = ''; fsSolid.style.opacity = ''; fsCover.style.transform = ''; fsCover.style.borderRadius = ''; fsCover.style.transformOrigin = ''; fsCover.style.scale = '';
     fsSide.style.opacity = ''; fsSide.style.transform = ''; miniCover.style.visibility = ''; rim.hidden = true;
     MH.$$(CH, fs).forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
   }
@@ -306,12 +298,14 @@
     const g = geo, ip = 1 - q;
     // size and x lead y, so the cover drops into the thumb from above instead of sweeping over the mini bar controls
     const ix = 1 - Math.pow(q, 2.4), iy = 1 - Math.pow(q, 1.5), sc = 1 - (1 - g.s) * ix;
-    fs.style.background = `rgba(${solid},${clamp01(q / (target ? 0.12 : 0.012))})`;   // a solid pill in the cover's colour at the small end; closing, it stays solid until it is as small as the mini bar
+    const base = clamp01(q / (target ? 0.12 : 0.012));
+    fs.style.background = `rgba(${solid},${base})`;   // a solid pill in the cover's colour at the small end; closing, it stays solid until it is as small as the mini bar
     // the corners stay round (and swell a little) through most of the flight, so it reads as the pill changing shape
     const box = `${g.t * ip}px ${g.r * ip}px ${g.b * ip}px ${g.l * ip}px`, rad = `${(g.rad + 24 * Math.min(1, q * 2)) * (1 - q ** 3)}px`;
     fs.style.clipPath = `inset(${box} round ${rad})`;
     rim.hidden = false; rim.style.inset = box; rim.style.borderRadius = rad; rim.style.opacity = Math.min(1, q * 6) * (1 - q ** 4);   // 0 at both ends: no pop
     fsBg.style.opacity = clamp01((q - 0.1) / 0.45);   // the blurred cover melts into that colour
+    fsSolid.style.background = `rgb(${solid})`; fsSolid.style.opacity = veil * base;
     if (g.has) miniCover.style.visibility = 'hidden';   // no cover to fly (narrow layout with lyrics open): the thumb stays put
     // extra size around the cover's centre: paused shrink (PAUSED, as in fsanim.css) fades in with the flight; the spring's overshoot carries the cover past its place along the flight path and adds a small swell.
     // Both are gone at p = 0, so the close lands exactly on the thumb.
@@ -327,7 +321,7 @@
     });
   }
   function finish() {
-    raf = 0; morph.stop(); prog = target; vel = 0;
+    raf = 0; morph.stop(); prog = target; vel = 0; veil = 0;
     clearInline(); void fsCover.offsetWidth;   // settle styles while transitions are still off, or the paused cover jumps to full size first
     document.body.classList.remove('fs-morph', 'mini-solid');
     if (!target) {
@@ -343,6 +337,7 @@
     const bal = MH.perf && MH.perf.tier() === 'balanced' ? 1.5 : 1;
     const k = (target ? 110 : 190) * bal, c = 2 * Math.sqrt(k) * (target ? 0.6 : 1), n = Math.ceil(dt * 240), h = dt / n;
     for (let i = 0; i < n; i++) { vel += (-k * (prog - target) - c * vel) * h; prog += vel * h; }
+    veil = clamp01(veil + dt / (target ? -0.12 : 0.07));   // by time, so reopening mid-close uncovers smoothly
     if (target && prog >= 1) landed = true;
     if (MH.lite()) { prog = target === 1 ? Math.min(1, prog + dt / 0.15) : Math.max(0, prog - dt / 0.15); vel = 0; }   // lite: short plain fade, never a snap
     if (Math.abs(prog - target) < 0.0008 && Math.abs(vel) < 0.02) return finish();
@@ -448,12 +443,11 @@
       { label: 'Lyrics', icon: 'lyrics', fn: () => MH.openLyricsPanel('lyrics') }, { label: 'Queue', icon: 'queue', fn: () => MH.openLyricsPanel('queue') },
     ] }, { x: e.clientX, y: e.clientY - 8 });
   });
-  MH.on('sleep', () => { const s = $('[data-qsleep] span', qBox); if (s) s.textContent = MH.fx.sleep.active() ? MH.fx.sleep.label() : 'Sleep'; });
   MH.on('mode', syncVol);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fs.hidden && !$('.menu:not(.out),.modal:not(.out)')) MH.closeFS(); });
 
   MH.on('track', renderTrack); MH.on('state', renderState); MH.on('mode', renderMode);
-  MH.on('time', renderTime); MH.on('time', qProgress); MH.on('like', renderLike); MH.on('queue', renderQueue);
+  MH.on('time', renderTime); MH.on('like', renderLike); MH.on('queue', renderQueue);
   MH.on('track', () => { MH.$$('[data-id]').forEach((el) => el.classList.toggle('now', !!P.cur && el.dataset.id === P.cur.id)); });
   renderMode();
 })();

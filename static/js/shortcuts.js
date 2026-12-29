@@ -21,7 +21,7 @@
     { g: 'Playback', keys: ['L'], label: 'Like the current song' },
     { g: 'Navigation', keys: ['F'], label: 'Full-screen player on / off' },
     { g: 'Navigation', keys: ['Y'], label: 'Lyrics panel on / off' },
-    { g: 'Navigation', keys: ['Q'], label: 'Up Next panel on / off' },
+    { g: 'Navigation', keys: ['Q'], label: 'Queue panel on / off' },
     { g: 'Navigation', keys: ['Esc'], label: 'Close full-screen player, lyrics panel, menus and dialogs' },
     { g: 'Navigation', keys: ['/'], label: 'Search' },
     { g: 'Navigation', keys: ['Ctrl', 'K'], label: 'Command palette: commands and songs' },
