@@ -165,11 +165,12 @@
   // ---------- rendering ----------
   // one column per syllable: the original characters with their reading underneath
   const rubyHtml = (rb) => rb.map(([o, r]) => (r ? `<span class="ly-u">${MH.esc(o)}<small>${MH.esc(r)}</small></span>` : MH.esc(o))).join('');
+  const colHtml = (rb) => rb.map(([o, r]) => (r || !o.trim() ? rubyHtml([[o, r]]) : `<span class="ly-u">${MH.esc(o.trimEnd())}</span>${/\s$/.test(o) ? ' ' : ''}`)).join('');   // inside a timed word every piece is a column
   const wordHtml = (words, ruby) => {
     let h = '', open = false;
     words.forEach((w, i) => {
       if (!open) { h += '<span class="ly-g">'; open = true; }
-      h += `<span class="ly-w">${ruby && w.rb && w.rb.length ? rubyHtml(w.rb).replace(/\s+$/, '') : MH.esc(w.t.replace(/\s+$/, ''))}</span>`;
+      h += `<span class="ly-w">${ruby && w.rb && w.rb.length ? (L.cfg('style') === 'classic' ? rubyHtml : colHtml)(w.rb).replace(/\s+$/, '') : MH.esc(w.t.replace(/\s+$/, ''))}</span>`;
       const sp = /\s$/.test(w.t) || (!w.pw && i < words.length - 1);
       if (!w.pw) { h += '</span>'; open = false; if (sp) h += ' '; }
     });
@@ -415,11 +416,16 @@
     if (st === 'classic') return;
     ms.forEach((m) => {
       const us = [...m.querySelectorAll('.ly-g')].flatMap((g) => (NONLATIN.test(g.textContent) && g.children.length > 3 ? [...g.children] : [g]));
-      if (!us.length) return;
       m.classList.toggle('tall', NONLATIN.test(m.textContent));
+      m.querySelectorAll('.ly-w').forEach((w) => {
+        const cols = [...w.querySelectorAll('.ly-u')], base = (u) => [...u.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('');
+        if (cols.length) { delete w.dataset.w; cols.forEach((u, k) => { u.dataset.w = base(u); u.style.setProperty('--k', k); u.style.setProperty('--m', cols.length); }); }   // columns with a reading: each one is colored on its own
+        else w.dataset.w = w.textContent;
+        w.style.setProperty('--n', Math.max(1, cols.length || w.textContent.length));
+      });
+      if (!us.length) return;
       const len = us.map((u) => u.textContent.replace(/[^\p{L}\p{N}]/gu, '').length), top = Math.max(...len);
       if (us.length > 2 && top > 1) us[len.indexOf(top)].classList.add('key');
-      m.querySelectorAll('.ly-w').forEach((w) => { w.dataset.w = w.textContent; w.style.setProperty('--n', Math.max(1, w.textContent.length)); });
       jobs.push([m, us]);
     });
     if (st !== 'poster') return;
