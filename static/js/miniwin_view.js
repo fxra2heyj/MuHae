@@ -5,9 +5,13 @@
   const G = window.MiniGeo = {
     W: 1200, H: 440, CW: 372, CH: 126,
     // Next box: the edge nearest to the side of the screen stays where it is. scr = screen area in window coordinates, or null.
-    place(b, w, h, scr) {
+    // hold = which edges must stay instead (0 left / top, 1 right / bottom, 0.5 middle).
+    anchor(b, scr) {
       const k = (at, size, lo, hi) => { const p = (at + size / 2 - lo) / (hi - lo); return p < 0.36 ? 0 : p > 0.64 ? 1 : 0.5; };
-      const kx = scr ? k(b.x, b.w, scr.l, scr.r) : 0.5, ky = scr ? (k(b.y, b.h, scr.t, scr.b) > 0.4 ? 1 : 0) : 0.5;
+      return { kx: scr ? k(b.x, b.w, scr.l, scr.r) : 0.5, ky: scr ? (k(b.y, b.h, scr.t, scr.b) > 0.4 ? 1 : 0) : 0.5 };
+    },
+    place(b, w, h, scr, hold) {
+      const { kx, ky } = hold || G.anchor(b, scr);
       const fit = (v, size, lo, hi, room) => { if (scr) v = Math.max(lo, Math.min(v, hi - size)); return Math.round(Math.max(16, Math.min(v, room - size - 16))); };
       return { x: fit(b.x + (b.w - w) * kx, w, scr && scr.l, scr && scr.r, G.W), y: fit(b.y + (b.h - h) * ky, h, scr && scr.t, scr && scr.b, G.H), w, h };
     },
@@ -70,11 +74,11 @@
     setCover(s.cover || ''); clock(); lyrics();
   }
   // ---- shape and lyrics ----
-  let box = { x: (G.W - G.CW) / 2, y: (G.H - G.CH) / 2, w: G.CW, h: G.CH }, ly = { items: [] }, over = false, shown = '', line = null, tick = 0, cut = 0, leave = 0;
+  let box = { x: (G.W - G.CW) / 2, y: (G.H - G.CH) / 2, w: G.CW, h: G.CH }, ly = { items: [] }, over = false, hold = null, shown = '', line = null, tick = 0, cut = 0, leave = 0;
   const region = (b) => { const k = devicePixelRatio; api()?.shape?.(b.x * k, b.y * k, b.w * k, b.h * k); };
+  const scr = () => { const l = screen.availLeft - window.screenX, t = screen.availTop - window.screenY; return window.screenX < -9000 ? null : { l, t, r: l + screen.availWidth, b: t + screen.availHeight }; };
   function shape(w, h, r) {
-    const far = window.screenX < -9000, l = screen.availLeft - window.screenX, t = screen.availTop - window.screenY;
-    const nb = G.place(box, Math.round(w), Math.round(h), far ? null : { l, t, r: l + screen.availWidth, b: t + screen.availHeight });
+    const nb = G.place(box, Math.round(w), Math.round(h), scr(), hold);
     const el = $('box').style, same = ['x', 'y', 'w', 'h'].every((k) => nb[k] === box[k]) && el.width; if (same) return;
     region(G.union(box, nb)); clearTimeout(cut);                                    // room for both shapes while it moves; then only the new one takes clicks
     lens?.update({ lens: false }); cut = setTimeout(() => { region(box); lens?.update({ lens: true }); }, 560);
@@ -104,8 +108,15 @@
     if (!line) return;
     const z = line.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth || 1 : 1, r = document.createRange();
     let tw = 0; for (const d of line.children) { r.selectNodeContents(d); for (const q of r.getClientRects()) tw = Math.max(tw, q.right - line.getBoundingClientRect().left); }        // the widest row: a balanced text is narrower than its box
-    const th = Math.max(54, line.offsetHeight + 22);
-    card.style.setProperty('--lh', th + 'px'); shape(Math.max(over ? 236 : 112, tw / z + 78), th + (over ? 42 : 0), Math.min(27, th / 2));
+    let w = Math.max(over ? 236 : 112, tw / z + 78), th = Math.max(54, line.offsetHeight + 22);
+    if (hold) { w = Math.max(w, box.w); th = Math.max(th, box.h - 42); } else if (over && !G.anchor(box, scr()).ky) th = Math.max(th, 79);   // at the top of the screen it can only grow down: room for three rows at once
+    card.style.setProperty('--lh', th + 'px'); shape(w, th + (over ? 42 : 0), Math.min(27, th / 2));
+  }
+  // While the pointer is on the capsule its buttons stay where they are: it only grows, away from them. Otherwise a new line (or Next) pulls them from under the pointer.
+  function grab() {
+    hold = null; size(); if (!over || !mode) return;
+    hold = { kx: G.anchor(box, scr()).kx, ky: 1 };
+    card.style.setProperty('--cw', box.w - 16 + 'px'); $('toCard').parentNode.dataset.at = hold.kx;
   }
   function lyrics() {
     cancelAnimationFrame(tick); card.classList.toggle('lyr', mode); $('lv').inert = !mode; $('col').inert = mode;
@@ -118,9 +129,10 @@
     }
     wipe(); if (s.playing && !s.busy && !document.hidden) tick = requestAnimationFrame(lyrics);
   }
-  const setMode = (v) => { mode = v; localStorage.setItem('muhae.miniLy', v ? '1' : '0'); over = v && card.matches(':hover'); if (s.glass) lens?.update(mat()); card.classList.toggle('over', over); lyrics(); size(); };
-  const hover = (v) => { clearTimeout(leave); if (v === over || !mode) return; leave = setTimeout(() => { over = v; card.classList.toggle('over', v); size(); }, v ? 90 : 380); };
+  const setMode = (v) => { mode = v; localStorage.setItem('muhae.miniLy', v ? '1' : '0'); over = v && card.matches(':hover'); if (s.glass) lens?.update(mat()); card.classList.toggle('over', over); hold = null; lyrics(); grab(); };
+  const hover = (v) => { clearTimeout(leave); if (v === over || !mode) return; leave = setTimeout(() => { over = v; card.classList.toggle('over', v); grab(); }, v ? 90 : 380); };
   card.addEventListener('mouseenter', () => hover(true)); card.addEventListener('mouseleave', () => hover(false));
+  $('lv').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) hover(true); }); $('lv').addEventListener('focusout', () => { if (!card.matches(':hover')) hover(false); });
   window.addEventListener('pywebviewready', () => region(box));
 
   ch.onmessage = ({ data: m }) => {

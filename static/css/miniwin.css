@@ -87,9 +87,10 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lt.gap { font-size: 26px; letter-spacing: 3px; }
 .ls { font-size: 12.5px; line-height: 17px; color: rgba(var(--fg), .74); }
 .ls.bv { color: rgba(var(--fg), .6); }
-.lc { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 34px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .12s, transform .2s; }
+.lc { position: absolute; left: 8px; width: var(--cw, 220px); bottom: 6px; height: 34px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .12s, transform .2s; }
 .over .lc { opacity: 1; transform: none; pointer-events: auto; transition: opacity .2s .1s, transform var(--d3) var(--e-spring) .06s; }
-.lc:focus-within { opacity: 1; }
+.lc[data-at="1"] { left: auto; right: 8px; }
+.lc[data-at="0.5"] { left: 50%; margin-left: calc(var(--cw) / -2); }
 /* The lens is a plain filter on the cover, not a backdrop-filter: drawn once per shape instead of on every frame the words move. */
 .lg-on .bg { filter: var(--lg-f); overflow: hidden; border-radius: inherit; }
 .lv { will-change: transform; }
