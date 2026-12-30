@@ -128,7 +128,7 @@
 
   function apply(r) {
     L.status = r.status; L.sync = r.sync || 'plain'; L.items = r.items; L.hasRoman = !!r.roman; L.trLang = (r.items && r.items.trLang) || ''; L.hasTr = !!r.tr || !!L.trLang; L.source = r.source || ''; L.bgFrom = r.bgFrom || '';
-    dirty = true; if (visible) render();
+    dirty = true; if (visible) render(); MH.emit('lyrics');
     if (r.status === 'ok' && S.lyTr && !L.hasTr && L.cfg('autoTr')) setTimeout(() => translate(), 0);
   }
 
@@ -147,7 +147,7 @@
 
   async function start(track, force) {
     const my = ++seq; clearTimeout(upTimer);
-    L.id = track.id; L.items = []; L.status = 'loading'; L.sync = 'plain'; off = offOf(track.id); busy = ''; dirty = true; if (visible) render();
+    L.id = track.id; L.items = []; L.status = 'loading'; L.sync = 'plain'; off = offOf(track.id); busy = ''; dirty = true; if (visible) render(); MH.emit('lyrics');
     const c = request(track, force);
     const r = c.r || await c.p.catch(() => ({ status: 'none', items: [] }));
     if (my !== seq) return;                                  // stale response
@@ -501,7 +501,7 @@
     L.timed = !!timed;
   }
   function setOffset(v) {
-    off = Math.max(-10, Math.min(10, Math.round(v * 10) / 10));
+    off = Math.max(-10, Math.min(10, Math.round(v * 10) / 10)); MH.emit('lyrics');
     const m = MH.store.get('lyOffs', {}); if (off && L.cfg('offMem')) m[L.id] = off; else delete m[L.id];
     const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 500)).forEach((x) => delete m[x]); MH.store.set('lyOffs', m);
     tools(); jump();

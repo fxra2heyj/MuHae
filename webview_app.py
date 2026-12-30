@@ -1162,11 +1162,13 @@ def _notify(title: str, artist: str) -> None:
 
 # ---- mini player: small always-on-top window (templates/mini.html). It talks to the main page directly; Python only opens, moves and hides it. ----
 MINI_PAD = 16                        # transparent margin around the card: room for its shadow
-MINI_W, MINI_H = 372 + 2 * MINI_PAD, 126 + 2 * MINI_PAD
+MINI_W, MINI_H = 1200, 440           # window: bigger than the card, which changes shape inside it (MiniGeo in miniwin_view.js)
+MINI_CARD = (414, 157, 372, 126)     # the card before the page reports its shape
 MINI_FILE = os.path.join(DATA, "mini.json")
 _mini: webview.Window | None = None
 _mini_url = ""
 _mini_busy = threading.Lock()
+_mini_box: tuple | None = None       # card inside the window (x, y, w, h) in px
 
 
 class MiniApi:
@@ -1176,6 +1178,17 @@ class MiniApi:
     def show_main(self):
         _show()
         ctypes.windll.user32.SetForegroundWindow(_hwnd())
+
+    def shape(self, x, y, w, h):
+        """Cut the window to the card and its shadow: the clear part around it must not take clicks meant for other apps."""
+        global _mini_box
+        _mini_box = (int(x), int(y), int(w), int(h))
+        _mini_cut()
+        _see_wake.set()
+
+    def see(self, on):
+        """See-through glass: hand the page what is on the screen behind the window. False when this Windows cannot do it."""
+        return _mini_see(bool(on))
 
     def drag(self):
         """Let Windows move the window: it follows the mouse without a round trip per step."""
@@ -1188,17 +1201,99 @@ class MiniApi:
         _mini.native.Invoke(Action(move))
         r = ctypes.wintypes.RECT()
         user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r))
-        _save_json(MINI_FILE, {"x": r.left, "y": r.top})
+        s = _scale()
+        bx, by, *_ = _mini_box or [v * s for v in MINI_CARD]
+        _save_json(MINI_FILE, {"x": int(r.left + bx - MINI_PAD * s), "y": int(r.top + by - MINI_PAD * s)})
+
+
+_see_wake = threading.Event()
+_see_run = 0                         # number of the running capture; another number ends it
+
+
+def _mini_see(on: bool) -> bool:
+    global _see_run
+    _see_run += 1
+    hw = ctypes.c_void_p(_mini_hwnd())
+    # The window must not see itself: it is left out of every capture, which also hides it from screenshots and screen sharing.
+    ok = bool(ctypes.windll.user32.SetWindowDisplayAffinity(hw, 0x11 if on else 0))       # WDA_EXCLUDEFROMCAPTURE: Windows 10 2004 or newer
+    if on and ok:
+        threading.Thread(target=_see_loop, args=(_see_run,), daemon=True).start()
+    return on and ok
+
+
+def _see_loop(run: int) -> None:
+    """Copy the screen behind the card into memory shared with the page, only when it changed. Nothing is saved or sent anywhere."""
+    from System import Action
+    from Microsoft.Web.WebView2.Core import CoreWebView2SharedBufferAccess
+    P, user32, gdi, msvc = ctypes.c_void_p, ctypes.windll.user32, ctypes.windll.gdi32, ctypes.cdll.msvcrt
+    for f in (user32.GetDC, gdi.CreateCompatibleDC, gdi.CreateDIBSection, gdi.SelectObject):
+        f.restype = P
+    hwnd, s, wv = _mini_hwnd(), _scale(), _mini.native.webview
+    W, H = int(MINI_W * s), int(MINI_H * s)
+    row, made, at = W * 4, [], []
+
+    def ui(fn):
+        _mini.native.Invoke(Action(fn))
+
+    def share():
+        core = wv.CoreWebView2
+        made.append(core.Environment.CreateSharedBuffer(row * H * 2))                     # two pictures: the page reads one while the other is written
+        at.append(made[0].Buffer.ToInt64())                                               # COM object of the UI thread: only touched there
+        core.PostSharedBufferToScript(made[0], CoreWebView2SharedBufferAccess.ReadOnly, '{"w":%d,"h":%d}' % (W, H))
+    screen = user32.GetDC(None)
+    dc, bits = gdi.CreateCompatibleDC(P(screen)), P()
+    bmp = gdi.CreateDIBSection(P(dc), (ctypes.c_int32 * 10)(40, W, -H, 1 | 32 << 16), 0, ctypes.byref(bits), None, 0)
+    old = gdi.SelectObject(P(dc), P(bmp))
+    try:
+        ui(share)
+        mem = at[0]
+        r, slot, last, still = ctypes.wintypes.RECT(), 0, None, 0
+        while run == _see_run and not _quitting:
+            if not user32.IsWindowVisible(P(hwnd)):
+                last = None
+                time.sleep(0.1)
+                continue
+            x, y, w, h = _mini_box or [int(v * s) for v in MINI_CARD]
+            x, y, w, h = max(0, x), max(0, y), min(w, W - max(0, x)), min(h, H - max(0, y))
+            user32.GetWindowRect(P(hwnd), ctypes.byref(r))
+            gdi.BitBlt(P(dc), x, y, w, h, P(screen), r.left + x, r.top + y, 0x00CC0020)      # SRCCOPY
+            a, n = y * row, h * row
+            if last != (x, y, w, h) or msvc.memcmp(P(bits.value + a), P(mem + slot * row * H + a), ctypes.c_size_t(n)):
+                slot, last, still = 1 - slot, (x, y, w, h), 0
+                ctypes.memmove(mem + slot * row * H + a, bits.value + a, n)
+                msg = "[%d,%d,%d,%d,%d]" % (slot, x, y, w, h)
+                ui(lambda: wv.CoreWebView2.PostWebMessageAsJson(msg))
+            else:
+                still += 1
+            _see_wake.wait(1 / 60 if still < 30 else 1 / 15)                                 # nothing moves behind it: look less often
+            _see_wake.clear()
+    except Exception as e:
+        print("see-through glass stopped:", e)
+    finally:
+        gdi.SelectObject(P(dc), P(old)); gdi.DeleteObject(P(bmp)); gdi.DeleteDC(P(dc)); user32.ReleaseDC(None, P(screen))
+        try:
+            ui(lambda: [b.Dispose() for b in made])
+        except Exception:
+            pass
 
 
 def _mini_hwnd() -> int:
     return int(_mini.native.Handle.ToInt32()) if _mini and _mini.native else 0
 
 
+def _mini_cut() -> None:
+    gdi, user32, pad = ctypes.windll.gdi32, ctypes.windll.user32, int(MINI_PAD * _scale())
+    x, y, w, h = _mini_box or [int(v * _scale()) for v in MINI_CARD]
+    gdi.CreateRectRgn.restype = ctypes.c_void_p
+    user32.SetWindowRgn(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(gdi.CreateRectRgn(x - pad, y - pad, x + w + pad, y + h + pad)), True)      # Windows owns the region from here
+
+
 def _mini_place() -> tuple:
-    """Last position, kept inside the nearest screen; bottom right of the main screen the first time. (x, y, w, h) in px."""
+    """Last position of the card with its margin, kept inside the nearest screen; bottom right of the main screen the first time. (x, y, w, h) in px."""
     s, mons, pos = _scale(), _monitors(), _load_json(MINI_FILE)
-    w, h, pad = int(MINI_W * s), int(MINI_H * s), int(MINI_PAD * s)
+    bw, bh = (_mini_box or [v * s for v in MINI_CARD])[2:]
+    pad = int(MINI_PAD * s)
+    w, h = int(bw) + 2 * pad, int(bh) + 2 * pad
     try:
         x, y = int(pos["x"]), int(pos["y"])
     except (KeyError, TypeError, ValueError):
@@ -1234,8 +1329,18 @@ def _toggle_mini() -> None:
             _mini.load_url(URL + "mini")
             _mini.events.loaded.wait(8)
         _wv_visible(_mini, True)
-        x, y, w, h = _mini_place()
-        user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1), x, y, w, h, 0x0050)     # HWND_TOPMOST, SHOWWINDOW | NOACTIVATE
+        s = _scale()
+        bx, by, bw, bh = _mini_box or [int(v * s) for v in MINI_CARD]
+        r = ctypes.wintypes.RECT()
+        user32.GetWindowRect(ctypes.c_void_p(_mini_hwnd()), ctypes.byref(r))
+        cx, cy = r.left + bx + bw // 2, r.top + by + bh // 2
+        if any(m[0] <= cx <= m[2] and m[1] <= cy <= m[3] for m in _monitors()):       # opened before: exactly where it was
+            x, y = r.left, r.top
+        else:
+            x, y, *_ = _mini_place()
+            x, y = x - bx + int(MINI_PAD * s), y - by + int(MINI_PAD * s)
+        _mini_cut()
+        user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1), x, y, int(MINI_W * s), int(MINI_H * s), 0x0050)     # HWND_TOPMOST, SHOWWINDOW | NOACTIVATE
         _js(_mini, "window.__open()")
     finally:
         _mini_busy.release()

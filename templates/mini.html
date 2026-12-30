@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/css/motion.css">
 <link rel="stylesheet" href="/static/css/miniwin.css">
 <script defer src="/static/js/lg_live.js"></script>
+<script defer src="/static/js/miniwin_see.js"></script>
 <script defer src="/static/js/miniwin_view.js"></script>
 </head>
 <body>
@@ -20,14 +21,17 @@
 <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
 <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+<symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h3v4H7zM13.5 10.5H18M13.5 13.5H16"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
 </svg>
-<main class="mw idle" id="card" aria-label="Mini player">
-  <div class="bg" id="bg" aria-hidden="true"></div><div class="glass" id="glass" aria-hidden="true"></div>
+<div class="box" id="box"><main class="mw idle" id="card" aria-label="Mini player">
+  <canvas class="see" id="see" aria-hidden="true"></canvas><div class="bg" id="bg" aria-hidden="true"></div><div class="glass" id="glass" aria-hidden="true"></div>
   <button class="art" id="art" aria-label="Open MuHae" title="Open MuHae"><svg class="ic"><use href="#i-expand"/></svg></button>
-  <div class="col">
+  <div class="col" id="col">
     <div class="top"><div class="txt" id="txt"><b id="ti">Nothing playing</b><span id="ar"></span></div>
+      <button class="ib" id="toLy" aria-label="Show lyrics" title="Show lyrics"><svg class="ic"><use href="#i-lyrics"/></svg></button>
       <button class="ib" id="like" data-cmd="like" aria-label="Like" title="Like"><svg class="ic"><use href="#i-star"/></svg></button>
       <button class="ib" id="close" aria-label="Close mini player" title="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
     <div class="time"><span id="cur">0:00</span><div class="scrub" id="scrub" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="fill"></i></div><span id="dur">0:00</span></div>
@@ -39,6 +43,13 @@
       <button class="ib" id="repeat" data-cmd="repeat" aria-label="Repeat" title="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
     </div>
   </div>
-</main>
+  <div class="lv" id="lv" inert><div id="lines" aria-live="off"></div>
+    <div class="lc"><button class="ib" id="toCard" aria-label="Show player" title="Show player"><svg class="ic"><use href="#i-card"/></svg></button>
+      <button class="ib" data-cmd="prev" aria-label="Previous" title="Previous"><svg class="ic f"><use href="#i-prev"/></svg></button>
+      <button class="ib" id="lplay" data-cmd="play" aria-label="Play" title="Play"><svg class="ic f"><use href="#i-play"/></svg></button>
+      <button class="ib" data-cmd="next" aria-label="Next" title="Next"><svg class="ic f"><use href="#i-next"/></svg></button>
+      <button class="ib" id="lclose" aria-label="Close mini player" title="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  </div>
+</main></div>
 </body>
 </html>

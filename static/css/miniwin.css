@@ -1,44 +1,46 @@
 /* The always-on-top mini player window. Tokens, icons and buttons come from app.css / motion.css. The page is see-through; body padding leaves room for the shadow. */
 html, body { background: transparent !important; user-select: none; }
-body { padding: 16px; }
-:root { --solid: 44, 44, 48; }
-.mw { position: relative; height: 100%; display: flex; gap: 14px; padding: 12px; border-radius: 22px; overflow: hidden; isolation: isolate; background: rgb(var(--solid)); transition: background-color .5s;
+body { overflow: hidden; }
+/* The window is larger than the card and cut to it by Windows (MiniApi.shape); the card moves and grows inside. */
+.box { position: absolute; left: 414px; top: 157px; width: 372px; height: 126px; --r: 22px; --t: .46s cubic-bezier(.3, 1.22, .5, 1); transition: left var(--t), top var(--t), width var(--t), height var(--t); }
+:root { --solid: 44, 44, 48; --fg: 255, 255, 255; }
+.mw { position: relative; height: 100%; border-radius: var(--r); overflow: hidden; isolation: isolate; background: rgb(var(--solid)); transition: background-color .5s;
   opacity: 0; transform: translateY(8px) scale(.96); will-change: transform, opacity; }
-body::before { content: ""; position: absolute; inset: 16px; border-radius: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, .34); opacity: 0; transition: opacity .13s; }
-body:has(.mw.open)::before { opacity: 1; transition: opacity .3s .08s; }
-.mw { transition: opacity .12s ease-in, transform .12s ease-in, background-color .5s; }
-.mw.open { opacity: 1; transform: none; transition: opacity .16s ease-out, transform var(--d3) var(--e-spring), background-color .5s; }
+.box::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); box-shadow: 0 4px 14px rgba(0, 0, 0, .34); opacity: 0; transition: opacity .13s; }
+.box:has(.mw.open)::before { opacity: 1; transition: opacity .3s .08s; }
+.mw { transition: opacity .12s ease-in, transform .12s ease-in, background-color .5s, border-radius .4s; }
+.mw.open { opacity: 1; transform: none; transition: opacity .16s ease-out, transform var(--d3) var(--e-spring), background-color .5s, border-radius .4s; }
 .mw::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13); pointer-events: none; z-index: 3; }
 .bg { position: absolute; inset: 0; z-index: -1; }
-.bg img { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(26px) saturate(1.4) brightness(.62); opacity: .8; animation: fade .4s; }
+.bg img { position: absolute; left: -12px; top: 50%; width: calc(100% + 24px); height: auto; aspect-ratio: 1; translate: 0 -50%; object-fit: cover; filter: blur(26px) saturate(1.4) brightness(.62); opacity: .8; animation: fade .4s; }
 .bg::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(100deg, rgba(var(--solid), .3), rgba(var(--solid), .72) 60%), rgba(0, 0, 0, .16); }
 html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lite .bg img { display: none; }
 @keyframes fade { from { opacity: 0; } }
 
-.art { position: relative; flex: none; height: 100%; aspect-ratio: 1; border-radius: 13px; overflow: hidden; background: rgba(255, 255, 255, .08) url("/static/icons/icon-192.png") center / 46% no-repeat; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
+.art { position: absolute; left: 12px; top: 12px; width: 102px; height: 102px; border-radius: 13px; transition: left var(--t), top var(--t), width var(--t), height var(--t), border-radius .4s; overflow: hidden; background: rgba(255, 255, 255, .08) url("/static/icons/icon-192.png") center / 46% no-repeat; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
 .art.has { background-image: none; }
 .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fade .4s; }
 .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); opacity: 0; transition: opacity var(--d1); }
 .art .ic { position: absolute; z-index: 1; inset: 0; margin: auto; width: 24px; height: 24px; opacity: 0; transform: scale(.8); transition: opacity var(--d1), transform var(--d2) var(--e-spring); }
 .art:hover::after, .art:hover .ic, .art:focus-visible .ic, .art:focus-visible::after { opacity: 1; transform: none; }
 
-.col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.col { position: absolute; left: 128px; top: 12px; width: 232px; height: 102px; transition: opacity .2s .1s; display: flex; flex-direction: column; justify-content: space-between; }
 .top { display: flex; align-items: flex-start; }
 .txt { flex: 1; min-width: 0; padding: 1px 4px 0 0; }
 .txt.in { animation: slide var(--d2) var(--e-std); }
 @keyframes slide { from { opacity: 0; transform: translateX(8px); } }
 .txt b, .txt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
-.txt b { font-size: 14px; } .txt span { font-size: 12.5px; color: rgba(255, 255, 255, .66); }
-.ib { position: relative; width: 34px; height: 34px; color: rgba(255, 255, 255, .72); transition: color .1s, background .1s, transform var(--d2) var(--e-spring); }
+.txt b { font-size: 14px; } .txt span { font-size: 12.5px; color: rgba(var(--fg), .66); }
+.ib { position: relative; width: 34px; height: 34px; color: rgba(var(--fg), .72); transition: color .1s, background .1s, transform var(--d2) var(--e-spring); }
 .ib .ic { width: 19px; height: 19px; }
-.ib:hover { color: #fff; }
+.ib:hover { color: rgb(var(--fg)); }
 .ib:active { transform: scale(.86); background: rgba(255, 255, 255, .22); transition-duration: .05s; }
-.ib.on { color: #fff; }
+.ib.on { color: rgb(var(--fg)); }
 .top .ib { width: 28px; height: 28px; margin-top: -2px; } .top .ib .ic { width: 16px; height: 16px; } #close { margin-right: -4px; }
 #like.on { color: var(--ac); } #like.on .ic { fill: currentColor; }
 .ctl { display: flex; align-items: center; justify-content: space-between; }
-#prev, #next { color: #fff; } #prev .ic, #next .ic { width: 21px; height: 21px; } #shuffle .ic, #repeat .ic { width: 17px; height: 17px; }
+#prev, #next { color: rgb(var(--fg)); } #prev .ic, #next .ic { width: 21px; height: 21px; } #shuffle .ic, #repeat .ic { width: 17px; height: 17px; }
 .ib.play { width: 38px; height: 38px; background: #fff; color: #111; }
 .ib.play:hover { background: #fff; color: #111; transform: scale(1.06); } .ib.play:active { transform: scale(.9); }
 .play .ic { width: 21px; height: 21px; } .play.swap .ic { animation: pop var(--d2) var(--e-spring); }
@@ -47,7 +49,7 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 #repeat.one::before { content: "1"; position: absolute; right: 4px; top: 3px; font-size: 9px; font-weight: 800; }
 .ib:disabled { opacity: .35; pointer-events: none; }
 
-.time { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 14px; color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; }
+.time { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 14px; color: rgba(var(--fg), .62); font-variant-numeric: tabular-nums; }
 .time .scrub { flex: 1; --p: 0; }
 .time .fill { transform: scaleX(var(--p)); }
 .time .scrub::before { content: ""; position: absolute; z-index: 1; top: 50%; left: calc(var(--p) * 100%); width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); transform: scale(0); transition: transform var(--d2) var(--e-spring); }
@@ -59,7 +61,7 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 
 /* liquid glass (.lg-on from the main window): a lens over the window's own cover, which is all a web page can see here */
 .glass { display: none; }
-.lg-on .glass { display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: var(--lg-f); backdrop-filter: var(--lg-f);
+.lg-on .glass { display: block; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
   background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 44%, rgba(255, 255, 255, .05)); }
 .lg-on .bg img { filter: blur(7px) saturate(1.4) brightness(.62); }
 .lg-on .mw::after { box-shadow: inset 1px 1px 1px -.4px rgba(255, 255, 255, .6), inset -1px -1px 1px -.4px rgba(255, 255, 255, .36), inset 0 0 14px rgba(255, 255, 255, .08); }
@@ -67,3 +69,49 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lg-on :is(#shuffle, #repeat).on { background: linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)); box-shadow: inset 1px 1px 1px -.4px rgba(255, 255, 255, .42), inset -1px -1px 1px -.4px rgba(255, 255, 255, .24); }
 .lg-on .time .scrub { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
 .lg-on .time .scrub::before { background: linear-gradient(160deg, #fff 30%, #dcdce2); box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .14), 0 1px 5px rgba(0, 0, 0, .4); }
+
+/* lyrics: a capsule as big as the line being sung */
+.lyr .art { left: 10px; top: calc(var(--lh, 54px) / 2 - 17px); width: 34px; height: 34px; border-radius: 10px; }
+.lyr .art .ic { width: 16px; height: 16px; }
+.lyr .col { opacity: 0; transition-delay: 0s; transition-duration: .1s; }
+.lv { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; }
+.lyr .lv { opacity: 1; transition: opacity .22s .08s; }
+.ll { position: absolute; left: 58px; top: calc(var(--lh, 54px) / 2); width: max-content; max-width: 440px; translate: 0 -50%; text-wrap: balance; animation: lin .34s var(--e-emph) backwards; }
+.ll.out { animation: lout .2s ease-in forwards; }
+@keyframes lin { from { opacity: 0; transform: translateY(12px); } }
+@keyframes lout { to { opacity: 0; transform: translateY(-12px); } }
+.lt { font-size: 17px; line-height: 23px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 6px rgba(0, 0, 0, .28); }
+.lt > span { white-space: pre-wrap; color: rgba(var(--fg), .5); }
+.lt > .d { color: rgb(var(--fg)); }
+.lt > .n { color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, rgb(var(--fg)) calc(var(--p) * 115% - 15%), rgba(var(--fg), .5) calc(var(--p) * 115%)); }
+.lt.gap { font-size: 26px; letter-spacing: 3px; }
+.ls { font-size: 12.5px; line-height: 17px; color: rgba(var(--fg), .74); }
+.ls.bv { color: rgba(var(--fg), .6); }
+.lc { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 34px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .12s, transform .2s; }
+.over .lc { opacity: 1; transform: none; pointer-events: auto; transition: opacity .2s .1s, transform var(--d3) var(--e-spring) .06s; }
+.lc:focus-within { opacity: 1; }
+/* The lens is a plain filter on the cover, not a backdrop-filter: drawn once per shape instead of on every frame the words move. */
+.lg-on .bg { filter: var(--lg-f); overflow: hidden; border-radius: inherit; }
+.lv { will-change: transform; }
+/* glass capsule: more of the cover, less paint, and a little of the desktop comes through */
+.lg-on .mw.lyr { background: transparent; }
+.lg-on .lyr .bg { opacity: .84; }
+.lg-on .lyr .bg img { filter: blur(1px) saturate(1.6) brightness(.54); opacity: 1; }
+.lg-on .lyr .bg::after { background: linear-gradient(180deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .26)); }
+.lg-on .lyr .glass { background: linear-gradient(160deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .02) 42%, rgba(255, 255, 255, .1)); }
+.lg-on .mw.lyr::after { box-shadow: inset 1px 1.5px 1px -.4px rgba(255, 255, 255, .8), inset -1px -1.5px 1px -.4px rgba(255, 255, 255, .5), inset 0 0 12px rgba(255, 255, 255, .16), inset 0 -8px 14px -8px rgba(255, 255, 255, .22); }
+
+/* see-through (miniwin_see.js): the canvas draws the bent screen, so the cover picture goes away */
+#see { position: absolute; left: 0; top: 0; width: 560px; height: 260px; z-index: -2; visibility: hidden; }
+.mw.see { background: transparent; }
+.mw.see > #see { visibility: visible; }
+.mw.see > :is(.bg, .glass) { display: none; }
+.mw.light { --fg: 18, 18, 22; }
+.mw :is(.ls, .txt b, .txt span, .ib, .time) { transition: color .25s; }
+.light .lt { text-shadow: none; }
+.light .scrub { background: rgba(0, 0, 0, .16); }
+.light .scrub .fill { background: rgb(var(--fg)); }
+.light :is(#shuffle, #repeat).on::after { background: rgb(var(--fg)); }
+.light .ib.play, .light .ib.play:hover { background: rgb(18, 18, 22); color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
+.mw { color: rgb(var(--fg)); }
+.mw.light::after { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1), inset 1px 1.5px 1px -.2px #fff, inset -1px -1.5px 1px -.2px rgba(255, 255, 255, .8); }

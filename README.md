@@ -23,6 +23,20 @@ YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a 
 
 > MuHae is still in development. It is usable day to day, but some parts are rough and may change.
 
+## Lyrics on top of everything
+
+<div align="center">
+<img src="docs/screenshots/mini-lyrics.webp" alt="The always-on-top mini player as a glass capsule that changes shape with every lyrics line and bends the page behind it" width="860">
+</div>
+
+<br>
+
+The mini player stays above your other windows and can turn into a liquid glass capsule with the line being sung. It grows and shrinks with every line, bends whatever is on the screen behind it, and switches to dark or light text so it stays readable. Point at it for the controls.
+
+- **Open it** from the tray menu, then press the lyrics button. It comes with the next release after 0.6.1.
+- **Your screen stays on your PC.** The picture behind the glass is only used to draw it, never saved or sent.
+- **Not in screenshots.** Windows leaves the see-through mini player out of screenshots and screen sharing. Turn off **See-through mini player** in Settings to show it there.
+
 ## Install
 
 1. Download `MuHae-Setup-0.6.1.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
@@ -59,7 +73,7 @@ Press the microphone in the full-screen player and MuHae lowers the lead vocals 
 | **Lyrics style** | Classic, Poster, Kinetic, Story, Handwritten, Typewriter, Karaoke, Neon and Chat. The color comes from the album cover. |
 | **Lyrics text** | Size, spacing, alignment, romanization, translation and which lyrics source comes first. |
 | **Visualizer** | Nine styles around the cover that follow the kick drum, with presets and a live preview. |
-| **Mini player** | Floating or docked, compact, corner radius, tint and cover pulse. It can also stay on top of other windows. |
+| **Mini player** | Floating or docked, compact, corner radius, tint and cover pulse. It can also stay on top of other windows and show the lyrics there. |
 | **Theme** | Gray or OLED black, optional Liquid Glass, and your own app name and logo. |
 | **Sound** | 10-band equalizer, crossfade, loudness normalization and Spatial Audio. |
 | **Discord status** | Your own text with templates and presets. |
