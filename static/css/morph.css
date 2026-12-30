@@ -40,5 +40,10 @@
 
 /* icon toggles above the lyrics: on = filled */
 .fs .ly-tools .ib { width: 32px; height: 32px; } .fs .ly-tools .ib .ic { width: 19px; height: 19px; }
-.ly-tools .ib.spin .ic { animation: spin .9s linear infinite; }
+/* the bar is 4px larger than its buttons all around, so a filled circle sits inside it with an even rim (the margin keeps the icons where they were) */
+.fs .ly-tools { gap: 4px; padding: 4px; margin-block: -4px; }
+.fs .ly-tools-r { gap: 4px; margin-left: 4px; padding-left: 8px; background: linear-gradient(rgba(255, 255, 255, .24), rgba(255, 255, 255, .24)) 0 50% / 1px 16px no-repeat; }   /* thin line: switches | panels */
+.ly-tools .ib.spin { position: relative; }   /* working: a ring runs around the icon, the icon itself stays upright */
+.ly-tools .ib.spin::after { content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid transparent; border-top-color: currentColor; border-right-color: currentColor; animation: spin .9s cubic-bezier(.45, .2, .55, .8) infinite; }
+.kara:is([data-s="download"], [data-s="prepare"]) #fMic.on { background: rgba(255, 255, 255, .14); color: #fff; }   /* the white progress ring needs something darker behind it */
 @media (max-width: 640px) { .fs-brand { display: none; } .kara-t { font-size: 12px; } }
