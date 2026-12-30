@@ -314,7 +314,7 @@
     lastDepth = depth;
     const swap = () => {
       if (!soft) ghost(view.firstElementChild, dir === 'push' ? -28 : dir === 'pop' ? 28 : 0);
-      view.innerHTML = `<div class="page">${html}</div>`;
+      view.innerHTML = `<div class="page${html.startsWith('<div class="set-page"') ? ' is-set' : ''}">${html}</div>`;
       const pg = view.firstChild;
       if (!soft) { pg.classList.add('enter'); if (dir) pg.classList.add(dir); stagger(pg); main.scrollTop = 0; }
       MH.$$('.car', pg).forEach(carState);

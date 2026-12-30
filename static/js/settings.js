@@ -55,7 +55,7 @@
       { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Auto follows your display' + (MH.perf ? ' (' + MH.perf.hz + ' Hz)' : '') + '. Higher is smoother but uses more CPU and GPU.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
       { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Switch to lighter visuals automatically while on battery. Hidden windows always idle.' },
       { kind: 'group', title: 'Liquid glass' },
-      { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Glass that bends what is behind it, on the mini player, menus, dialogs and buttons. Needs Full visuals.' },
+      { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Glass that bends what is behind it, on the mini player, dialogs and buttons. Needs Full visuals.' },
       { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) redraws the mini player after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
       { kind: 'link', to: 'glass', icon: 'sliders', title: 'Liquid glass settings', sum: 'Blur, refraction, bevel, tint and more.' },
       { kind: 'group', title: 'Album cover' },

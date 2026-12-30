@@ -36,7 +36,7 @@ body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 /* search */
 .sbox { position: relative; max-width: 640px; margin-bottom: 18px; }
 .sbox .searchbox { margin-bottom: 0; max-width: none; }
-.sugg { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); padding: 6px; border-radius: 14px; background: rgba(34, 34, 38, .97); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, .09); box-shadow: 0 18px 50px rgba(0, 0, 0, .6); animation: popin .14s var(--ease); max-height: 360px; overflow-y: auto; }
+.sugg { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); padding: 6px; border-radius: 14px; background: var(--pop); backdrop-filter: var(--pop-f); border: 1px solid rgba(255, 255, 255, .09); box-shadow: 0 18px 50px rgba(0, 0, 0, .6); animation: popin .14s var(--ease); max-height: 360px; overflow-y: auto; }
 .sugg[hidden] { display: none; }
 .sg-h { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mu); }
 .sg-h button { color: var(--ac); text-transform: none; letter-spacing: 0; font-size: 12.5px; }

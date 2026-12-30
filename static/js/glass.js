@@ -34,14 +34,14 @@
   // Materials by surface size: how deep the bevel is, how far it bends, how frosted the middle is.
   MH.GLASS_KIND = {
     pill: { blur: 3, refraction: 0.42, bevel: 14, chroma: 0.16, saturation: 1.5 },      // round buttons, chips, bars
-    pop: { blur: 7, refraction: 0.95, bevel: 24, chroma: 0.16, saturation: 2 },        // menus, toasts, small popovers
+    pop: { blur: 7, refraction: 0.95, bevel: 24, chroma: 0.16, saturation: 2 },        // toasts, small popovers
     sheet: { blur: 9, refraction: 1.1, bevel: 32, chroma: 0.12, saturation: 2 },     // dialogs, command palette
   };
   // What is glass: [selector, kind, { overrides, busy: true = something under it moves all the time, so plain blur }]. Only floating things: glass needs something behind it.
   MH.GLASS_ON = [
-    // popovers and dialogs
-    [':is(.fs-open, .amb-artist) :is(.menu, .toast, .vol-pop)', 'pop', { busy: true }], [':is(.fs-open, .amb-artist) :is(.modal-card, .cmdk-card)', 'sheet', { busy: true }],
-    ['.menu, .toast, .vol-pop, .welcome, .sugg', 'pop'], ['.netbar, .selbar', 'pop', { bevel: 14, refraction: 0.45 }], ['.modal-card, .cmdk-card', 'sheet'],
+    // notices and dialogs. Menus and dropdowns are a plain see-through blur (app.css): they open often, over moving things
+    [':is(.fs-open, .amb-artist) .toast', 'pop', { busy: true }], [':is(.fs-open, .amb-artist) :is(.modal-card, .cmdk-card)', 'sheet', { busy: true }],
+    ['.toast, .welcome', 'pop'], ['.netbar, .selbar', 'pop', { bevel: 14, refraction: 0.45 }], ['.modal-card, .cmdk-card', 'sheet'],
     ['.mini-tip, .scrub-tip', 'pill', { busy: true, blur: 8 }],
     // app chrome
     ['.car-btn, .card-play, .pg-back, .pg-bar-t, .pg-hero .pg-circ', 'pill', { chroma: 0 }],   // these sit over scrolling, video and moving light: no colour split = about a third of the work
@@ -61,7 +61,7 @@
   const wanted = () => S.glassOn && document.documentElement.dataset.fx !== 'lite' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   MH.glassState = () => (inst || live ? 'on' : 'off');
-  MH.glassStateText = () => (inst ? 'Liquid glass is active. With the Snapshot engine the sliders only change the mini player.' : live ? 'Drag the pill over the cover. The sliders change all glass together: mini player, menus, dialogs and buttons.' : !S.glassOn ? 'Liquid glass is turned off.' : !S.fx ? 'Turn on Full visuals to use liquid glass.' : reason ? 'Unavailable (' + reason + '), using standard blur.' : 'Starting...');
+  MH.glassStateText = () => (inst ? 'Liquid glass is active. With the Snapshot engine the sliders only change the mini player.' : live ? 'Drag the pill over the cover. The sliders change all glass together: mini player, dialogs and buttons.' : !S.glassOn ? 'Liquid glass is turned off.' : !S.fx ? 'Turn on Full visuals to use liquid glass.' : reason ? 'Unavailable (' + reason + '), using standard blur.' : 'Starting...');
 
   function applyLive() {
     if (!live) return;

@@ -123,7 +123,7 @@
   MH.applyTint = (th) => {
     clearTimeout(tintTimer);
     if (!th) return MH.clearTint();
-    tintOn = true; main.classList.add('pg-on'); main.classList.toggle('pg-pale', th.pale);
+    tintOn = true; main.classList.add('pg-on'); main.classList.toggle('pg-pale', th.pale); document.documentElement.classList.toggle('amb-pale', th.pale);
     main.style.setProperty('--pg-a', th.a); main.style.setProperty('--pg-b', th.b);
     const de = document.documentElement; de.style.setProperty('--amb', th.a); de.style.setProperty('--amb-ac', th.vars['--ac']); de.classList.add('amb-on');
   };
@@ -131,7 +131,7 @@
     if (!tintOn) return; tintOn = false; document.documentElement.classList.remove('amb-on');
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#1c1c1e';
     main.style.setProperty('--pg-a', bg); main.style.setProperty('--pg-b', bg);
-    tintTimer = setTimeout(() => { main.classList.remove('pg-on', 'pg-pale'); main.style.removeProperty('--pg-a'); main.style.removeProperty('--pg-b'); }, 800);
+    tintTimer = setTimeout(() => { main.classList.remove('pg-on', 'pg-pale'); document.documentElement.classList.remove('amb-pale'); main.style.removeProperty('--pg-a'); main.style.removeProperty('--pg-b'); }, 800);
   };
   addEventListener('hashchange', () => { if (!/^#\/(artist|album|pl)\//.test(location.hash)) MH.clearTint(); });
 

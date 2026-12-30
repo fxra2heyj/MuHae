@@ -103,7 +103,7 @@ html[data-fx="lite"] .sidebar, html[data-fx="lite"] .sidebar::before { transitio
 .pg-aura i:nth-child(2) { right: -25%; top: 360px; background: radial-gradient(closest-side, var(--amb2, var(--amb)), transparent); }
 .pg-aura i:nth-child(3) { left: 18%; top: 560px; background: radial-gradient(closest-side, var(--amb3, var(--amb)), transparent); opacity: .55; }
 .pg.pale .pg-aura { opacity: .35; }
-html[data-perf="full"] .pg-aura i { animation: pg-drift 14s ease-in-out infinite alternate; }
+html[data-perf="full"] .pg-aura i { animation: pg-drift 14s ease-in-out infinite alternate paused; }
 html[data-perf="full"] .pg-aura i:nth-child(2) { animation-duration: 18s; animation-delay: -7s; }
 html[data-perf="full"] .pg-aura i:nth-child(3) { animation-duration: 22s; animation-delay: -11s; }
 @keyframes pg-drift { from { transform: translate3d(-6%, -5%, 0) scale(.9); } to { transform: translate3d(16%, 12%, 0) scale(1.18); } }
@@ -112,13 +112,13 @@ html[data-perf="full"] .pg-aura i:nth-child(3) { animation-duration: 22s; animat
 html.amb-on.amb-artist .sidebar::before { opacity: .62;
   background: radial-gradient(120% 42% at 100% 30%, var(--amb1, var(--amb)), transparent 100%), radial-gradient(110% 40% at 100% 78%, var(--amb2, var(--amb)), transparent 100%),
     linear-gradient(270deg, color-mix(in srgb, var(--amb1, var(--amb)) 70%, var(--amb)), transparent 90%); }
-html[data-perf="full"].amb-artist .sidebar::before { animation: pg-side 9s ease-in-out infinite alternate; }
+html[data-perf="full"].amb-artist .sidebar::before { animation: pg-side 9s ease-in-out infinite alternate paused; }
 @keyframes pg-side { from { opacity: .42; } to { opacity: .68; } }
 html[data-fx="lite"] .pg-aura, html[data-perf="lite"] .pg-aura { display: none; }
 @media (prefers-reduced-motion: reduce) { .pg-aura i, .pg-logo, .amb-artist .sidebar::before { animation: none !important; } }
 .pg-hero .pg-himg { transition: opacity .6s var(--ease); }
 .pg-hero:has(.pg-hvid .cv-motion.on) .pg-himg { opacity: 0; }   /* no double exposure under the video's fade */
-html.amb-artist:has(.main.pg-pale) .sidebar::before { animation: none; opacity: .28; }
+html.amb-artist.amb-pale .sidebar::before { animation: none; opacity: .28; }
 
 /* sidebar icons and the active item take the open artist's accent, lightened so they stay readable on the dark sidebar */
 html.amb-artist .sidebar .ic { color: color-mix(in srgb, var(--amb-ac) 78%, #fff); transition: color .5s var(--ease); }

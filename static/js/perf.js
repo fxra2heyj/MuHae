@@ -83,6 +83,22 @@
     _count: () => cons.size,
   };
 
+  // ---- slow background light: well under a pixel per step, on blurred pictures. Left running, CSS redraws the whole window for it at the display's rate (165 Hz);
+  // so these animations are paused in CSS and moved on from here 30 times a second ----
+  const SLOW = { drift: (c) => c.contains('is-playing') && !c.contains('fs-morph'), 'pg-drift': (c) => !c.contains('fs-open'), 'pg-side': (c) => !c.contains('fs-open') };
+  const slow = new Set();
+  let slowT = 0, slowAt = 0;
+  function slowStep() {
+    const now = performance.now(), d = Math.min(100, now - slowAt), c = document.body.classList; slowAt = now;
+    slow.forEach((an) => { if (an.playState === 'idle' || !an.effect.target.isConnected) slow.delete(an); else if (!document.hidden && SLOW[an.animationName](c)) an.currentTime += d; });
+    if (!slow.size) { clearInterval(slowT); slowT = 0; }
+  }
+  document.addEventListener('animationstart', (e) => {
+    if (!SLOW[e.animationName]) return;
+    e.target.getAnimations({ subtree: true }).forEach((an) => { if (SLOW[an.animationName]) slow.add(an); });
+    if (!slowT) { slowAt = performance.now(); slowT = setInterval(slowStep, 33); }
+  });
+
   // ---- display refresh rate (median of ~70 frames; cached, re-checked when the window comes back or resizes) ----
   let measuring = false, measuredAt = 0;
   function measureHz() {
