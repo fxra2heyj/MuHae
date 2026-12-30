@@ -1,4 +1,10 @@
-# 0.7.0
+# 0.7.1
+
+**Tidier buttons above the lyrics**
+- The romanization, translation and karaoke buttons sit neatly inside their bar when they are on, and their icons are centered
+- While a translation loads, a ring runs around the button instead of spinning the icon
+- You can see the progress ring again while karaoke is getting ready
+- A thin line separates these buttons from the lyrics source and settings
 
 **Lyrics on top of everything**
 - The always-on-top mini player can show the lyrics: press the new lyrics button next to the star

@@ -39,7 +39,7 @@ The mini player stays above your other windows and can turn into a liquid glass 
 
 ## Install
 
-1. Download `MuHae-Setup-0.7.0.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.7.1.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 
