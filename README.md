@@ -33,13 +33,13 @@ YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a 
 
 The mini player stays above your other windows and can turn into a liquid glass capsule with the line being sung. It grows and shrinks with every line, bends whatever is on the screen behind it, and switches to dark or light text so it stays readable. Point at it for the controls.
 
-- **Open it** from the tray menu, then press the lyrics button. It comes with the next release after 0.6.1.
+- **Open it** from the tray menu, then press the lyrics button.
 - **Your screen stays on your PC.** The picture behind the glass is only used to draw it, never saved or sent.
 - **Not in screenshots.** Windows leaves the see-through mini player out of screenshots and screen sharing. Turn off **See-through mini player** in Settings to show it there.
 
 ## Install
 
-1. Download `MuHae-Setup-0.6.1.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
+1. Download `MuHae-Setup-0.7.0.exe` from the [Releases](https://github.com/fxra2heyj/MuHae/releases/latest) page.
 2. Run it. No admin rights and no Python needed.
 3. Open MuHae from the Start menu and play something.
 

@@ -1,4 +1,26 @@
-# 0.6.1
+# 0.7.0
+
+**Lyrics on top of everything**
+- The always-on-top mini player can show the lyrics: press the new lyrics button next to the star
+- It becomes a small glass capsule that grows and shrinks with every line, word by word, with romanization, translation and backing vocals
+- Point at it for previous, play, next and the way back to the player. The buttons stay under your pointer when the song or the line changes
+- It keeps to the nearest edge of the screen, and the clear space around it lets clicks through to the app behind
+
+**See-through liquid glass**
+- The mini player bends what is on your screen behind it, and its text turns dark or light so it stays readable
+- The picture of your screen is only used to draw the glass. It is never saved or sent
+- Windows leaves the see-through mini player out of screenshots and screen sharing. Turn off "See-through mini player" in Settings to show it there
+- Needs Windows 10 version 2004 or newer. Older versions show the album cover behind the glass
+
+**More liquid glass, and less where it was in the way**
+- Dialogs, page buttons and the full-screen player's buttons have the glass too, and the sliders in Settings change all of it together, with a live preview
+- Menus and dropdowns are a plain see-through blur
+- The transport buttons in full screen are just icons
+- The karaoke button sits next to romanization and translation, above the lyrics
+
+**Smoother and lighter**
+- Lyrics no longer drop frames: a changed word made the whole app recalculate its looks
+- The full-screen player and artist pages use clearly less of your PC, with the same picture
 
 **Lighter and faster karaoke**
 - The vocals are separated on your graphics card when it is fast enough (DirectX 12), and by the processor otherwise. Settings > Playback shows which one is used
@@ -33,7 +55,7 @@
 **A tidier full-screen player**
 - Buttons with options now open by growing into their panel, with an X to close
 - Visualizer, sleep timer and equalizer are together behind one button at the bottom right
-- Lyrics, queue and karaoke are at the bottom left, volume is at the top
+- Lyrics and queue are at the bottom left, volume is at the top
 - Romanization and translation are icons
 - Closing full screen is faster, takes its colors from the album cover, and the mini player gives a little when it lands
 
