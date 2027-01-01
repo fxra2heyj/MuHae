@@ -1,4 +1,28 @@
-# 0.7.1
+# 0.8.0
+
+**Your YouTube Music playlists**
+- Add songs to the playlists in your YouTube Music account, from the same "Add to playlist" menu as the playlists on this PC
+- A song that is already in the playlist is not added twice
+- Remove songs from your own YouTube playlists, with Undo. A song you bring back goes to the end of the playlist
+- Make a new playlist on this PC or in your YouTube Music account, where it starts private
+- Right-click a playlist on this PC to copy it to YouTube Music
+- Needs Google sign-in. Playlists saved from other people stay read-only
+
+**Fewer songs made with AI**
+- Songs made with AI are hidden from Home, Search, radio and Autoplay, and skipped in the queue
+- A song you pick yourself still plays, with a short notice, and your own playlists stay as they are
+- MuHae uses YouTube's own "Made with AI" label and a community list of confirmed AI artists
+- Settings > Content has a strict mode that hides more, and a choice to show everything. No list is complete, so some songs can still slip through
+
+**Lighter on memory**
+- MuHae uses 25 to 45% less memory in our tests
+- The Japanese dictionary and the Spatial Audio speakers load only when they are needed
+- Hidden in the tray, MuHae gives memory back while the music keeps playing
+- Home, Search and playlists answer faster, because requests to YouTube Music share their connections
+
+**Also in this update**
+- The cover in the full-screen player no longer stays dim after another cover failed to load
+- MuHae has a website: fxra2heyj.github.io/MuHae
 
 **Tidier buttons above the lyrics**
 - The romanization, translation and karaoke buttons sit neatly inside their bar when they are on, and their icons are centered
@@ -42,7 +66,7 @@
 - Closing the window to the tray is instant
 - The tray menu repairs itself when its buttons stop working
 
-**Also in this update**
+**Lyrics and covers**
 - Lyrics and covers load with much less processor work
 - The lyrics source line at the end of the lyrics is gone. Change the source with the menu above the lyrics
 
