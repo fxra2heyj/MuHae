@@ -246,6 +246,8 @@ MuHae is not affiliated with YouTube, Google, Spotify, Apple, Discord or ListenB
 
 <div align="center">
 
+# V1 WILL BE BUILT IN RUST! THIS IS JUST THE BEGGINING AND CURRENT VERSION IS JUST AN EXPERIMENTAL!
+
 Copyright © 2026 [JoeeJu/Haeju](https://github.com/fxra2heyj). MuHae is free software under the [GNU General Public License v3.0](LICENSE), without any warranty. Versions up to 0.5.1 were released under the MIT License.
 
 </div>
