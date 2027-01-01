@@ -11,6 +11,8 @@ from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
+from muhae import net
+
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 _TIMEOUT = 8
 _AMP = "https://amp-api.music.apple.com/v1/catalog"
@@ -22,6 +24,7 @@ _ALLOWED_SUFFIXES = (".mzstatic.com", ".apple.com", ".cdn-apple.com", ".aaplimg.
 
 _session = requests.Session()
 _session.headers["User-Agent"] = _UA
+_session.mount("https://", net.adapter)
 
 # ---------------------------------------------------------------- token web
 

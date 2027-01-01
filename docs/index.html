@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-t="0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://fxra2heyj.github.io/MuHae/">
 <link rel="icon" href="site/icon-96.png">
 <link rel="apple-touch-icon" href="site/icon-192.png">
-<meta name="theme-color" content="#1c1c1e">
+<meta name="theme-color" content="#11282e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MuHae">
 <meta property="og:title" content="MuHae: YouTube Music on your Windows desktop">
@@ -22,138 +22,251 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"MuHae","url":"https://fxra2heyj.github.io/MuHae/","image":"https://fxra2heyj.github.io/MuHae/site/share.jpg","description":"A free, open-source YouTube Music desktop player for Windows with synced lyrics, a karaoke mode and an always-on-top mini player.","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11","downloadUrl":"https://github.com/fxra2heyj/MuHae/releases/latest","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"JoeeJu","url":"https://github.com/fxra2heyj"}}
 </script>
-<style>
-:root { color-scheme: dark; --bg: #1c1c1e; --up: #29292c; --ink: #f5f5f7; --mu: #b0b0b8; --ac: #ff4d68; }
-* { box-sizing: border-box; min-width: 0; }
-html { scroll-padding-top: 16px; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
-img, video { display: block; max-width: 100%; height: auto; }
-a { color: inherit; }
-h1, h2 { margin: 0; font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
-h1 { font-size: clamp(34px, 5vw, 56px); }
-h2 { font-size: clamp(28px, 3.6vw, 42px); }
-p { margin: 0; max-width: 60ch; }
-.w { max-width: 1240px; margin: auto; padding-inline: max(20px, 4vw); }
-header { display: flex; align-items: center; gap: 8px 24px; padding-block: 18px; }
-header b { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 19px; }
-header a, footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mu); text-decoration: none; }
-header a:hover, footer a:hover { color: var(--ink); }
-.hero { padding-block: clamp(20px, 4vw, 52px) clamp(56px, 8vw, 104px); }
-.hero .top { display: grid; gap: 22px; margin-bottom: clamp(32px, 5vw, 60px); }
-.hero p, .row p { color: var(--mu); }
-.hero p { font-size: 19px; }
-.btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border-radius: 26px; background: var(--ink); color: #111; font-weight: 650; text-decoration: none; }
-.btn:hover { background: #fff; }
-.get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.get small { font-size: 15px; color: var(--mu); }
-.app { filter: drop-shadow(0 30px 50px rgba(0, 0, 0, .45)); }
-.row { display: grid; gap: 28px clamp(28px, 5vw, 72px); align-items: center; padding-block: clamp(48px, 7vw, 92px); }
-.row > div { display: grid; gap: 18px; }
-.row video { width: 100%; border-radius: 18px; background: #fafafc; }
-.full { background: #24400f; }
-.full p { color: #d3e2c6; }
-@media (min-width: 900px) { .row { grid-template-columns: 5fr 7fr; } .row.flip { grid-template-columns: 7fr 5fr; } .row.flip > div { order: 2; } }
-.faq { padding-block: clamp(48px, 7vw, 92px); display: grid; gap: 24px; }
-details { border-radius: 16px; background: var(--up); max-width: 820px; }
-details + details { margin-top: 10px; }
-summary { padding: 16px 20px; font-weight: 600; cursor: pointer; }
-details p { padding: 0 20px 18px; color: var(--mu); }
-:focus-visible { outline: 3px solid var(--ac); outline-offset: 3px; border-radius: 8px; }
-.end { padding-block: 0 clamp(56px, 8vw, 100px); display: grid; gap: 22px; }
-footer { color: var(--mu); font-size: 15px; background: #161618; }
-footer .w { display: grid; gap: 6px; padding-block: 28px; }
-footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
-</style>
+<link rel="stylesheet" href="site/style.css?v=3">
+<script>document.documentElement.classList.add('js')</script>
+<script src="site/main.js?v=3" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
-<header class="w">
-  <b><img src="site/icon-96.png" alt="" width="36" height="36">MuHae</b>
-  <a href="#faq">Questions</a>
-  <a href="https://github.com/fxra2heyj/MuHae">Source code</a>
-</header>
-<main>
-  <section class="hero w">
-    <div class="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-kmic" viewBox="0 0 24 24"><circle cx="15.5" cy="8.5" r="5.5"/><path d="M11.6 4.6l7.8 7.8M10.4 10.6 3.7 18.4a1.35 1.35 0 0 0 1.9 1.9l7.8-6.7"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14L8 12z"/><rect x="4.5" y="5" width="2.5" height="14" rx="1"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l11-7z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></symbol><symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol><symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-roman" viewBox="0 0 24 24"><g transform="translate(-.4 .9) scale(.96)"><path d="m3 19 5-13 5 13M4.8 14.5h6.4"/><path d="M14.5 5.5h4c0 2.8-1.2 4.6-3.6 5.7M21 4v9M21 8.2h1.8"/></g></symbol><symbol id="i-translate" viewBox="0 0 24 24"><g transform="translate(1.2 1.2) scale(.9)"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></g></symbol>
+<!-- covers drawn for this page -->
+<symbol id="c0" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><path fill="#1b3f49" d="M0 0h200v200H0z"/><circle cx="62" cy="150" r="176" fill="#245460"/><circle cx="62" cy="150" r="144" fill="#2f6b77"/><circle cx="62" cy="150" r="113" fill="#4a8790"/><circle cx="62" cy="150" r="83" fill="#77a9ad"/><circle cx="62" cy="150" r="54" fill="#a9cccb"/><circle cx="62" cy="150" r="27" fill="#e6dcc6"/><circle cx="153" cy="45" r="17" fill="#e0a982"/></symbol>
+<symbol id="c1" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><path fill="#dfae90" d="M0 0h200v200H0z"/><path fill="#c47a58" d="M22 200v-94a78 78 0 0 1 156 0v94z"/><path fill="#e9c9ae" d="M42 200v-92a58 58 0 0 1 116 0v92z"/><path fill="#9a4f38" d="M62 200v-90a38 38 0 0 1 76 0v90z"/><path fill="#4a241b" d="M82 200v-88a18 18 0 0 1 36 0v88z"/><path fill="#7c3c2a" d="M0 178h200v22H0z"/></symbol>
+<symbol id="c2" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><path fill="#33482b" d="M0 0h200v200H0z"/><g fill="#7c9a5c"><path id="lf" d="M14 50C14 26 30 14 54 14c0 24-16 36-40 36z"/><use href="#lf" x="66"/><use href="#lf" x="132"/><use href="#lf" y="68"/><use href="#lf" x="132" y="68"/><use href="#lf" x="66" y="136"/></g><g fill="#c3d2a0"><use href="#lf" x="132" y="136"/><use href="#lf" y="136"/></g><circle cx="100" cy="100" r="21" fill="#e2b75f"/></symbol>
+<symbol id="c3" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><path fill="#2b2f3d" d="M0 0h200v200H0z"/><path fill="#3c4254" d="M0 200 200 58v142z"/><g transform="rotate(-35 100 100)"><rect x="-20" y="66" width="240" height="66" rx="14" fill="#596078"/><g fill="#edcb7d"><rect x="18" y="80" width="28" height="24" rx="5"/><rect x="54" y="80" width="28" height="24" rx="5"/><rect x="126" y="80" width="28" height="24" rx="5"/><rect x="162" y="80" width="28" height="24" rx="5"/></g><rect x="90" y="80" width="28" height="24" rx="5" fill="#363b4b"/><path fill="#c98d68" d="M-20 114h240v6H-20z"/></g><circle cx="42" cy="38" r="13" fill="#e9dfc6"/></symbol>
+<defs><linearGradient id="a0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eebd96"/><stop offset="1" stop-color="#d3926d"/></linearGradient><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b414b"/><stop offset="1" stop-color="#16343d"/></linearGradient><linearGradient id="a2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#235360"/><stop offset="1" stop-color="#1a3f4a"/></linearGradient><linearGradient id="a3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2c6571"/><stop offset="1" stop-color="#22505c"/></linearGradient><linearGradient id="a4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#478089"/><stop offset="1" stop-color="#2f6772"/></linearGradient><linearGradient id="a5" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#74a5aa"/><stop offset="1" stop-color="#4d878f"/></linearGradient><linearGradient id="a6" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a8cac9"/><stop offset="1" stop-color="#78a9ad"/></linearGradient><linearGradient id="a7" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ece2cc"/><stop offset="1" stop-color="#d5c5a6"/></linearGradient><linearGradient id="b0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3a1d15"/><stop offset="1" stop-color="#52291d"/></linearGradient><linearGradient id="b1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6d3626"/><stop offset="1" stop-color="#552a1e"/></linearGradient><linearGradient id="b2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#96523a"/><stop offset="1" stop-color="#743c2b"/></linearGradient><linearGradient id="b3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c98562"/><stop offset="1" stop-color="#a35f44"/></linearGradient><linearGradient id="b4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e6bd9e"/><stop offset="1" stop-color="#cf946f"/></linearGradient><linearGradient id="b5" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8a4933"/><stop offset="1" stop-color="#6a3526"/></linearGradient><linearGradient id="b6" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9f583e"/><stop offset="1" stop-color="#7b402e"/></linearGradient><linearGradient id="b7" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b66c4d"/><stop offset="1" stop-color="#8f4e38"/></linearGradient><linearGradient id="b8" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#cf8c69"/><stop offset="1" stop-color="#ab664a"/></linearGradient><linearGradient id="c1a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55733f"/><stop offset="1" stop-color="#38512c"/></linearGradient><linearGradient id="c2a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7d9c5c"/><stop offset="1" stop-color="#547340"/></linearGradient><linearGradient id="c3a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c8d6a4"/><stop offset="1" stop-color="#93ae6e"/></linearGradient><linearGradient id="c4a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#36502b"/><stop offset="1" stop-color="#253a1f"/></linearGradient><linearGradient id="c5a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2f4726"/><stop offset="1" stop-color="#22361b"/></linearGradient><linearGradient id="c6a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#efcb7c"/><stop offset="1" stop-color="#cf9c42"/></linearGradient><linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5dc9b"/><stop offset="1" stop-color="#e0b45c"/></linearGradient><linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4ecd6"/><stop offset="1" stop-color="#d9cba8"/></linearGradient><linearGradient id="d3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b3040"/><stop offset="1" stop-color="#242836"/></linearGradient><linearGradient id="d4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#363c4f"/><stop offset="1" stop-color="#2a2f3f"/></linearGradient><linearGradient id="d5" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6b738d"/><stop offset="1" stop-color="#4b5268"/></linearGradient></defs><symbol id="s0" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="980" cy="124" r="104" fill="url(#a0)" class="orb"/><circle cx="1010" cy="1250" r="1180" fill="url(#a1)"/><circle cx="1010" cy="1250" r="985" fill="url(#a2)"/><circle cx="1010" cy="1250" r="800" fill="url(#a3)"/><circle cx="1010" cy="1250" r="618" fill="url(#a4)"/><circle cx="1010" cy="1250" r="448" fill="url(#a5)"/><circle cx="1010" cy="1250" r="292" fill="url(#a6)"/><circle cx="1010" cy="1250" r="150" fill="url(#a7)"/></symbol><symbol id="s1" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><path fill="url(#b0)" d="M0 0h1600v1000H0z"/><path fill="url(#b1)" d="M490 1000V600a640 640 0 0 1 1280 0V1000z"/><path fill="url(#b2)" d="M610 1000V586a520 520 0 0 1 1040 0V1000z"/><path fill="url(#b3)" d="M722 1000V574a408 408 0 0 1 816 0V1000z"/><path fill="url(#b4)" d="M830 1000V562a300 300 0 0 1 600 0V1000z"/><path fill="url(#b5)" d="M420 770h1600v230H420z"/><path fill="url(#b6)" d="M290 826h1600v230H290z"/><path fill="url(#b7)" d="M160 882h1600v230H160z"/><path fill="url(#b8)" d="M30 938h1600v230H30z"/></symbol><symbol id="s2" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><path fill="url(#c4a)" transform="translate(1230 -120) rotate(8) scale(2.1)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c1a)" transform="translate(1390 -60) rotate(-6) scale(1.9)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c5a)" d="M0 760C260 640 560 620 840 700S1380 800 1600 660V1000H0z"/><path fill="url(#c4a)" transform="translate(-70 690) rotate(4) scale(1.5)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c1a)" transform="translate(200 700) rotate(0) scale(1.55)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c4a)" transform="translate(470 690) rotate(0) scale(1.55)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><circle cx="842" cy="800" r="112" fill="url(#c6a)"/><path fill="url(#c1a)" transform="translate(980 690) rotate(0) scale(1.55)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c2a)" transform="translate(1250 660) rotate(0) scale(1.7)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c2a)" transform="translate(-20 850) rotate(6) scale(1.6)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c3a)" transform="translate(270 880) rotate(-4) scale(1.6)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c1a)" transform="translate(560 860) rotate(0) scale(1.55)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c3a)" transform="translate(1010 870) rotate(4) scale(1.6)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path fill="url(#c1a)" transform="translate(1310 850) rotate(-3) scale(1.75)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/></symbol><symbol id="s3" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="880" cy="112" r="46" fill="url(#d2)" class="orb"/><path fill="url(#d3)" d="M0 700 300 560l260 120 330-260 330 210 380-330v700H0z"/><path fill="url(#d4)" d="M0 860 1600 250v750H0z"/><g transform="translate(760 800) rotate(-21)"><rect x="-1100" y="-150" width="2800" height="292" rx="60" fill="url(#d5)"/><rect x="-380" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="-198" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="-16" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="166" y="-84" width="150" height="112" rx="22" fill="#363c4e"/><rect x="348" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="530" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="712" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="894" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="1076" y="-84" width="150" height="112" rx="22" fill="#363c4e"/><rect x="1258" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="1440" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="1622" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="1804" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><rect x="1986" y="-84" width="150" height="112" rx="22" fill="url(#d1)"/><path fill="#d0906a" d="M-1100 66h2800v22h-2800z"/><path fill="#2a2e3c" d="M-1100 142h2800v60h-2800z"/><path stroke="#a9adbb" stroke-width="8" stroke-dasharray="90 70" d="M-1100 250h2800"/></g></symbol><symbol id="m0" viewBox="0 0 600 600" overflow="visible"><circle cx="300" cy="420" r="400"/><circle cx="300" cy="420" r="320"/><circle cx="300" cy="420" r="240"/><circle cx="300" cy="420" r="160"/><circle cx="300" cy="420" r="80"/></symbol><symbol id="m1" viewBox="0 0 600 600" overflow="visible"><path d="M10 1400V308a290 290 0 0 1 580 0V1400z"/><path d="M75 1400V324a225 225 0 0 1 450 0V1400z"/><path d="M140 1400V340a160 160 0 0 1 320 0V1400z"/><path d="M205 1400V356a95 95 0 0 1 190 0V1400z"/></symbol><symbol id="m2" viewBox="0 0 600 600" overflow="visible"><path transform="translate(10 10)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(10 210)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(10 410)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(210 10)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(210 410)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(410 10)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(410 210)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><path transform="translate(410 410)" d="M0 170C0 62 62 0 170 0c0 108-62 170-170 170z"/><circle cx="300" cy="300" r="70"/></symbol><symbol id="m3" viewBox="0 0 600 600" overflow="visible"><g transform="rotate(-21 300 300)"><path d="M-600 170h1900v250H-600z"/><rect x="-598" y="215" width="120" height="96" rx="18"/><rect x="-452" y="215" width="120" height="96" rx="18"/><rect x="-306" y="215" width="120" height="96" rx="18"/><rect x="-160" y="215" width="120" height="96" rx="18"/><rect x="-14" y="215" width="120" height="96" rx="18"/><rect x="132" y="215" width="120" height="96" rx="18"/><rect x="278" y="215" width="120" height="96" rx="18"/><rect x="424" y="215" width="120" height="96" rx="18"/><rect x="570" y="215" width="120" height="96" rx="18"/><rect x="716" y="215" width="120" height="96" rx="18"/><rect x="862" y="215" width="120" height="96" rx="18"/><rect x="1008" y="215" width="120" height="96" rx="18"/><rect x="1154" y="215" width="120" height="96" rx="18"/><path d="M-600 352h1900v20H-600z"/></g></symbol>
+</svg>
+
+<div class="hero live" data-v="hero">
+  <div class="scene four" aria-hidden="true"><svg class="k0"><use href="#s0"/></svg><svg class="k1"><use href="#s1"/></svg><svg class="k2"><use href="#s2"/></svg><svg class="k3"><use href="#s3"/></svg></div>
+  <header class="w">
+    <b><img src="site/icon-96.png" alt="" width="36" height="36">MuHae</b>
+    <a href="#faq">Questions</a>
+    <a href="https://github.com/fxra2heyj/MuHae">Source code</a>
+  </header>
+  <div class="w top">
+    <div class="t">
       <h1>YouTube Music on your Windows desktop, with lyrics you can follow</h1>
       <p>MuHae is a free desktop player for YouTube Music. Words light up as they are sung, the voice can be turned down for karaoke, and a small player stays on top while you do something else.</p>
-      <div class="get"><a class="btn" data-get href="https://github.com/fxra2heyj/MuHae/releases/latest">Download for Windows</a><small data-ver>Free and open source. Windows 10 and 11.</small></div>
+      <div class="get"><a class="btn" data-get href="https://github.com/fxra2heyj/MuHae/releases/latest"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows</a><small data-ver>Free and open source. Windows 10 and 11.</small></div>
     </div>
-    <img class="app" src="site/home-1400.webp" srcset="site/home-800.webp 800w, site/home-1400.webp 1400w, screenshots/home.webp 2000w" sizes="(min-width: 1348px) 1240px, 92vw" width="2000" height="1078" fetchpriority="high" alt="MuHae on Windows: Home with recently played K-pop songs, featured playlists and the player at the bottom">
+    <div class="demo">
+      <div class="win" role="group" aria-label="Small working model of the MuHae player">
+        <div class="bar" aria-hidden="true"><img src="site/icon-96.png" alt="" width="16" height="16">MuHae<span><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16"/></svg><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></span></div>
+        <div class="play">
+          <div class="album" id="album" aria-hidden="true"><div class="disc"><div><div class="four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></div></div></div><div class="sleeve four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></div></div>
+            <div class="dock"><div class="gl"></div><div class="tr ctl"><button class="ib" type="button" id="prev" aria-label="Previous song"><svg class="ic f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="ib ctl" type="button" data-play><svg class="ic f i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic f i-play" aria-hidden="true"><use href="#i-play"/></svg></button><button class="ib" type="button" id="next" aria-label="Next song"><svg class="ic f" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+              <div class="pos"><div class="meta" aria-live="polite"><b id="title">Tidepool</b><span id="nth">Demo song 1 of 4</span></div><div class="pb"><span id="now" aria-hidden="true">0:05</span><div class="seek"><span><i id="fill"></i></span><input class="ctl" id="seek" type="range" min="0" max="20" step=".1" value="5" aria-label="Position in the song"></div><span id="len" aria-hidden="true">0:17</span></div></div></div>
+          <div class="side">
+            <div class="hly"><div class="ly fill" id="hly"><div class="ln">This is how a line lights up</div><div class="ln on">Every word waits for its turn</div><div class="ln">The room takes the color of the cover</div><div class="ln">Click any line to jump to it</div></div></div>
+            <div class="ctl"><div class="pick" role="group" aria-label="Pick a cover"><button class="pk" type="button" aria-pressed="true" aria-label="Tidepool"><svg aria-hidden="true"><use href="#c0"/></svg></button><button class="pk" type="button" aria-pressed="false" aria-label="Clay Court"><svg aria-hidden="true"><use href="#c1"/></svg></button><button class="pk" type="button" aria-pressed="false" aria-label="Orchard"><svg aria-hidden="true"><use href="#c2"/></svg></button><button class="pk" type="button" aria-pressed="false" aria-label="Night Bus"><svg aria-hidden="true"><use href="#c3"/></svg></button></div><p class="cap">Pick a cover. This demo is silent.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <section class="g mid" id="styles" data-v="styles"><svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div class="motif four" aria-hidden="true"><svg class="k0"><use href="#m0"/></svg><svg class="k1"><use href="#m1"/></svg><svg class="k2"><use href="#m2"/></svg><svg class="k3"><use href="#m3"/></svg></div>
+    <div class="w">
+      <div class="head">
+        <h2 class="sing">Nine lyrics styles, colored by the album</h2>
+        <p>Choose how the words arrive. The color always comes from the cover of the song that is playing.</p>
+      </div>
+      <div class="stage" id="stage" aria-hidden="true"><div class="ly fill" data-s="classic" id="sly"><div class="ln">This is how a line lights up</div><div class="ln on">Every word waits for its turn</div><div class="ln">The color comes from the cover</div></div></div>
+      <fieldset class="styles ctl"><legend class="vh">Lyrics style</legend>
+        <label><input type="radio" name="ls" value="classic" checked><b>Classic</b></label>
+        <label><input type="radio" name="ls" value="poster"><b>Poster</b></label>
+        <label><input type="radio" name="ls" value="kinetic"><b>Kinetic</b></label>
+        <label><input type="radio" name="ls" value="story"><b>Story</b></label>
+        <label><input type="radio" name="ls" value="hand"><b>Handwritten</b></label>
+        <label><input type="radio" name="ls" value="type"><b>Typewriter</b></label>
+        <label><input type="radio" name="ls" value="karaoke"><b>Karaoke</b></label>
+        <label><input type="radio" name="ls" value="neon"><b>Neon</b></label>
+        <label><input type="radio" name="ls" value="chat"><b>Chat</b></label>
+      </fieldset>
+      <div class="foot"><button class="ib stop ctl" type="button" data-play><svg class="ic f i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic f i-play" aria-hidden="true"><use href="#i-play"/></svg></button><p id="sdesc">Smooth and simple</p></div>
+    </div>
   </section>
 
-  <section class="w row">
-    <div>
-      <h2>The line being sung, above every window</h2>
-      <p>The mini player can turn into a glass capsule that holds only the current lyrics line. It grows and shrinks with the words, and the text goes dark or light depending on what is behind it.</p>
-      <p>The picture behind the glass stays on your PC. It is only used to draw the effect.</p>
+  <section class="g paper" data-v="read"><svg class="edge r" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w booklet">
+      <div class="t">
+        <h2 class="sing">One line, read three ways</h2>
+        <p>Romanization shows how a Korean or Japanese line sounds. Translation tells you what it means. Karaoke lights each word as it is sung and turns the singer down.</p>
+        <div class="tools ctl" id="tools" role="group" aria-label="Lyrics buttons"><button type="button" data-o="r" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-roman"/></svg>Romanization</button><button type="button" data-o="tr" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-translate"/></svg>Translation</button><button type="button" data-o="k" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-kmic"/></svg>Karaoke</button></div>
+      </div>
+      <div class="rd" id="rd" data-r data-tr>
+        <div class="ly fill" id="ko" lang="ko"><div class="ln on">이 줄은 세 가지 방법으로 읽을 수 있어요</div></div>
+        <div class="xtra xr"><div><div class="ly fill" id="ro" lang="ko-Latn"><div class="ln on">i jureun se gaji bangbeobeuro ilgeul su isseoyo</div></div></div></div>
+        <div class="xtra xt"><div><p>You can read this line in three ways</p></div></div>
+      </div>
     </div>
-    <video id="vid" muted loop playsinline controls preload="none" width="1280" height="720" poster="site/mini-lyrics-poster.webp" aria-label="The mini player showing lyrics in a glass capsule above a page that scrolls behind it"><source src="site/mini-lyrics.mp4" type="video/mp4"></video>
   </section>
 
-  <section class="full">
-    <div class="w row flip">
-      <div>
-        <h2>Turn the singer down and take over</h2>
+  <section class="g" id="room" data-v="kara"><svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w kara">
+      <div class="t">
+        <h2 class="sing">Turn the singer down and take over</h2>
         <p>Press the microphone above the lyrics and MuHae lowers the lead vocals of the song that is playing. A slider sets how much voice stays.</p>
         <p>It runs on your own PC, so the song is not uploaded anywhere. The first time, it downloads a 95 MB model. Vocals get much quieter but do not vanish completely.</p>
       </div>
-      <img loading="lazy" decoding="async" src="site/karaoke-1400.webp" srcset="site/karaoke-800.webp 800w, site/karaoke-1400.webp 1400w" sizes="(min-width: 900px) 660px, 92vw" width="2000" height="1078" alt="Karaoke mode in the full-screen player: the vocal slider above the lyrics and two large lines with a bouncing ball">
+      <div class="tv">
+        <div class="screen">
+          <div class="scene four" aria-hidden="true"><svg class="k0"><use href="#s0"/></svg><svg class="k1"><use href="#s1"/></svg><svg class="k2"><use href="#s2"/></svg><svg class="k3"><use href="#s3"/></svg></div>
+          <button class="pill ctl" id="kmic" type="button" aria-pressed="false"><span class="gl"></span><svg class="ic" aria-hidden="true"><use href="#i-kmic"/></svg><span>Karaoke</span></button>
+          <div class="kln" aria-hidden="true"><div class="ly" data-s="karaoke" id="kly"><div class="ln on">The ball shows where you are</div></div></div>
+          <div class="waves" role="img" aria-label="Two moving waveforms. The voice gets smaller as you lower the slider, the music stays the same."><span>Voice</span><span>Music</span><canvas id="wav"></canvas></div>
+        </div>
+      </div>
+      <div class="slide ctl"><label for="voc">Vocals</label><input class="rg" id="voc" type="range" min="0" max="100" value="100"><output for="voc" id="vocv">100%</output></div>
+    </div>
+    <svg class="prop couch" viewBox="0 0 800 190" aria-hidden="true"><path d="M60 190V96q0-26 26-26h34V44q0-34 34-34h492q34 0 34 34v26h34q26 0 26 26v94z"/></svg>
+    <svg class="prop mic" viewBox="0 0 120 500" aria-hidden="true"><g transform="rotate(-24 60 80)"><rect x="40" y="6" width="40" height="56" rx="20"/><path d="M44 68h32l-6 96H50z"/></g><path d="M68 96h8l6 404h-18z"/><path d="M84 148l-34-14 3-8 34 14z"/></svg>
+  </section>
+
+  <section class="g" data-v="mini" style="--g: color-mix(in srgb, var(--night) 60%, var(--c1))"><svg class="edge r" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w">
+      <div class="head">
+        <h2 class="sing">A small player made of liquid glass</h2>
+        <p>It stays above every window and comes in four looks. Lyrics holds only the current line: it grows and shrinks with the words, and its text turns dark or light depending on what is behind it. Drag it around.</p>
+      </div>
+      <div class="desk four" id="desk">
+        <svg class="k0"><use href="#s0"/></svg><svg class="k1"><use href="#s1"/></svg><svg class="k2"><use href="#s2"/></svg><svg class="k3"><use href="#s3"/></svg>
+      <div class="pane note" aria-hidden="true"><h3>Notes</h3><strong>Saturday</strong><p>Water the plants before it gets hot. Call the bike shop about the front wheel.</p><p>Groceries: rice, eggs, spring onions, sesame oil, two lemons.</p><p>Finish the slides and send them to the group by six. Ask Mina for the photos from the trip first.</p><p>Look for a quiet place to study on Sunday, somewhere with a window seat and good tea.</p><p>Movie night moved to eight.</p></div>
+      <div class="pane code" aria-hidden="true"><h3>plants.py</h3><pre><em>from</em> datetime <em>import</em> date
+
+<em>def</em> needs_water(plant, today):
+    days = today - plant.last
+    <em>return</em> days.days >= plant.every
+
+<em>for</em> plant <em>in</em> balcony:
+    <em>if</em> needs_water(plant, date.today()):
+        print(plant.name)</pre></div>
+        <div class="mini" id="mini" role="group" tabindex="0" aria-label="Mini player. Drag it, or move it with the arrow keys" data-m="lyrics">
+          <div class="gl"></div>
+          <div class="in"><div class="mc four" aria-hidden="true"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></div>
+            <div class="say"><div class="mt" aria-hidden="true">Short line</div></div>
+            <div class="mb ctl">
+              <div class="mh"><div><b data-title>Tidepool</b>Demo song</div><button class="ib" type="button" id="mly" aria-label="Show the lyrics"><svg class="ic" aria-hidden="true"><use href="#i-lyrics"/></svg></button></div>
+              <div class="pb" id="mpb" aria-hidden="true"><span>0:04</span><i><u></u></i><span>0:17</span></div>
+              <div class="mk"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><button class="ib" type="button" data-prev aria-label="Previous song"><svg class="ic f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="ib ctl" type="button" data-play><svg class="ic f i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic f i-play" aria-hidden="true"><use href="#i-play"/></svg></button><button class="ib" type="button" data-next aria-label="Next song"><svg class="ic f" aria-hidden="true"><use href="#i-next"/></svg></button><svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg></div>
+            </div></div>
+        </div>
+      </div>
+      <div class="deskbar ctl">
+        <button class="ib stop ctl" type="button" data-play><svg class="ic f i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic f i-play" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <fieldset class="seg" id="looks"><legend class="vh">Mini player look</legend><label><input type="radio" name="mm" value="standard"><b>Standard</b></label><label><input type="radio" name="mm" value="compact"><b>Compact</b></label><label><input type="radio" name="mm" value="cover"><b>Big cover</b></label><label><input type="radio" name="mm" value="lyrics" checked><b>Lyrics</b></label></fieldset>
+      </div>
+      <div class="lq"><h3>Liquid glass, as much as you like</h3><p>The edges bend whatever is behind them, like a real lens. It is optional: turn it down, or switch it off in Settings. The picture behind the glass stays on your PC.</p>
+        <div class="slide ctl" id="glr"><label for="gls">Liquid glass</label><input class="rg" id="gls" type="range" min="0" max="100" value="80"><output for="gls" id="glv">60%</output></div>
+      </div>
     </div>
   </section>
 
-  <section class="w row">
-    <div>
-      <h2>Nine lyrics styles, colored by the album</h2>
-      <p>Poster, Kinetic, Story, Neon, Handwritten and more. Korean and Japanese songs can show romanization, and any song can show a translation.</p>
-      <p>There is also a visualizer, an equalizer, crossfade, offline downloads and a Discord status you can write yourself.</p>
+  <div class="g deep"><svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w pair">
+      <section data-v="eq">
+        <div class="t"><h2 class="sing">Ten bands to bend the sound</h2><p>Start from a preset or drag a band. Crossfade, loudness normalization and Spatial Audio sit next to it in Settings.</p></div>
+        <div class="eq">
+        <div class="pre ctl" id="pre" role="group" aria-label="Equalizer preset"></div>
+        <div class="plot"><canvas id="spec" aria-hidden="true"></canvas><svg viewBox="0 0 1000 312" preserveAspectRatio="none" aria-hidden="true"><path class="mid" d="M0 156H1000"/><path class="cur" id="cur" d="M0 84L50 84C86 86 114 92 150 96S250 108 350 126S450 144 550 156H1000"/></svg><div class="bands ctl" id="bands"></div></div>
+        <div class="hz" aria-hidden="true"><span>31</span><span>62</span><span>125</span><span>250</span><span>500</span><span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16k</span></div>
+        </div>
+      </section>
+      <section class="aib" data-v="ai">
+        <div class="t"><h3>Your queue, with fewer AI songs</h3><p>They are hidden from Home, Search and radio, and skipped in the queue. No list is complete, so some can slip through. You can turn this off.</p></div>
+        <div class="ai">
+        <label class="sw ctl">Hide songs made with AI<input type="checkbox" role="switch" id="aisw"><i></i></label>
+        <ul class="songs" id="songs">
+          <li><svg aria-hidden="true"><use href="#c0"/></svg><div>Tidepool<span>Demo song</span></div></li>
+          <li data-ai><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="#6d6a78" d="M0 0h42v42H0z"/><path fill="#8d8a98" d="M0 42 42 0v42z"/></svg><div>Chill Sunset Mix 0417<span>Made with AI</span></div></li>
+          <li><svg aria-hidden="true"><use href="#c1"/></svg><div>Clay Court<span>Demo song</span></div></li>
+          <li><svg aria-hidden="true"><use href="#c2"/></svg><div>Orchard<span>Demo song</span></div></li>
+          <li data-ai><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="#726c66" d="M0 0h42v42H0z"/><path fill="#948c84" d="M0 0h42L0 42z"/></svg><div>Chill Sunset Mix 0418<span>Made with AI</span></div></li>
+          <li><svg aria-hidden="true"><use href="#c3"/></svg><div>Night Bus<span>Demo song</span></div></li>
+        </ul>
+        <p class="count ctl" id="count" aria-live="polite">6 songs in the queue</p>
+        </div>
+      </section>
     </div>
-    <img loading="lazy" decoding="async" src="site/styles-1200.webp" srcset="site/styles-720.webp 720w, site/styles-1200.webp 1200w" sizes="(min-width: 900px) 660px, 92vw" width="1720" height="1360" alt="Six of the lyrics styles: Poster, Kinetic, Story, Karaoke, Neon and Handwritten">
+  </div>
+
+  <div class="g paper"><svg class="edge r" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w bring">
+      <section data-v="imp">
+        <div class="t"><h2 class="sing">Bring your playlists from Spotify</h2><p>Pick the playlists and MuHae looks for the same songs on YouTube Music. It only reads your Spotify account, and it tells you which songs it could not find.</p></div>
+        <div class="imp" id="imp">
+          <div class="crates"><svg style="--k:0"><use href="#c0"/></svg><svg style="--k:1"><use href="#c1"/></svg><svg style="--k:2"><use href="#c2"/></svg><svg style="--k:3"><use href="#c3"/></svg><svg style="--k:4"><use href="#c1"/></svg><svg style="--k:5"><use href="#c2"/></svg><svg style="--k:6"><use href="#c3"/></svg><svg style="--k:7"><use href="#c0"/></svg><svg style="--k:8"><use href="#c2"/></svg><svg style="--k:9"><use href="#c3"/></svg><svg style="--k:10"><use href="#c0"/></svg><svg style="--k:11"><use href="#c1"/></svg><div><b>Your Spotify playlist</b>45 songs, left as they are</div><div><b>In MuHae</b><span id="found">42 of 45 found</span></div></div>
+          <button class="again ctl" type="button" id="again">Show it again</button>
+        </div>
+        <p class="small">This is not an official Spotify feature, so it can stop working when Spotify changes its site.</p>
+      </section>
+      <section data-v="dc">
+        <div class="t"><h3>Let friends open the song you play</h3><p>Your Discord status can carry a button. Choose where it leads.</p></div>
+        <div class="dc" id="dc">
+          <div class="who"><div class="four" aria-hidden="true"><svg class="k0"><use href="#m0"/></svg><svg class="k1"><use href="#m1"/></svg><svg class="k2"><use href="#m2"/></svg><svg class="k3"><use href="#m3"/></svg></div><div>Your name<span>Listening to MuHae</span></div></div>
+          <div class="act1"><div class="four" aria-hidden="true"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></div><div><b data-title>Tidepool</b>Demo song<div class="pb" id="dpb" aria-hidden="true"><span>0:04</span><i><u></u></i><span>0:17</span></div></div></div>
+          <div class="dcb" aria-hidden="true"><span>Listen on YouTube Music</span><span>Listen on Spotify</span></div>
+          <div class="two"><div><div class="dcb" aria-hidden="true">Get MuHae Free</div></div></div>
+        </div>
+        <fieldset class="seg ctl" id="dcs"><legend class="vh">Button on your Discord status</legend><label><input type="radio" name="dc" value="" checked><b>YouTube Music</b></label><label><input type="radio" name="dc" value="sp"><b>Spotify</b></label></fieldset>
+        <label class="sw ctl">Second button, a link to this page<input type="checkbox" role="switch" id="dc2" checked><i></i></label>
+      </section>
+    </div>
+  </div>
+
+  <section class="g"><svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="w">
+      <h2 class="sing">And this is the real thing</h2>
+    <img class="shot" loading="lazy" decoding="async" src="site/home-1400.webp" srcset="site/home-800.webp 800w, site/home-1400.webp 1400w, screenshots/home.webp 2000w" sizes="(min-width: 1400px) 1210px, 92vw" width="2000" height="1078" alt="MuHae on Windows: Home with recently played K-pop songs, featured playlists and the player at the bottom">
+      <dl class="more">
+        <div><dt>Your YouTube Music playlists</dt><dd>Sign in with Google to add and remove songs, make new playlists, or copy one from your PC.</dd></div>
+        <div><dt>Autoplay that fits</dt><dd>When the queue runs out, MuHae keeps going with YouTube’s own mix for what you were playing.</dd></div>
+        <div><dt>Not interested</dt><dd>Hide a song or an artist. Changed your mind? Bring them back in Settings.</dd></div>
+        <div><dt>Listening history</dt><dd>Keep what you play on ListenBrainz, a free and open service.</dd></div>
+        <div><dt>Downloads</dt><dd>Save songs and play them without internet.</dd></div>
+        <div><dt>Visualizer</dt><dd>Nine styles around the cover that follow the kick drum.</dd></div>
+        <div><dt>Lyric cards</dt><dd>Turn a few lines into a picture you can share.</dd></div>
+        <div><dt>Keyboard and taskbar</dt><dd>Press Ctrl + K to do almost anything. Previous, play and next sit on the taskbar.</dd></div>
+      </dl>
+    </div>
   </section>
 
-  <section class="w row flip">
-    <div>
-      <h2>Your playlists, with fewer AI songs</h2>
-      <p>Sign in with Google to add and remove songs in your YouTube Music playlists, make new ones, or copy a playlist from your PC.</p>
-      <p>Songs made with AI are hidden from Home, Search and radio, and skipped in the queue. No list is complete, so some can slip through, and you can turn this off.</p>
-    </div>
-    <img loading="lazy" decoding="async" src="site/playlists-1200.webp" srcset="site/playlists-720.webp 720w, site/playlists-1200.webp 1200w" sizes="(min-width: 900px) 660px, 92vw" width="1200" height="647" style="border-radius:18px" alt="The Add to playlist menu with playlists on this PC and playlists in YouTube Music">
-  </section>
-
-  <section class="w faq" id="faq">
-    <h2>Before you install</h2>
-    <div>
+  <section class="g mid" id="faq"><svg class="edge r" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div class="motif four" aria-hidden="true"><svg class="k0"><use href="#m0"/></svg><svg class="k1"><use href="#m1"/></svg><svg class="k2"><use href="#m2"/></svg><svg class="k3"><use href="#m3"/></svg></div>
+    <div class="w faq">
+      <div class="t">
+        <h2 class="sing">Before you install</h2>
+        <p>Windows shows a blue warning the first time. This is how you get past it.</p>
+        <div class="warn" role="group" aria-label="Drawing of the Windows warning"><strong>Windows protected your PC</strong><p>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</p><details><summary>More info</summary><p>App: the MuHae installer<br>Publisher: Unknown publisher</p><span>Run anyway</span></details></div>
+      </div>
+      <div class="qa">
       <details open><summary>Windows says it protected my PC. Is that normal?</summary><p>Yes. The installer is not code-signed yet, so SmartScreen warns about it. Choose More info, then Run anyway. The source code is public if you want to check it or build it yourself.</p></details>
       <details><summary>Do I need a Google account or YouTube Premium?</summary><p>No. MuHae works without an account. Sign in with Google only if you want your own playlists and library.</p></details>
       <details><summary>Is MuHae free?</summary><p>Yes. It is free and open source under the GNU GPLv3, and it sells nothing.</p></details>
       <details><summary>Where is my data stored?</summary><p>Settings, your login session and caches stay on your computer. Nothing is sent to a MuHae server.</p></details>
       <details><summary>Is there a version for Mac, Linux or phones?</summary><p>No, only Windows 10 and 11.</p></details>
+      </div>
     </div>
   </section>
 
-  <section class="w end">
-    <h2>Play something</h2>
-    <div class="get"><a class="btn" data-get href="https://github.com/fxra2heyj/MuHae/releases/latest">Download for Windows</a><small>No admin rights needed.</small></div>
+  <section class="end" data-v="end"><svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+    <div class="scene four" aria-hidden="true"><svg class="k0"><use href="#s0"/></svg><svg class="k1"><use href="#s1"/></svg><svg class="k2"><use href="#s2"/></svg><svg class="k3"><use href="#s3"/></svg></div>
+    <div class="w">
+      <div class="t">
+        <h2 class="sing">Play something</h2>
+        <div class="get"><a class="btn" data-get href="https://github.com/fxra2heyj/MuHae/releases/latest"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows</a><small>Windows 10 and 11. No admin rights needed.</small></div>
+      </div>
+      <div class="shelf" role="group" aria-label="Pick a cover"><button class="sl" type="button" aria-pressed="true" aria-label="Tidepool"><span class="disc" aria-hidden="true"><i class="d"><i class="four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></i></i></span><svg aria-hidden="true"><use href="#c0"/></svg></button><button class="sl" type="button" aria-pressed="false" aria-label="Clay Court"><span class="disc" aria-hidden="true"><i class="d"><i class="four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></i></i></span><svg aria-hidden="true"><use href="#c1"/></svg></button><button class="sl" type="button" aria-pressed="false" aria-label="Orchard"><span class="disc" aria-hidden="true"><i class="d"><i class="four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></i></i></span><svg aria-hidden="true"><use href="#c2"/></svg></button><button class="sl" type="button" aria-pressed="false" aria-label="Night Bus"><span class="disc" aria-hidden="true"><i class="d"><i class="four"><svg class="k0"><use href="#c0"/></svg><svg class="k1"><use href="#c1"/></svg><svg class="k2"><use href="#c2"/></svg><svg class="k3"><use href="#c3"/></svg></i></i></span><svg aria-hidden="true"><use href="#c3"/></svg></button><div class="dock"><div class="gl"></div><div class="tr ctl"><button class="ib" type="button" data-prev aria-label="Previous song"><svg class="ic f" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="ib ctl" type="button" data-play><svg class="ic f i-pause" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic f i-play" aria-hidden="true"><use href="#i-play"/></svg></button><button class="ib" type="button" data-next aria-label="Next song"><svg class="ic f" aria-hidden="true"><use href="#i-next"/></svg></button></div><div class="pos"><div class="meta"><b data-title>Tidepool</b><span data-nth>Demo song 1 of 4</span></div></div></div></div>
+    </div>
   </section>
 </main>
 <footer>
   <div class="w">
     <nav aria-label="Project links"><a href="https://github.com/fxra2heyj/MuHae">MuHae on GitHub</a><a href="https://github.com/fxra2heyj/MuHae/releases">All versions</a><a href="https://github.com/fxra2heyj/MuHae/issues">Report a problem</a><a href="https://github.com/fxra2heyj/MuHae/blob/main/LICENSE">GPLv3 license</a></nav>
-    <p>MuHae is not affiliated with YouTube, Google or Discord. Please use it in line with each service's terms.</p>
+    <p>MuHae is not affiliated with YouTube, Google, Spotify or Discord. Please use it in line with each service's terms.</p>
   </div>
 </footer>
-<script>
-{
-  // The button goes straight to the newest installer; without the answer it opens the release page.
-  const get = async () => {
-    const r = await (await fetch('https://api.github.com/repos/fxra2heyj/MuHae/releases/latest')).json();
-    const a = (r.assets || []).find((x) => /^MuHae-Setup.*\.exe$/.test(x.name) && x.browser_download_url.startsWith('https://github.com/fxra2heyj/MuHae/')); if (!a) return;
-    document.querySelectorAll('[data-get]').forEach((b) => { b.href = a.browser_download_url; });
-    document.querySelector('[data-ver]').textContent = `Version ${r.tag_name.replace(/^v/, '')}, ${Math.round(a.size / 1048576)} MB. Windows 10 and 11.`;
-  };
-  addEventListener('load', () => get().catch(() => {}));
-  const v = document.getElementById('vid');
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) new IntersectionObserver((e) => { e[0].isIntersecting ? v.play().catch(() => {}) : v.pause(); }, { threshold: .4 }).observe(v);
-}
-</script>
 </body>
 </html>

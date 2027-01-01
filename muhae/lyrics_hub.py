@@ -999,11 +999,11 @@ def _tr_cache() -> dict:
 
 def _gtx(texts: list[str], lang: str) -> Optional[list[str]]:
     """One batched request (newline separated); None if the answer cannot be split back line for line, [] if the service refused."""
-    import requests
+    from muhae import net
     try:
-        r = requests.post("https://translate.googleapis.com/translate_a/single",
-                          params={"client": "gtx", "sl": "auto", "tl": lang, "dt": "t"},
-                          data={"q": "\n".join(texts)}, headers=UA, timeout=6)
+        r = net.post("https://translate.googleapis.com/translate_a/single",
+                     params={"client": "gtx", "sl": "auto", "tl": lang, "dt": "t"},
+                     data={"q": "\n".join(texts)}, headers=UA, timeout=6)
         if r.status_code != 200:
             return []           # refused (429 = too many requests): asking again line by line would only make it worse
         joined = "".join(seg[0] or "" for seg in r.json()[0])

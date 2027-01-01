@@ -11,16 +11,11 @@
   const cmp = (f) => (a, b) => f(a).localeCompare(f(b), undefined, { sensitivity: 'base' });
 
   // ---------- undo toast ----------
-  MH.toastUndo = (msg, undo) => {
-    const t = document.createElement('div'); t.className = 'toast act'; t.innerHTML = '<span></span><button class="toast-btn">Undo</button>';
-    t.firstChild.textContent = msg; $('#toasts').appendChild(t); requestAnimationFrame(() => t.classList.add('in'));
-    const kill = () => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); };
-    t.lastChild.onclick = () => { kill(); undo(); };
-    setTimeout(kill, 7000);
-  };
+  MH.toastUndo = (msg, undo) => MH.toast(msg, '', { action: { label: 'Undo', fn: undo } });
 
   // ---------- page state: the list behind Play/Shuffle, and the reorderable playlist (if any) ----------
-  let cv = { arr: [] }, LV = null;
+  let cv = { arr: [] }, LV = null, wide = '';   // wide: the list opened with "Show more"; it stays open when drawn again
+  window.addEventListener('hashchange', () => { wide = ''; });
   A.lvplay = () => cv.arr.length && P.playList(cv.arr, 0);
   A.lvshuffle = () => cv.arr.length && P.playList(cv.arr, 0, { shuffle: true });
   const acts = (extra = '') => `<span class="hero-act"><button class="btn primary" data-act="lvplay">${ic('play', 'f')}Play</button><button class="btn" data-act="lvshuffle">${ic('shuffle')}Shuffle</button>${extra}</span>`;
@@ -48,6 +43,7 @@
           LV.reorderable = !!o.drag && !st.q && st.sort === 'added';
           lv.innerHTML = a.length ? o.render(a) : U.empty('search', 'Nothing matches', `No results for "${st.q}".`);
           const host = $('.tlist', lv); if (host && LV.reorderable) { host.dataset.drag = '1'; markDrag(host); }
+          const more = $('[data-act=showmore]', lv); if (more && wide === o.key) A.showmore(more);
           $('#lvCount').textContent = st.q ? `${a.length} of ${all.length}` : o.count(a);
           if (btn) btn.innerHTML = `${ic('sliders')}${esc(sorts[st.sort][0])}`;
           clearSel();
@@ -55,9 +51,16 @@
         LV = { st, draw, sorts, all, key: o.key, reorderable: false, pl: o.pl };
         LV.move = async (from, to) => {
           if (!LV.reorderable || to < 0 || to >= all.length || from === to) return;
+          const was = all.slice(), t = all[from];
           all.splice(to, 0, all.splice(from, 1)[0]); draw();
           const j = await api('reorder', { playlist_id: o.pl, order: all.map((t) => t.id) });
-          if (j.success === false) MH.toast(j.error || 'Could not reorder', 'err');
+          if (j.success === false) return MH.toast(j.error || 'Could not reorder', 'err');
+          MH.movedToast(o.pl + t.id, was, async (w) => {          // from the saved list: songs may have come or gone since
+            const c = await api('tracks/' + encodeURIComponent(o.pl)), id = (x) => x.id;
+            const r = c.success === false ? c : await api('reorder', { playlist_id: o.pl, order: MH.putBack(c.tracks || [], w, [t], 0, id).map(id) });
+            if (r.success === false) return MH.toast(r.error || 'Could not undo', 'err');
+            MH.emit('route-refresh');
+          });
         };
         const q = $('#lvq'); if (q) q.addEventListener('input', () => { st.q = q.value.trim().toLowerCase(); draw(); });
         draw();
@@ -198,18 +201,20 @@
 
   // ---------- drag-and-drop reorder (local playlists) ----------
   const markDrag = (host) => host && $$('.trow', host).forEach((r) => { r.draggable = true; });
-  const showMore = A.showmore; A.showmore = (el, e) => { const host = el.previousElementSibling; showMore(el, e); if (host && host.dataset.drag) markDrag(host); };
+  const showMore = A.showmore; A.showmore = (el, e) => { const host = el.previousElementSibling; showMore(el, e); if (LV) wide = LV.key; if (host && host.dataset.drag) markDrag(host); };
   function bindDrag(lv) {
-    let from = null; const clear = () => $$('.drop-before,.drop-after,.dragging', lv).forEach((r) => r.classList.remove('drop-before', 'drop-after', 'dragging'));
-    const below = (e, r) => e.clientY > r.getBoundingClientRect().top + r.offsetHeight / 2;
-    lv.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.trow'); if (!r || !LV || !LV.reorderable) return; from = +r.dataset.i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.dataset.id); r.classList.add('dragging'); });
-    lv.addEventListener('dragover', (e) => { if (from == null) return; e.preventDefault(); const r = e.target.closest('.trow'); $$('.drop-before,.drop-after', lv).forEach((x) => x.classList.remove('drop-before', 'drop-after')); if (r) r.classList.add(below(e, r) ? 'drop-after' : 'drop-before'); });
-    lv.addEventListener('drop', (e) => {
-      if (from == null) return; e.preventDefault(); const r = e.target.closest('.trow'), f = from; from = null; clear();
-      if (!r) return; let to = +r.dataset.i + (below(e, r) ? 1 : 0); if (f < to) to--;
-      LV.move(f, to);
+    MH.dragSort(lv, {
+      row: '.trow', scroller: () => main,
+      start(r) {
+        if (!LV || !LV.reorderable) return null;
+        const m = $('[data-act=showmore]', lv); if (m) setTimeout(() => A.showmore(m));   // the whole list has to be there to drag through it
+        return r.dataset.id;
+      },
+      drop(id, r, after) {
+        const from = LV.all.findIndex((t) => t.id === id); let to = +r.dataset.i + (after ? 1 : 0); if (from < to) to--;
+        if (from >= 0) LV.move(from, to);
+      },
     });
-    lv.addEventListener('dragend', () => { from = null; clear(); });
   }
   MH.rowCtx = (el) => {
     const host = el.closest('[data-pl]'), r = MH.rowTrack(el); if (!host) return {};
@@ -375,7 +380,7 @@
   const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ago'; };
   const compactGrid = (items) => { const l = items.map(MH.norm).filter((t) => t.id), lid = MH.regList(l); return `<div class="cmp-grid g2">${l.map((t, i) => U.compact(t, lid, i)).join('')}</div>`; };
   pages.home = async () => {
-    const [recent, sections] = await Promise.all([MH.api('/api/library/recent').catch(() => ({})), MH.getHome().catch(() => null)]);
+    const [recent, sections] = await Promise.all([MH.api('/api/library/recent?home=1').catch(() => ({})), MH.getHome().catch(() => null)]);
     const col = MH.store.get('home.collapsed', {}), at = MH.homeAt();
     const sec = (key, title, inner, href) => `<section class="sec${col[key] ? ' collapsed' : ''}" data-sec="${esc(key)}"><div class="sec-h"><button class="sec-tg" data-act="sectoggle" aria-expanded="${!col[key]}"><h2>${title}</h2>${ic('down')}</button>${href ? `<a class="sec-more" href="${href}">Show all${ic('right')}</a>` : ''}</div><div class="sec-body">${inner}</div></section>`;
     let html = `<div class="page-h home-h"><h1>Home</h1><div>${at ? `<span class="upd" id="homeUpd" data-at="${at}">Updated ${ago(at)}</span>` : ''}<button class="ib" data-act="homerefresh" aria-label="Refresh Home" title="Refresh">${ic('refresh')}</button></div></div>`;

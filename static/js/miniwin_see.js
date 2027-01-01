@@ -21,7 +21,7 @@ void main() {
   o = vec4(s, 1.);
 }`;
   const VS = '#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }';
-  const cv = document.getElementById('see'), W = 560, H = 260;             // css px: the largest card
+  const cv = document.getElementById('see'); let W = 560, H = 260;         // css px: grows with the card
   const M = window.MiniSee = { ready: false, light: false, onlight: null, onready: null };
   let gl = null, u = {}, mem = null, size = null, cfg = {}, raf = 0, tone = 0, last = null, fresh = null, prev = 0;
 
@@ -54,8 +54,9 @@ void main() {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, mem, base); look(x, y, w, h, base);
     }
     const k = devicePixelRatio, b = document.getElementById('box').getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].join(), dt = Math.min(50, now - prev); prev = now;
+    if (b.width > W || b.height > H) { W = Math.max(W, Math.ceil(b.width)); H = Math.max(H, Math.ceil(b.height)); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     const goal = M.light ? 1 : 0; tone += (goal - tone) * (1 - Math.exp(-dt / 70)); if (Math.abs(goal - tone) < 0.01) tone = goal;
-    const w = b.width * k, h = b.height * k, r = Math.min(parseFloat(getComputedStyle(cv.parentNode).borderTopLeftRadius) * k, w / 2, h / 2);
+    const w = b.width * k, h = b.height * k, cs = getComputedStyle(cv.parentNode), r = Math.min(parseFloat(cs.borderTopLeftRadius) * (+cs.zoom || 1) * k, w / 2, h / 2);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform4f(u.b, b.left * k, b.top * k, w, h); gl.uniform1f(u.H, cv.height); gl.uniform1f(u.r, r); gl.uniform2f(u.T, size.w, size.h);
     gl.uniform1f(u.blur, (cfg.blur || 0) * 0.85 * k); gl.uniform1f(u.push, (cfg.refraction || 0) * 30 * k); gl.uniform1f(u.bevel, Math.min((cfg.bevel || 20) * 0.7 * k, h / 2)); gl.uniform1f(u.ca, cfg.chroma || 0); gl.uniform1f(u.tone, tone);

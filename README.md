@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="static/icons/icon-512.png" alt="" width="88" height="88">
+<a href="https://fxra2heyj.github.io/MuHae/"><img src="docs/site/readme-banner.svg" alt="Lyrics that light up as you listen" width="860"></a>
 
-# MuHae
+# <img src="docs/site/icon-96.png" alt="" width="36" height="36" align="top"> MuHae
 
-A free YouTube Music desktop app for Windows, with synced lyrics, a karaoke mode and a look you can make your own.
+A free desktop player for YouTube Music on Windows.<br>Follow the lyrics word by word, turn the singer down, and keep a small player on top of everything.
 
 <a href="https://github.com/fxra2heyj/MuHae/releases/latest"><img src="docs/site/download.svg" alt="Download for Windows" width="280" height="56"></a>
 
 Windows 10 and 11. Free and open source. No account needed.
 
-[Website](https://fxra2heyj.github.io/MuHae/) &nbsp;·&nbsp; [What's new](https://github.com/fxra2heyj/MuHae/releases/latest) &nbsp;·&nbsp; [Questions](#questions) &nbsp;·&nbsp; [Report a problem](https://github.com/fxra2heyj/MuHae/issues) &nbsp;·&nbsp; [Run from source](docs/DEVELOPMENT.md)
+[Try it on the website](https://fxra2heyj.github.io/MuHae/) &nbsp;·&nbsp; [What's new](https://github.com/fxra2heyj/MuHae/releases/latest) &nbsp;·&nbsp; [Questions](#questions) &nbsp;·&nbsp; [Report a problem](https://github.com/fxra2heyj/MuHae/issues) &nbsp;·&nbsp; [Run from source](docs/DEVELOPMENT.md)
 
 <br>
 
@@ -29,6 +29,8 @@ Windows 10 and 11. Free and open source. No account needed.
 
 MuHae tells you when a new version is out and never installs it without your OK. It is still in development: fine for every day, but some parts may change.
 
+**Jump to:** [Lyrics on top](#lyrics-on-top-of-everything) · [Mini player](#four-mini-players-or-your-own) · [Karaoke](#sing-along) · [Lyrics styles](#nine-ways-to-show-lyrics) · [Bring your music](#bring-your-music) · [Everything else](#also-in-muhae)
+
 ## Lyrics on top of everything
 
 <div align="center">
@@ -40,6 +42,18 @@ MuHae tells you when a new version is out and never installs it without your OK.
 The mini player stays above your other windows and can show just the line being sung. It grows and shrinks with the words, and its text turns dark or light so you can always read it.
 
 **Try it:** open the mini player from the tray menu, then press the lyrics button. The picture behind the glass never leaves your PC.
+
+## Four mini players, or your own
+
+<div align="center">
+<img src="docs/screenshots/mini-presets.webp" alt="The four mini player presets: Standard, Compact, Big cover and Lyrics" width="860">
+</div>
+
+<br>
+
+Start from Standard, Compact, Big cover or Lyrics, then choose the buttons, the size and the background. It can line up with the edges of your screen.
+
+**Try it:** Settings, Desktop, Customize the mini player window. The preview changes as you go.
 
 ## Sing along
 
@@ -65,16 +79,31 @@ The colors come from the album cover. Besides the six above there are Classic, T
 
 **Try it:** press the sliders button above the lyrics. Korean and Japanese songs can show romanization, and any song can show a translation.
 
+## Bring your music
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/spotify-import.webp" alt="Import from Spotify, with three playlists chosen"></td>
+<td width="50%"><img src="docs/screenshots/playlists.webp" alt="The Add to playlist menu with playlists on this PC and playlists in YouTube Music"></td>
+</tr>
+<tr>
+<td valign="top"><b>From Spotify</b><br>Pick your playlists and MuHae looks for the same songs on YouTube Music. It only reads your Spotify account, and it tells you which songs it could not find.</td>
+<td valign="top"><b>From YouTube Music</b><br>Sign in to add and remove songs, make new playlists, or copy one from your PC to your account.</td>
+</tr>
+</table>
+
+When the queue runs out, autoplay keeps going with YouTube's own mix for what you were playing.
+
 ## Also in MuHae
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/playlists.webp" alt="The Add to playlist menu with playlists on this PC and playlists in YouTube Music"></td>
-<td width="50%"><img src="docs/screenshots/ai-songs.webp" alt="Settings, Content, with the choice to hide songs made with AI"></td>
+<td width="50%"><img src="docs/screenshots/discord.webp" alt="A Discord status with the buttons Listen on YouTube Music and Get MuHae Free"></td>
+<td width="50%"><img src="docs/screenshots/not-interested.webp" alt="The song menu with Not interested at the bottom"></td>
 </tr>
 <tr>
-<td valign="top"><b>Your YouTube Music playlists</b><br>Sign in to add and remove songs, make new playlists, or copy one from your PC to your account.</td>
-<td valign="top"><b>Fewer songs made with AI</b><br>Hidden from Home, Search and radio, and skipped in the queue. You can turn this off.</td>
+<td valign="top"><b>Your song on Discord</b><br>Write your own text, and let friends open the song on YouTube Music or on Spotify.</td>
+<td valign="top"><b>Not interested</b><br>Hide a song or an artist. Changed your mind? Bring them back under Settings, Content.</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/player.webp" alt="Full-screen player with synced Korean lyrics"></td>
@@ -97,13 +126,15 @@ The colors come from the album cover. Besides the six above there are Classic, T
 | **Visualizer** | Nine styles around the cover that follow the kick drum, with presets and a live preview |
 | **Look** | Gray or OLED black, optional Liquid Glass, and your own app name and logo |
 | **Lyrics text** | Size, spacing, alignment, and which lyrics source comes first |
-| **Mini player** | Floating or docked, compact, corner radius, tint and cover pulse |
-| **Queue** | Shuffle, repeat, autoplay and a sleep timer |
+| **Player bar** | Floating or docked, compact, corner radius, tint and cover pulse |
+| **Queue** | Drag songs to reorder them, undo a change, shuffle, repeat, autoplay and a sleep timer |
+| **Fewer AI songs** | Hidden from Home, Search and radio, and skipped in the queue, unless you turn it off |
+| **Scrobbling** | Keep a listening history on ListenBrainz |
 | **Lyric cards** | Turn lyric lines into a picture you can share |
 | **Offline** | Download songs and play them without internet |
-| **Discord** | Show what you are playing, with your own text, templates and presets |
 | **Windows** | Previous, play and next on the taskbar, and a command palette on <kbd>Ctrl</kbd> + <kbd>K</kbd> |
 | **Performance** | Auto, Full, Balanced or Lite, from 30 fps up to your display's refresh rate |
+| **Save power** | Background motion rests on battery or while another app is full screen |
 | **Recovery** | Reload, safe mode or a session reset when something goes wrong |
 
 </details>
@@ -119,13 +150,19 @@ Yes. It is free and open source under the GNU GPLv3. It plays music from YouTube
 <details>
 <summary>Where is my data stored?</summary>
 
-Settings, your login session and caches stay on your computer, in `%LOCALAPPDATA%\MuHae`. Nothing is sent to a MuHae server.
+Settings, your login session and caches stay on your computer, in `%LOCALAPPDATA%\MuHae`. There is no MuHae server. MuHae only talks to the services it needs for music, covers and lyrics, and to the ones you connect yourself, such as Discord or ListenBrainz.
 </details>
 
 <details>
 <summary>Do I need a Google account or YouTube Premium?</summary>
 
 No. Sign in with Google only if you want your own playlists and library in MuHae.
+</details>
+
+<details>
+<summary>What happens when I connect Spotify?</summary>
+
+You sign in on Spotify's own page inside MuHae. MuHae reads the names of your playlists and the songs in them, never changes anything, and plays the songs from YouTube Music. This is not an official Spotify feature, so it can stop working when Spotify changes its site.
 </details>
 
 <details>
@@ -137,7 +174,7 @@ MuHae hides and skips songs made with AI by default. Change that under Settings,
 <details>
 <summary>The mini player is missing from my screenshots.</summary>
 
-Windows leaves the see-through mini player out of screenshots and screen sharing. Turn off **See-through mini player** in Settings to show it there.
+Windows leaves the see-through mini player out of screenshots and screen sharing. Choose another background in **Settings > Desktop > Customize the mini player window** to show it there.
 </details>
 
 <details>
@@ -205,7 +242,7 @@ cd MuHae
 
 </details>
 
-MuHae is not affiliated with YouTube, Google, Apple or Discord. Please use it in line with each service's terms.
+MuHae is not affiliated with YouTube, Google, Spotify, Apple, Discord or ListenBrainz. Please use it in line with each service's terms.
 
 <div align="center">
 

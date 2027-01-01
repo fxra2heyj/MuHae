@@ -267,6 +267,10 @@ class Api:
                 _apply_on_top()
         return True
 
+    def watch_fullscreen(self, on):
+        global _fs_watch, _fs_full
+        _fs_watch, _fs_full = bool(on), False
+
     def toggle_mini(self):
         _toggle_mini()
 
@@ -349,6 +353,31 @@ class Api:
                 win and win.destroy()
             except Exception:
                 pass
+
+    # --- Spotify import: the window exists only while it is needed (muhae/spotify_window.py) ---
+    def spotify_connect(self):
+        return self._spotify(lambda sw, post: sw.connect(post))
+
+    def spotify_read(self, uris):
+        return self._spotify(lambda sw, post: sw.read([str(u) for u in uris], post))
+
+    def spotify_forget(self):
+        return self._spotify(lambda sw, post: sw.forget(_window) or {"success": True})
+
+    _spotify_busy = threading.Lock()
+
+    def _spotify(self, job):
+        import requests
+        from muhae import spotify_window
+        if not self._spotify_busy.acquire(blocking=False):
+            return {"success": False, "error": "The Spotify window is still busy. Try again in a moment."}
+        try:
+            return job(spotify_window, lambda what, d: requests.post(f"{URL}api/muhae/spotify/{what}", json=d, timeout=60).json())
+        except Exception as e:
+            print("spotify:", type(e).__name__)
+            return {"success": False, "error": "That did not work. Try again."}
+        finally:
+            self._spotify_busy.release()
 
     # --- ubah ukuran dengan handle JS (jendela tanpa bingkai tidak punya tepi sistem) ---
     def get_rect(self):
@@ -598,11 +627,36 @@ def _win_shown(hwnd: int) -> bool:
     return bool(hwnd) and bool(u.IsWindowVisible(hwnd)) and not u.IsIconic(hwnd)
 
 
+_fs_watch = _fs_full = False      # power saver: on in the settings / another program fills a screen
+
+
+def _fills_screen(hwnd: int) -> bool:
+    """A borderless window as large as its monitor: a game, a video or a presentation. Not the desktop, not a maximized window."""
+    user32, r, name = ctypes.windll.user32, ctypes.wintypes.RECT(), ctypes.create_unicode_buffer(64)
+    user32.MonitorFromWindow.restype = ctypes.c_void_p
+    user32.GetClassNameW(hwnd, name, 64)
+    if not hwnd or name.value in ("Progman", "WorkerW") or user32.IsZoomed(hwnd) or not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+        return False
+    m = _MONINFO(cb=ctypes.sizeof(_MONINFO))
+    if not user32.GetMonitorInfoW(ctypes.c_void_p(user32.MonitorFromWindow(hwnd, 2)), ctypes.byref(m)):
+        return False
+    return r.left <= m.rc.left and r.top <= m.rc.top and r.right >= m.rc.right and r.bottom >= m.rc.bottom
+
+
+def _other_fullscreen() -> bool:
+    user32, pid = ctypes.windll.user32, ctypes.c_ulong()
+    hwnd = user32.GetForegroundWindow()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value != os.getpid() and _fills_screen(hwnd)       # MuHae's own full screen does not count
+
+
 def _watch_restore() -> None:
     """Deteksi keluar dari keadaan minimize (restore dari taskbar/tray) lalu gambar ulang; sinkronkan visibilitas WebView2 semua jendela."""
     user32 = ctypes.windll.user32
+    global _fs_full
     was_min = low = False
-    seen = time.monotonic()
+    seen = looked = time.monotonic()
+    full = False
     while True:
         time.sleep(0.25)
         try:
@@ -620,6 +674,12 @@ def _watch_restore() -> None:
             if low != (time.monotonic() - seen > LOW_MEM_AFTER):
                 low = not low
                 _wv_memory(_window, low)
+            if _fs_watch and time.monotonic() - looked > 2 and _win_shown(hwnd):
+                looked, was = time.monotonic(), full
+                full = _other_fullscreen()
+                if full != _fs_full and (was or not full):      # twice in a row before it counts: Alt+Tab and Task View also fill the screen for a moment
+                    _fs_full = full
+                    _js(_window, "window.MH&&MH.saverFull&&MH.saverFull(%s)" % str(full).lower())
             for w, h in ((_window, hwnd), (_popup, _popup_hwnd()), (_mini, _mini_hwnd())):
                 if w is not None and h:
                     _wv_visible(w, _win_shown(h))
@@ -1189,6 +1249,7 @@ _mini: webview.Window | None = None
 _mini_url = ""
 _mini_busy = threading.Lock()
 _mini_box: tuple | None = None       # card inside the window (x, y, w, h) in px
+_mini_top, _mini_snap = True, False  # from Settings, told by the mini page
 
 
 class MiniApi:
@@ -1206,6 +1267,18 @@ class MiniApi:
         _mini_cut()
         _see_wake.set()
 
+    def shift(self, dx, dy):
+        r, hw = ctypes.wintypes.RECT(), ctypes.c_void_p(_mini_hwnd())
+        ctypes.windll.user32.GetWindowRect(hw, ctypes.byref(r))
+        ctypes.windll.user32.SetWindowPos(hw, None, r.left + round(dx), r.top + round(dy), 0, 0, 0x0015)      # NOSIZE | NOZORDER | NOACTIVATE
+
+    def win(self, top, snap):
+        global _mini_top, _mini_snap
+        _mini_snap = bool(snap)
+        if _mini_top != bool(top):
+            _mini_top = bool(top)
+            ctypes.windll.user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1 if top else -2), 0, 0, 0, 0, 0x0013)     # NOSIZE | NOMOVE | NOACTIVATE
+
     def see(self, on):
         """See-through glass: hand the page what is on the screen behind the window. False when this Windows cannot do it."""
         return _mini_see(bool(on))
@@ -1222,8 +1295,28 @@ class MiniApi:
         r = ctypes.wintypes.RECT()
         user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r))
         s = _scale()
-        bx, by, *_ = _mini_box or [v * s for v in MINI_CARD]
-        _save_json(MINI_FILE, {"x": int(r.left + bx - MINI_PAD * s), "y": int(r.top + by - MINI_PAD * s)})
+        bx, by, bw, bh = _mini_box or [v * s for v in MINI_CARD]
+        x, y = r.left, r.top
+        if _mini_snap:
+            dx, dy = _mini_snap_by((x + bx, y + by, bw, bh), _monitors(), 32 * s, 12 * s)
+            for i in range(1, 13) if dx or dy else ():                            # about 0.15 s, slowing down
+                k = 1 - (1 - i / 12) ** 3
+                user32.SetWindowPos(ctypes.c_void_p(hwnd), None, int(x + dx * k), int(y + dy * k), 0, 0, 0x0015)      # NOSIZE | NOZORDER | NOACTIVATE
+                time.sleep(0.012)
+            x, y = int(x + dx), int(y + dy)
+        _save_json(MINI_FILE, {"x": int(x + bx - MINI_PAD * s), "y": int(y + by - MINI_PAD * s)})
+
+
+def _mini_snap_by(card: tuple, mons: list, near: float, gap: float) -> tuple:
+    """How far to move the card (x, y, w, h) so that a side close to the edge of its screen keeps the gap to it. (dx, dy), 0 = leave it."""
+    x, y, w, h = card
+    cx, cy = x + w / 2, y + h / 2
+    m = min(mons, key=lambda m: max(m[0] - cx, cx - m[2], 0) + max(m[1] - cy, cy - m[3], 0))
+
+    def axis(at, size, lo, hi):
+        d = min((lo + gap - at, hi - gap - at - size), key=abs)
+        return int(d) if abs(d) <= near or at < lo or at + size > hi else 0
+    return axis(x, w, m[0], m[2]), axis(y, h, m[1], m[3])
 
 
 _see_wake = threading.Event()
@@ -1344,6 +1437,9 @@ def _toggle_mini() -> None:
             ex = user32.GetWindowLongW(hw, -20)
             user32.SetWindowLongW(hw, -20, (ex | 0x80) & ~0x40000)   # tool window: no taskbar button
             _see_through(_mini)
+            t = time.time() + 2
+            while _mini_box is None and time.time() < t:       # the page tells its shape (Settings) first: it opens at the right place and size
+                time.sleep(0.02)
         elif _mini_url != URL:                      # the server moved to another port
             _mini_url = URL
             _mini.load_url(URL + "mini")
@@ -1360,7 +1456,7 @@ def _toggle_mini() -> None:
             x, y, *_ = _mini_place()
             x, y = x - bx + int(MINI_PAD * s), y - by + int(MINI_PAD * s)
         _mini_cut()
-        user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1), x, y, int(MINI_W * s), int(MINI_H * s), 0x0050)     # HWND_TOPMOST, SHOWWINDOW | NOACTIVATE
+        user32.SetWindowPos(ctypes.c_void_p(_mini_hwnd()), ctypes.c_void_p(-1 if _mini_top else -2), x, y, int(MINI_W * s), int(MINI_H * s), 0x0050)     # HWND_TOPMOST or HWND_NOTOPMOST, SHOWWINDOW | NOACTIVATE
         _js(_mini, "window.__open()")
     finally:
         _mini_busy.release()

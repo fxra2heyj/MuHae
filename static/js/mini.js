@@ -126,6 +126,7 @@
     if (gone('#mLyrics', 'lyrics')) items.push({ label: 'Lyrics', icon: 'lyrics', fn: () => MH.toggleLyricsPanel('lyrics') });
     if (gone('#mQueue', 'queue')) items.push({ label: 'Queue', icon: 'queue', fn: () => MH.toggleLyricsPanel('queue') });
     items.push({ label: 'Open full-screen player', icon: 'monitor', fn: () => MH.openFS() });
+    if (P.cur) items.push(MH.hidden.songItem(P.cur));
     MH.menu(items, 0, 0, e.currentTarget);
   });
 

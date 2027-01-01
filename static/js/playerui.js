@@ -84,7 +84,6 @@
     MH.$$('[data-like-id]').forEach((el) => set(el, MH.liked.has(el.dataset.likeId)));
   }
   // ---- queue panel: Up next only (the playing song is already in the bar and in full screen), drag to reorder, remove with undo, save as playlist ----
-  let dragFrom = -1;
   const longTime = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : '< 1 min'; };
   const qRow = (t, i) => `<div class="q-row" style="--i:${Math.min(i - P.index - 1, 14)}" data-q="${i}" data-tid="${MH.esc(t.id)}" role="button" tabindex="0" draggable="true" aria-label="${MH.esc(t.title)}, ${MH.esc(t.artist)}">
       <span class="q-cv">${MH.img(t.thumbnail, 96)}<span class="q-play" aria-hidden="true">${MH.ic('play')}</span></span><div class="q-t"><b>${MH.esc(t.title)}</b><span>${MH.artistLinks ? MH.artistLinks(t) : MH.esc(t.artist)}</span></div>
@@ -116,9 +115,11 @@
     // reorder / remove / add / undo / next song: rows glide to their new places (the first open re-renders plainly)
     if (!qEnter && keep) MH.flip(q, '.q-row', paint, (el) => el.dataset.tid); else paint();
   }
+  const undoBtn = (was, items) => ({ action: { label: 'Undo', fn: () => { if (!P.putBack(was, items())) MH.toast('The queue has changed since'); } } });
+  const waiting = (list) => list.filter((t) => P.queue.indexOf(t) > P.index);   // still up next: played or removed songs are not brought back by undoing a move
   function removeAt(idx, row) {
     const t = P.queue[idx];
-    const done = () => { const rt = P.removeAt(idx); if (rt) MH.toast('Removed from queue', '', { action: { label: 'Undo', fn: () => P.insertAt(idx, rt) } }); };
+    const done = () => { const was = P.snap(); if (P.removeAt(P.queue.indexOf(t))) MH.toast('Removed from queue', '', undoBtn(was, () => [t])); };   // looked up again: the queue may have changed while the row slid out
     if (!t) return;
     if (MH.lite() || !row) return done();
     // slide out (transform/opacity only); the re-render then glides the rows below up (MH.flip)
@@ -126,18 +127,23 @@
     row.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }],
       { duration: 180, easing: 'cubic-bezier(.2,0,0,1)', fill: 'forwards' }).finished.then(done).catch(done);
   }
+  function moveTo(from, to) {
+    const was = P.snap(), t = was.q[from]; if (from === to) return;
+    P.move(from, to);
+    MH.movedToast(t, was, (w) => { const l = waiting([t]); if (l.length) P.putBack(w, l); });
+  }
   function clearQueue() {
-    const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id;
+    const was = P.snap();
     P.clearQueue();
-    MH.toast('Queue cleared', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
+    MH.toast('Queue cleared', '', undoBtn(was, () => was.q.filter((t) => !P.queue.includes(t))));
   }
   function shuffleUpNext() {
-    const old = P.queue.slice(), oi = P.index, id = P.cur && P.cur.id, up = P.queue.slice(P.index + 1);
+    const was = P.snap(), up = P.queue.slice(P.index + 1);
     if (up.length < 2) return;
     for (let i = up.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [up[i], up[j]] = [up[j], up[i]]; }
     P.queue = P.queue.slice(0, P.index + 1).concat(up.filter((t) => !t.auto), up.filter((t) => t.auto));   // the user's own songs stay ahead of Autoplay's
     MH.emit('queue');
-    MH.toast('Up next shuffled', '', { action: { label: 'Undo', fn: () => { if (P.cur && P.cur.id === id) { P.queue = old; P.index = oi; MH.emit('queue'); } } } });
+    MH.toast('Up next shuffled', '', undoBtn(was, () => waiting(up)));
   }
   async function saveQueue() {
     const name = await MH.prompt('Save queue as playlist', 'Playlist name', P.cur ? `Queue: ${P.cur.title}`.slice(0, 60) : 'My queue');
@@ -170,29 +176,17 @@
     else if ((e.key === 'Delete' || e.key === 'Backspace') && i !== P.index) { e.preventDefault(); removeAt(i, null); }
     else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && i !== P.index) {
       e.preventDefault(); const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-      if (to > P.index && to < P.queue.length) { P.move(i, to); const r = $(`.q-row[data-q="${to}"]`, qBox); r && r.focus(); }
+      if (to > P.index && to < P.queue.length) { moveTo(i, to); const r = $(`.q-row[data-q="${to}"]`, qBox); r && r.focus(); }
     }
   });
   // drag to reorder (HTML5 drag and drop on the rows)
-  const dropMark = () => MH.$$('.drop-before,.drop-after', qBox).forEach((r) => r.classList.remove('drop-before', 'drop-after'));
-  qBox.addEventListener('dragstart', (e) => {
-    const row = e.target.closest && e.target.closest('.q-row[draggable]'); if (!row) return;
-    dragFrom = +row.dataset.q; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); row.classList.add('dragging');
+  MH.dragSort(qBox, {
+    row: '.q-row', scroller: () => $('.q-list', qBox), start: (row) => P.queue[+row.dataset.q],
+    drop(t, row, after) {
+      const from = P.queue.indexOf(t); let to = +row.dataset.q + (after ? 1 : 0); if (from < to) to--;
+      if (from > P.index) moveTo(from, to);                // it may have started or been removed during the drag
+    },
   });
-  qBox.addEventListener('dragover', (e) => {
-    const row = e.target.closest && e.target.closest('.q-row'); if (!row || dragFrom < 0) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    const r = row.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
-    dropMark(); row.classList.add(after ? 'drop-after' : 'drop-before');
-  });
-  qBox.addEventListener('drop', (e) => {
-    const row = e.target.closest && e.target.closest('.q-row'); if (!row || dragFrom < 0) return;
-    e.preventDefault();
-    const r = row.getBoundingClientRect(), j = +row.dataset.q, after = e.clientY > r.top + r.height / 2;
-    let to = after ? j + 1 : j; if (dragFrom < to) to--;
-    const from = dragFrom; dragFrom = -1; dropMark(); P.move(from, to);
-  });
-  qBox.addEventListener('dragend', () => { dragFrom = -1; dropMark(); MH.$$('.dragging', qBox).forEach((r) => r.classList.remove('dragging')); });
 
   async function loadQuality() {
     const t = P.cur; if (!t) return;

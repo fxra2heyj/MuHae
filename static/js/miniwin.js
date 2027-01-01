@@ -8,7 +8,7 @@
   const post = () => {
     queued = false; if (!on) return;
     const s = window.MuHae.state();
-    sent = { ...s, id: P.cur ? P.cur.id : '', cover: MH.thumb(s.cover, 400), solid: document.body.style.getPropertyValue('--solid'), t: a.currentTime || 0, d: dur(), busy: !!P.buffering, at: Date.now(), theme: document.documentElement.dataset.theme, lite: MH.lite(), glass: MH.glassMat?.('sheet'), see: !!MH.settings.miniSee };
+    sent = { ...s, id: P.cur ? P.cur.id : '', cover: MH.thumb(s.cover, 400), solid: document.body.style.getPropertyValue('--solid'), t: a.currentTime || 0, d: dur(), busy: !!P.buffering, at: Date.now(), theme: document.documentElement.dataset.theme, lite: MH.lite(), glass: MH.glassMat?.('sheet'), see: !!MH.settings.miniSee, vol: P.muted ? 0 : MH.settings.vol };
     ch.postMessage({ state: sent });
   };
   // The lines as the user reads them (romanization / translation choices applied), small enough to post whole.
@@ -28,10 +28,11 @@
   MH.on('time', () => {   // the mini window runs its own clock: correct it only when it is off (seek, buffering, new length)
     if (on && sent && (Math.abs(sent.t + (sent.playing ? (Date.now() - sent.at) / 1000 : 0) - a.currentTime) > 0.35 || Math.abs(sent.d - dur()) > 0.5)) send();
   });
-  const cmd = { play: 'playPause', prev: 'prev', next: 'next', shuffle: 'toggleShuffle', repeat: 'toggleRepeat', like: 'toggleLike' };
+  const cmd = { play: 'playPause', prev: 'prev', next: 'next', shuffle: 'toggleShuffle', repeat: 'toggleRepeat', like: 'toggleLike', mute: 'toggleMute' };
   ch.onmessage = ({ data: m }) => {
     if (m.hello) { on = true; sent = null; send(); postLy(); }
-    else if (m.bye) on = false;
+    else if (m.bye) { on = false; ch.postMessage({ up: true }); }   // the other one (window or settings preview) may still be open: it says hello again
+    else if (m.vol != null) P.setVolume(m.vol);
     else if (m.seek != null) { P.seek(m.seek); send(); }
     else if (cmd[m.cmd]) window.MuHae[cmd[m.cmd]]();
   };

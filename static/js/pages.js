@@ -310,7 +310,7 @@
     clearTimeout(late);
     if (my !== navToken) return;
     const html = typeof out === 'string' ? out : out.html;
-    const depth = name === 'settings' ? (rest.length ? (rest[0] === 'glass' ? 3 : 2) : 1) : 0, dir = depth && lastDepth && depth !== lastDepth ? (depth > lastDepth ? 'push' : 'pop') : '';
+    const depth = name === 'settings' ? (rest.length ? (rest[0] === 'glass' || rest[0] === 'hidden' ? 3 : 2) : 1) : 0, dir = depth && lastDepth && depth !== lastDepth ? (depth > lastDepth ? 'push' : 'pop') : '';
     lastDepth = depth;
     const swap = () => {
       if (!soft) ghost(view.firstElementChild, dir === 'push' ? -28 : dir === 'pop' ? 28 : 0);

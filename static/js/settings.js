@@ -5,11 +5,11 @@
 
   const QUALITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['lossless', 'Lossless']];
   const GROUPS = [
-    { label: '', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Discord' }] },
+    { label: '', rows: [{ id: 'account', icon: 'user', title: 'Account & Integrations', sum: 'YouTube Music, Spotify, ListenBrainz, Discord' }] },
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, karaoke, sleep timer' },
-      { id: 'content', icon: 'spark', title: 'Content', sum: 'Songs made with AI' },
+      { id: 'content', icon: 'spark', title: 'Content', sum: 'Songs made with AI, hidden songs and artists' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
       { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'Startup, tray, mini player' },
       { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
@@ -19,6 +19,10 @@
     account: { title: 'Account & Integrations', items: [
       { kind: 'group', title: 'YouTube Music account' },
       { kind: 'google', title: 'Google / YouTube Music', sum: 'Sign in, sign out, account' },
+      { kind: 'group', title: 'Spotify' },
+      { kind: 'spotify', title: 'Spotify import', sum: 'Copy playlists and Liked Songs to this PC' },
+      { kind: 'group', title: 'Scrobbling' },
+      { kind: 'scrobble', title: 'ListenBrainz scrobbling', sum: 'Save what you play to your profile. Last.fm is coming soon.' },
       { kind: 'group', title: 'Discord Rich Presence' },
       { kind: 'discord' },
       { kind: 'link', to: 'rpc', icon: 'discord', title: 'Customize Rich Presence', sum: 'Live preview, text, images, buttons and presets.' }] },
@@ -44,7 +48,9 @@
       { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
     content: { title: 'Content', items: [
       { kind: 'select', key: 'aiSongs', icon: 'spark', title: 'Songs made with AI', sum: 'Hidden from Home, Search, radio and Autoplay, and skipped in the queue. A song you pick yourself still plays, and your playlists stay as they are.', opts: [['standard', 'Hide (default)'], ['strict', 'Hide, strict'], ['off', 'Show']] },
-      { kind: 'info', icon: 'info', title: 'How MuHae can tell', sum: 'It uses YouTube\u2019s own \u201cMade with AI\u201d label and a list of AI artists that people have confirmed. Strict also hides artists who only look like AI from how often they release, so some real artists can disappear. No list is complete.', val: '' }] },
+      { kind: 'info', icon: 'info', title: 'How MuHae can tell', sum: 'It uses YouTube\u2019s own \u201cMade with AI\u201d label and a list of AI artists that people have confirmed. Strict also hides artists who only look like AI from how often they release, so some real artists can disappear. No list is complete.', val: '' },
+      { kind: 'link', to: 'hidden', icon: 'hide', title: 'Hidden songs and artists', sum: 'What you marked "Not interested". Kept on this PC only.' }] },
+    hidden: { title: 'Hidden', raw: true, items: [{ kind: 'hidden' }] },
     lyrics: { title: 'Lyrics', raw: true, items: [{ kind: 'lypage' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
     sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
@@ -57,7 +63,8 @@
       { kind: 'toggle', key: 'fx', icon: 'spark', title: 'Full visuals', sum: 'Blur and animations. Turn off for a lighter UI.' },
       { kind: 'select', key: 'perfMode', icon: 'spark', title: 'Performance mode', sum: 'Auto picks the best one for this device. Balanced (60 fps) and Lite (30 fps) use fewer effects.', opts: [['auto', 'Auto (recommended)'], ['full', 'Full'], ['balanced', 'Balanced'], ['lite', 'Lite']] },
       { kind: 'select', key: 'fps', icon: 'monitor', title: 'Frame rate', get sum() { return 'Auto follows your display' + (MH.perf ? ' (' + MH.perf.hz + ' Hz)' : '') + '. Higher is smoother but uses more CPU and GPU.'; }, opts: [['auto', 'Auto (match display)'], ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']] },
-      { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Switch to lighter visuals automatically while on battery. Hidden windows always idle.' },
+      { kind: 'toggle', key: 'saver', icon: 'spark', title: 'Save power automatically', sum: 'Background motion, animated covers and the visualizer rest on battery or while another app is full screen. Everything else stays the same.', note: () => MH.saverNote() },
+      { kind: 'toggle', key: 'eco', icon: 'spark', title: 'Efficiency mode', sum: 'Lighter visuals on battery. Used while Save power automatically is off.' },
       { kind: 'group', title: 'Liquid glass' },
       { kind: 'toggle', key: 'glassOn', icon: 'drop', title: 'Liquid glass', sum: 'Glass that bends what is behind it, on the mini player, dialogs and buttons. Needs Full visuals.' },
       { kind: 'select', key: 'glassEngine', icon: 'layers', title: 'Liquid glass engine', sum: 'Live follows scrolling in real time. Snapshot (WebGL) redraws the mini player after changes.', opts: [['live', 'Live (recommended)'], ['webgl', 'Snapshot (WebGL)']] },
@@ -78,9 +85,10 @@
       { kind: 'dsk', key: 'close_tray', icon: 'monitor', title: 'Close button minimizes to tray', sum: 'Keep playing from the tray when you close the window. Turn off to quit instead.' },
       { kind: 'dsk', key: 'on_top', icon: 'monitor', title: 'Always on top', sum: 'Keep the MuHae window above other windows.' },
       { kind: 'dskmini', icon: 'monitor', title: 'Mini player window', sum: 'A small always-on-top player. Its lyrics button turns it into a glass capsule that follows each line. Also in the tray menu.' },
-      { kind: 'toggle', key: 'miniSee', icon: 'drop', title: 'See-through mini player', sum: 'Its glass bends the screen behind it. Windows then leaves the mini player out of screenshots and screen sharing. Turn off for glass over the album cover.' },
+      { kind: 'link', to: 'miniwin', icon: 'sliders', title: 'Customize the mini player window', sum: 'Presets, size, background, buttons, lyrics and a live preview.' },
       { kind: 'group', title: 'Notifications' },
       { kind: 'dsk', key: 'notify', icon: 'monitor', title: 'Notify when the song changes', sum: 'Show a Windows notification for each new song while MuHae is in the background.' }] },
+    miniwin: { title: 'Mini player window', raw: true, items: [{ kind: 'miniwin' }] },
     shortcuts: { title: 'Keyboard shortcuts', items: [{ kind: 'keys' }] },
     storage: { title: 'Storage & backup', items: [{ kind: 'care', page: 'storage' }] },
     recovery: { title: 'Recovery', get items() { return MH.recovery.items(); } },
@@ -94,15 +102,17 @@
   const sw = (key, on, label) => `<button class="switch ${on ? 'on' : ''}" data-key="${key}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><i></i></button>`;
   const TINT = { discord: 'indigo', google: 'blue', user: 'blue', download: 'green', play: 'red', note: 'red', repeat: 'orange', spark: 'purple', drop: 'cyan', layers: 'indigo', sliders: 'purple', eq: 'purple', moon: 'indigo', image: 'pink', lyrics: 'orange', type: 'gray', monitor: 'gray', info: 'blue', gear: 'gray', heart: 'pink', mic: 'pink', keyboard: 'gray', refresh: 'blue' };
   const tile = (n) => `<span class="tile t-${TINT[n] || 'gray'}">${ic(n)}</span>`;
-  const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b>${it.sum ? `<span>${esc(it.sum)}</span>` : ''}</div>`;
+  const left = (it) => `${it.icon ? tile(it.icon) : ''}<div class="srow-t"><b>${esc(it.title)}</b>${it.sum ? `<span>${esc(it.sum)}</span>` : ''}${it.note ? `<span class="saver-now" role="status"${it.note() ? '' : ' hidden'}>${esc(it.note())}</span>` : ''}</div>`;
   const gval = (d) => (S.glass && S.glass[d.key] != null ? S.glass[d.key] : d.def);
 
   function itemHtml(it) {
     if (it.kind === 'viz') return MH.vizUi.html();
     if (it.kind === 'nation') return MH.vizUi.nationHtml();
+    if (it.kind === 'miniwin') return MH.miniLook.html();
     if (it.kind === 'about') return aboutHtml();
     if (it.kind === 'credits') return creditsHtml();
     if (it.kind === 'care') return MH.care.html(it.page);
+    if (it.kind === 'hidden') return MH.hidden.html();
     if (it.kind === 'rec') return MH.recovery.html(it, tile, sw);
     if (it.kind === 'fx') return MH.fx.html(it.page);
     if (it.kind === 'range') return `<label class="srow range">${left(it)}<input type="range" data-num="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${S[it.key] || 0}" aria-label="${esc(it.title)}" data-unit="${it.unit}"><output>${S[it.key] ? S[it.key] + it.unit : 'Off'}</output></label>`;
@@ -112,6 +122,8 @@
     if (it.kind === 'dsk') return `<div class="srow dsk">${left(it)}<div class="srow-c">${sw('', false, it.title).replace('data-key=""', `data-dk="${it.key}"`)}</div></div>`;
     if (it.kind === 'dskmini') return `<div class="srow dsk">${left(it)}<div class="srow-c"><button class="btn" id="dskMini">Open</button></div></div>`;
     if (it.kind === 'google') return '<div class="srow sblock"><div class="int" id="gCard"></div></div>';
+    if (it.kind === 'spotify') return '<div class="srow sblock"><div class="int" id="spCard"></div></div>';
+    if (it.kind === 'scrobble') return '<div id="lbCard"></div>';
     if (it.kind === 'discord') return '<div class="srow sblock"><div class="int" id="dCard"></div></div>';
     if (it.kind === 'group') return `</div><div class="sgroup-l">${esc(it.title)}</div><div class="slist">`;
     if (it.kind === 'rpc') return '<div id="rpcRoot" class="rp-root"></div>';
@@ -144,6 +156,7 @@
     Object.entries(PAGES).forEach(([id, p]) => p.items.filter((it) => it.title && it.kind !== 'group').forEach((it) => out.push({ page: it.to || id, icon: it.icon || 'gear', title: it.title, sum: it.sum, where: p.title })));
     MH.lyrics.searchIndex().forEach(([t, sm]) => out.push({ page: 'lyrics', icon: 'lyrics', title: t, sum: sm, where: 'Lyrics settings' }));
     RPC_KW.forEach(([t, sm]) => out.push({ page: 'rpc', icon: 'discord', title: t, sum: sm, where: 'Discord Rich Presence' }));
+    MH.miniLook.index().forEach((r) => out.push(r));
     (MH.SHORTCUTS || []).forEach((s) => out.push({ page: 'shortcuts', icon: 'keyboard', title: s.label, sum: s.keys.join(' '), where: 'Keyboard shortcuts' }));
     [...new Map([...MH.GLASS_LIVE, ...MH.GLASS_GL].map((d) => [d.label, d])).values()].forEach((d) => out.push({ page: 'glass', icon: 'disc', title: d.label, sum: 'Liquid glass setting', where: 'Liquid glass settings' }));
     (MH.vizUi ? MH.vizUi.index() : []).forEach((r) => out.push(r));
@@ -154,7 +167,7 @@
   MH.pages.settings = (arg) => {
     const all = pages(), page = all[arg];
     if (page) {
-      const back = arg === 'glass' || arg === 'viz' || arg === 'nation' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : '#/settings';
+      const back = arg === 'glass' || arg === 'viz' || arg === 'nation' ? '#/settings/appearance' : arg === 'eq' || arg === 'sleep' || arg === 'lyrics' ? '#/settings/playback' : arg === 'rpc' ? '#/settings/account' : arg === 'miniwin' ? '#/settings/desktop' : arg === 'hidden' ? '#/settings/content' : '#/settings';
       return { html: `<div class="set-page"><div class="set-title"><a class="back" href="${back}" aria-label="Back">${ic('left')}</a><h1>${esc(page.title)}</h1></div>${page.raw ? page.items.map(itemHtml).join('') : `<div class="slist">${page.items.map(itemHtml).join('')}</div>`}</div>`, after: () => bindPage(arg) };
     }
     const main = GROUPS.map((g) => `<div class="sgroup-l">${g.label}</div><div class="slist">${g.rows.map((r) => link({ ...r, page: r.id })).join('')}</div>`).join('');
@@ -198,6 +211,8 @@
     }
     if (arg === 'viz' || arg === 'nation') MH.vizUi.bind(root, arg === 'nation');
     if (arg === 'desktop') bindDesktop(root);
+    if (arg === 'miniwin') MH.miniLook.bind(root);
+    if (arg === 'hidden') MH.hidden.bind(root);
     if (arg === 'recovery') MH.recovery.bind(root);
     if (arg === 'about' && MH.update) MH.update.mount($('#upCard'));
     if (arg === 'about' || arg === 'storage') MH.care.bind(arg, root);
@@ -205,7 +220,7 @@
     if (arg === 'playback') bindKaraoke(PAGES.playback.items.find((it) => it.kind === 'karaoke'));
     if (arg === 'lyrics') MH.lyrics.bindSettings(root);
     if (arg === 'rpc') MH.rpcUi.mount($('#rpcRoot'));
-    if (arg === 'account') { renderGoogle(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
+    if (arg === 'account') { renderGoogle(); MH.connect.mount(); renderRpc(); clearInterval(rpcTimer); rpcTimer = setInterval(() => { if (!$('#dCard')) return clearInterval(rpcTimer); renderRpc(); }, 6000); }
   }
 
   // Karaoke card: model download / cancel / remove, vocal level, cache.
@@ -262,7 +277,7 @@
     S[key] = v;
     if (key === 'romanDefault') S.lyMode = v ? 'both' : 'orig';
     MH.saveSettings();
-    if (key === 'fx' || key === 'eco') MH.applyFx();
+    if (key === 'fx' || key === 'eco' || key === 'saver') MH.applyFx();
     if (key === 'perfMode' && v === 'auto' && MH.perf) MH.perf.reset();
     if (key === 'lyPrefer') MH.lyrics.providersChanged();
     if (key === 'theme') MH.applyTheme();

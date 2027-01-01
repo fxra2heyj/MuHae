@@ -5,7 +5,7 @@
   const PH = [['title', 'Song title'], ['artist', 'Artist'], ['album', 'Album'], ['duration', 'Total length'], ['position', 'Current time'], ['app', 'App name']];
   const SAMPLE = { id: 'sample', title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200, thumbnail: '' };
   const TYPES = [['listening', 'Listening to'], ['playing', 'Playing'], ['watching', 'Watching'], ['competing', 'Competing in']];
-  const BTN_PRESETS = [['Listen on YouTube Music', '{music_url}'], ['Watch on YouTube', '{video_url}'], ['Search on YouTube Music', '{search_url}'], ['Open MuHae on GitHub', 'https://github.com/fxra2heyj/MuHae']];
+  const BTN_PRESETS = [['Listen on YouTube Music', '{music_url}'], ['Listen on Spotify', '{spotify_url}'], ['Watch on YouTube', '{video_url}'], ['Search on YouTube Music', '{search_url}'], ['Get MuHae Free', 'https://fxra2heyj.github.io/MuHae/']];
   const PRESETS = [['default', 'Default'], ['minimal', 'Minimal'], ['lyrics', 'Lyrics'], ['compact', 'Compact']];
   const LYRIC_EVERY = 15000;
   let cfg = {}, st = {}, root = null, act = {}, actAt = 0, pend = {}, saveT = 0, prevT = 0, tick = 0, poll = 0;
@@ -30,7 +30,7 @@
   const urlRow = (k, title) => `<div class="srow col" data-vis="${k}"><div class="srow-t"><b>${title}</b><span>Public https:// image link. Discord fetches it through its own proxy.</span></div><input class="field" data-u="${k}" value="${esc(cfg[k])}" placeholder="https://example.com/image.png" spellcheck="false" autocomplete="off" aria-label="${esc(title)}"><span class="rp-err" hidden>Must be a valid https:// link.</span></div>`;
   const btnRow = (i) => { const b = cfg.buttons[i]; return `<div class="srow col" data-b="${i}"><div class="rp-lab"><div class="srow-t"><b>Button ${i + 1}</b><span>${i ? 'Optional second button.' : 'Shown under your activity.'}</span></div>${sw('b' + i, b.enabled, 'Button ' + (i + 1))}</div>
     <div class="rp-lab"><input class="field" data-bl maxlength="32" value="${esc(b.label)}" placeholder="Label" aria-label="Button ${i + 1} label"><span class="rp-cnt" data-bc></span></div>
-    <input class="field" data-bu value="${esc(b.url)}" placeholder="https://... or {music_url}" spellcheck="false" aria-label="Button ${i + 1} link"><span class="rp-err" hidden>Use an https:// link or {video_url}, {music_url}, {search_url}.</span>
+    <input class="field" data-bu value="${esc(b.url)}" placeholder="https://... or {music_url}" spellcheck="false" aria-label="Button ${i + 1} link"><span class="rp-err" hidden>Use an https:// link or {video_url}, {music_url}, {spotify_url}, {search_url}.</span>
     <div class="rp-chips">${BTN_PRESETS.map(([l, u], n) => `<button type="button" class="rp-chip wide" data-bp="${n}">${esc(l)}</button>`).join('')}</div></div>`; };
 
   function layout() {
@@ -47,7 +47,7 @@
         row('Small image', 'The little badge on the large image.', sel('small_image', [['none', 'None'], ['app', 'App logo'], ['state', 'Play / Pause icon'], ['custom', 'Custom URL']], 'Small image')) + urlRow('small_custom', 'Small image URL') +
         tpl('small_text', 'Small image hover text', 'Shown when someone hovers the badge.'))}
       ${group('Time', row('Timestamps', 'The progress bar needs a known song length.', sel('timestamps', [['bar', 'Progress bar'], ['elapsed', 'Elapsed time only'], ['none', 'Hide']], 'Timestamps')))}
-      ${group('Buttons', btnRow(0) + btnRow(1) + '<div class="srow rp-note"><span>Discord allows up to 2 buttons. Your own Discord does not show them to you, others do.</span></div>')}
+      ${group('Buttons', btnRow(0) + btnRow(1) + '<div class="srow rp-note"><span>Discord allows up to 2 buttons. Your own Discord does not show them to you, others do. Listen on Spotify opens the same song there: MuHae looks it up by title and artist on ListenBrainz. Songs Spotify does not have get a YouTube Music button.</span></div>')}
       ${group('Behavior', row('Hide when paused', 'On: your status clears on pause. Off: it shows "Paused".', sw('hide_when_paused', cfg.hide_when_paused, 'Hide when paused')) +
         row('Show when the window is hidden to tray', 'Off: your status clears while MuHae is only in the tray.', sw('show_in_tray', cfg.show_in_tray, 'Show when hidden to tray')) +
         '<div class="srow rp-note"><span>Hiding when your Discord status is Invisible or Do Not Disturb is not possible: Discord does not expose that to apps.</span></div>')}

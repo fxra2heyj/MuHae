@@ -27,10 +27,12 @@ HEALTHY_S = 60           # a run that was ready and lived this long is fine even
 QUICK_S = 5              # a clean exit this soon after start is the user changing their mind, not a failure
 PLAYLISTS = os.path.join(D, "muhae_local_playlists.json")
 TASTE = os.path.join(D, "muhae_user_taste.json")
+HIDDEN = os.path.join(D, "muhae_hidden.json")
 JS_ACTIONS = ("reset_session", "reset_appearance", "restore", "factory")
-FACTORY_FILES = [PLAYLISTS, TASTE, os.path.join(D, "muhae_google_auth.json"), os.path.join(D, "account.json"),
+FACTORY_FILES = [PLAYLISTS, TASTE, HIDDEN, os.path.join(D, "muhae_google_auth.json"), os.path.join(D, "account.json"),
                  os.path.join(D, "muhae_discord_rpc.json"), os.path.join(D, "lyrics_translate.json"),
-                 os.path.join(D, "desktop.json"), os.path.join(D, "window.json")]
+                 os.path.join(D, "desktop.json"), os.path.join(D, "window.json"),
+                 os.path.join(D, "listenbrainz.json"), os.path.join(D, "listenbrainz_queue.json"), os.path.join(D, "spotify.json")]
 
 
 # ---------------------------------------------------------------- state file
@@ -259,11 +261,11 @@ def _restore_file(path: str, backup_name: str | None = None) -> bool:
 def heal() -> list[str]:
     """Validate the JSON data files; damaged ones are quarantined and restored from the newest good backup."""
     healed = []
-    for path, kind in ((PLAYLISTS, list), (TASTE, dict), (os.path.join(D, "window.json"), dict), (os.path.join(D, "desktop.json"), dict),
+    for path, kind in ((PLAYLISTS, list), (TASTE, dict), (HIDDEN, dict), (os.path.join(D, "window.json"), dict), (os.path.join(D, "desktop.json"), dict),
                        (os.path.join(D, "lyrics_translate.json"), dict)):
         if os.path.exists(path) and not _json_ok(path, kind):
             quarantine(path)
-            restored = _restore_file(path) if path in (PLAYLISTS, TASTE) else False
+            restored = _restore_file(path) if path in (PLAYLISTS, TASTE, HIDDEN) else False
             healed.append(os.path.basename(path) + (" (restored from backup)" if restored else " (reset)"))
     for path in glob.glob(os.path.join(D, "cache_*.json")):
         if not _json_ok(path, dict):
@@ -321,7 +323,7 @@ def snapshot(ls: dict) -> bool:
     os.makedirs(p, exist_ok=True)
     with open(os.path.join(p, "ls.json"), "w", encoding="utf-8") as f:
         json.dump(ls, f)
-    for src, kind in ((PLAYLISTS, list), (TASTE, dict)):
+    for src, kind in ((PLAYLISTS, list), (TASTE, dict), (HIDDEN, dict)):
         if _json_ok(src, kind):
             shutil.copyfile(src, os.path.join(p, os.path.basename(src)))
     for b in list_backups()[KEEP:]:
@@ -361,7 +363,7 @@ def do_action(name: str, arg: str | None = None) -> dict:
     elif name == "restore_backup":
         if not arg or not any(b["name"] == arg for b in list_backups()):
             return {"ok": False, "error": "Unknown backup"}
-        for p in (PLAYLISTS, TASTE):
+        for p in (PLAYLISTS, TASTE, HIDDEN):
             _restore_file(p, arg)
         update(lambda st: st["pending"].update(restore=arg))
     elif name == "factory_reset":

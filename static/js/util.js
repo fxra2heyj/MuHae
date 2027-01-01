@@ -128,22 +128,23 @@
   MH.emit = (n, d) => bus.dispatchEvent(new CustomEvent(n, { detail: d }));
 
   let toastSeq = 0;
-  // opts: { action: { label, fn }, ms } adds a button (Undo, Skip) and keeps the toast a little longer.
+  // opts: { action: { label, fn }, ms } adds a button (Undo, Skip) and keeps the toast a little longer; swap: a toast this one takes the place of. Returns the toast.
   MH.toast = (msg, kind = '', opts = {}) => {
-    const box = MH.$('#toasts'), t = document.createElement('div');
+    const box = MH.$('#toasts'), t = document.createElement('div'), old = opts.swap;
     const glide = (fn) => MH.flip(box, '.toast', fn, (el) => el.dataset.k);   // the rest of the stack slides instead of jumping
-    t.dataset.k = ++toastSeq;
-    t.className = 'toast ' + kind; t.textContent = msg; t.setAttribute('role', kind === 'err' ? 'alert' : 'status'); glide(() => box.appendChild(t));
+    t.dataset.k = old ? old.dataset.k : ++toastSeq;
+    t.className = 'toast ' + kind + (old ? ' in' : ''); t.textContent = msg; t.setAttribute('role', kind === 'err' ? 'alert' : 'status'); glide(() => (old ? old.replaceWith(t) : box.appendChild(t)));
     const hide = () => { t.classList.remove('in'); setTimeout(() => { if (t.isConnected) glide(() => t.remove()); }, 300); };
     if (opts.action) {
       const b = document.createElement('button'); b.className = 'toast-act'; b.textContent = opts.action.label;
       b.addEventListener('click', () => { hide(); opts.action.fn(); }); t.appendChild(b);
     }
     requestAnimationFrame(() => t.classList.add('in'));
-    setTimeout(hide, opts.ms || (opts.action ? 5500 : 3200));
+    setTimeout(hide, opts.ms || (opts.action ? 6000 : 3200));
+    return t;
   };
 
-  const DEFAULTS = { miniSee: true, spatialAudio: false, spatialWidth: 45, miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: false, miniTint: false, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', aiSongs: 'standard', fx: true, eco: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
+  const DEFAULTS = { miniSee: true, miniWin: {}, spatialAudio: false, spatialWidth: 45, miniStyle: 'float', miniCompact: false, miniRadius: 24, miniTime: true, miniPulse: false, miniTint: false, miniVol: 'pop', miniIdle: true, miniShuffle: true, miniRepeat: true, miniLike: true, miniLyrics: true, miniQueue: true, quality: 'high', aiSongs: 'standard', fx: true, eco: true, saver: true, vol: 0.9, lyFs: 30, lyMode: 'orig', lyPrefer: true, lyPreload: true, lyTr: false, autoplay: true, resume: true, loudNorm: true, coloredBg: true, romanDefault: false, dlLyrics: true, dlArt: false, theme: 'gray', appName: 'MuHae', appLogo: '', glassOn: true, lpRemember: true, motion: true, motionMini: false, glass: {}, lyx: {}, onboarded: false,
     perfMode: 'full', fps: 'auto', viz: false, vizStyle: 'aura', vizSens: 70, vizBars: 'auto', vizSpin: false, vizReduce: true };
   // Saved settings carry a version (_v). Migrations only add/repair; unknown keys survive so older/newer builds never lose data.
   MH.SETTINGS_V = 5;
@@ -165,11 +166,12 @@
   MH.saveSettings = () => MH.store.set('settings', MH.settings);
   if (window.MHRecovery && MHRecovery.safe) MHRecovery.applySafe(MH);   // safe mode: heavy features off in memory only
   let onBattery = false;   // Efficiency mode: lighter visuals while unplugged (no-op where the Battery API is missing)
-  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx && !(MH.settings.eco && onBattery) && !(MH.perf && MH.perf.tier() === 'lite') ? 'full' : 'lite'; };
+  MH.applyFx = () => { document.documentElement.dataset.fx = MH.settings.fx && !(MH.settings.eco && !MH.settings.saver && onBattery) && !(MH.perf && MH.perf.tier() === 'lite') ? 'full' : 'lite'; };
   MH.applyFx();
+  MH.onBattery = () => onBattery;
   if (navigator.getBattery) navigator.getBattery().then((b) => {
     const sync = () => { const v = !b.charging; if (v === onBattery) return; onBattery = v; MH.applyFx(); MH.emit && MH.emit('settings'); };
-    onBattery = !b.charging; MH.applyFx(); b.addEventListener('chargingchange', sync);
+    sync(); b.addEventListener('chargingchange', sync);
   }).catch(() => {});
   MH.applyTheme = () => { const t = MH.settings.theme === 'black' ? 'black' : 'gray'; document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'black' ? '#000000' : '#1c1c1e'; };
   MH.applyTheme();

@@ -78,9 +78,13 @@ def create_app() -> Flask:
     from muhae import categories, library
     library.register(app)
     categories.register(app)
-    from muhae import ai_filter, yt_playlists
+    from muhae import ai_filter, hidden, yt_playlists
     ai_filter.register(app)
+    hidden.register(app)
     yt_playlists.register(app)
+    from muhae import listenbrainz, spotify
+    listenbrainz.register(app)
+    spotify.register(app)
     from muhae import updater
     updater.register(app)
     return app

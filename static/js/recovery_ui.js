@@ -38,7 +38,7 @@
     { kind: 'rec', act: 'diag', icon: 'info', title: 'Export diagnostics', sum: 'Copy a report without passwords or cookies to send when you ask for help.', btn: 'Copy report' },
     { kind: 'rec', act: 'page', icon: 'monitor', title: 'Open the recovery page', sum: 'A plain page that works even when the app does not load.', btn: 'Open' },
     { kind: 'group', title: 'Start over' },
-    { kind: 'rec', act: 'factory_reset', icon: 'trash', title: 'Factory reset', sum: 'Deletes your playlists, likes, settings, sign-in and caches, then restarts. Copy the report first if you want a record. Backups are kept.', btn: 'Factory reset', danger: true },
+    { kind: 'rec', act: 'factory_reset', icon: 'trash', title: 'Factory reset', sum: 'Deletes your playlists, likes, hidden songs, settings, sign-in and caches, then restarts. Copy the report first if you want a record. Backups are kept.', btn: 'Factory reset', danger: true },
   ];
 
   MH.recovery = {

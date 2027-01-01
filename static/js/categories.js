@@ -31,7 +31,7 @@
     const j = await MH.api('/api/muhae/category?name=' + encodeURIComponent(name)).catch(() => ({ success: false }));
     const back = `<a class="cat-back" href="#/search">${ic('left')}Search</a>`;
     if (j.success === false) return back + U.title(esc(name)) + U.errorState(j.error || 'Could not load this category.');
-    return back + U.title(esc(name)) + (j.shelves.map((s) => {
+    return back + U.title(esc(name)) + (j.shelves.filter((s) => s.items.length).map((s) => {
       const songs = s.items.filter((x) => x.kind === 'song').map((x) => ({ id: x.id, title: x.title, artist: x.sub, thumbnail: x.thumbnail })), rest = s.items.filter((x) => x.kind !== 'song');
       return U.section(esc(s.title), songs.length ? U.trackCarousel(songs) : U.carousel(rest.map(card).join('')), songs.length ? U.playAll(songs) : '');
     }).join('') || U.empty('search', 'Nothing here right now', 'Try another category.'));

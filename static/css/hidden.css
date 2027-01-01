@@ -1,0 +1,9 @@
+/* Settings, Content, Hidden */
+.hid-top { display: flex; align-items: center; gap: 16px; }
+.hid-top .snote { flex: 1; margin: 0; }
+.hid-top .btn { flex: none; }
+.hid-row .cv { width: 44px; height: 44px; border-radius: 6px; flex: none; object-fit: cover; }
+.hid-row .cv.round { border-radius: 50%; }
+.hid-row .cv.ph { display: grid; place-items: center; }
+.hid-row .cv.ph .ic { width: 20px; height: 20px; }
+.hid-row .srow-t :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

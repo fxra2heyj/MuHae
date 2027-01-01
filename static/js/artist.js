@@ -149,9 +149,11 @@
   const lid = (tracks) => MH.regList(tracks);
 
   // The page bar turns solid once the big title has scrolled away.
+  let barIO = null, calmed = null; MH.on('calm', () => { if (calmed) calmed(); });
   function stickyBar(pg, target) {
+    if (barIO) barIO.disconnect();      // a live observer keeps its whole page in memory
     const b = $('.pg-bar', pg), t = $(target, pg); if (!b || !t || !('IntersectionObserver' in window)) return;
-    new IntersectionObserver(([e]) => b.classList.toggle('solid', !e.isIntersecting && e.boundingClientRect.top < 0), { root: main, rootMargin: '-100px 0px 0px 0px' }).observe(t);
+    barIO = new IntersectionObserver(([e]) => b.classList.toggle('solid', !e.isIntersecting && e.boundingClientRect.top < 0), { root: main, rootMargin: '-100px 0px 0px 0px' }); barIO.observe(t);
   }
   const root = () => $('.pg', $('#view'));
   const skip = (h) => h.replace(/\s+/g, ' ');
@@ -163,6 +165,8 @@
     g.style.setProperty('--tc', c);
     g.innerHTML = tracks.slice(0, n).map((t, i) => U.compact(t, id, i)).join('');
   }
+  let refit = null;      // one listener for all visits: only the latest page is kept
+  addEventListener('resize', () => { if (refit) refit(); });
   pages.artist = async (key) => {
     const [j, lib] = await Promise.all([
       MH.api('/api/muhae/artist/' + enc(key), undefined, { retries: 2 }),
@@ -179,7 +183,7 @@
       : `${j.avatar ? imgFade(j.avatar, 'pg-blur') : ''}${j.avatar ? imgFade(j.avatar, 'pg-av', 0) : ''}`}
       <div class="pg-hero-in"><h1 id="pgName">${esc(j.name)}</h1>
       ${stats ? `<p class="pg-stats">${esc(stats)}</p>` : ''}
-      ${top.length ? `<div class="pg-hero-act"><button class="pg-play" data-act="playall" data-list="${tid}" aria-label="Play ${esc(j.name)}">${ic('play', 'f')}</button><button class="pg-circ" data-act="shuffleall" data-list="${tid}" aria-label="Shuffle">${ic('shuffle')}</button><button class="pg-circ" data-act="lradio" data-list="${tid}" aria-label="Start a radio" title="Start a radio">${ic('spark')}</button></div>` : ''}</div></div>`;
+      <div class="pg-hero-act">${top.length ? `<button class="pg-play" data-act="playall" data-list="${tid}" aria-label="Play ${esc(j.name)}">${ic('play', 'f')}</button><button class="pg-circ" data-act="shuffleall" data-list="${tid}" aria-label="Shuffle">${ic('shuffle')}</button><button class="pg-circ" data-act="lradio" data-list="${tid}" aria-label="Start a radio" title="Start a radio">${ic('spark')}</button>` : ''}<button class="pg-circ" data-act="armore" data-aid="${esc(j.id)}" data-name="${esc(j.name)}" data-cover="${esc(j.avatar || '')}" aria-label="More options" title="More options" aria-haspopup="menu">${ic('more')}</button></div></div></div>`;
     const topSec = top.length ? `<section class="sec pg-topsec"><div class="sec-h"><h2>Top songs</h2></div><div class="pg-top"></div></section>` : '';
     const latestSec = latest ? `<section class="sec pg-latest-sec"><div class="sec-h"><h2>Latest release</h2></div><div class="pg-latest" role="button" tabindex="0" data-act="album" data-aid="${esc(latest.id)}">${MH.img(latest.thumbnail, 400)}<div><b>${esc(latest.title)}</b><span>${esc([latest.type || 'Album', latest.year].filter(Boolean).join(' \u00b7 '))}</span></div></div></section>` : '';
     const body = [
@@ -199,8 +203,7 @@
       after() {
         const pg = root(); if (!pg) return;
         MH.applyTint(th); stickyBar(pg, '#pgName'); fitTop(pg, top, tid); liven(pg, j.name);
-        let last = cols(); const onResize = () => { if (!document.body.contains(pg)) return removeEventListener('resize', onResize); const c = cols(); if (c !== last) { last = c; fitTop(pg, top, tid); } };
-        addEventListener('resize', onResize);
+        let last = cols(); refit = () => { const c = cols(); if (c !== last) { last = c; fitTop(pg, top, tid); } };
         const d = $('#pgDesc', pg); if (d && d.scrollHeight > d.clientHeight + 2) $('.pg-more', pg).hidden = false;
         if (j.id && key !== j.id) history.replaceState(history.state, '', '#/artist/' + enc(j.id));
       },
@@ -232,8 +235,8 @@
 
   // Logo wordmark, hero video (when the artist has one) and the live ambient light; all undone when the page goes away.
   function liven(pg, name) {
-    const de = document.documentElement; let video = null, seen = true, gone = false;
-    const sync = () => video && video.play(seen && !document.hidden);
+    const de = document.documentElement; let video = null, io = null, seen = true, gone = false;
+    const sync = () => video && video.play(seen && !document.hidden && !MH.calm);
     let timer = 0;
     ['--amb1', '--amb2', '--amb3'].forEach((k) => de.style.removeProperty(k));
     const banner = $('.pg-himg, .pg-blur', pg);
@@ -241,7 +244,7 @@
     const ambient = (on) => { de.classList.toggle('amb-artist', on); MH.ambLive = on; MH.emit('ambient'); };
     const leave = () => {
       if (gone || $('#view').contains(pg)) return;   // the old page may live on for a moment as a transition ghost
-      gone = true; clearInterval(timer); obs.disconnect(); document.removeEventListener('visibilitychange', sync); if (video) video.stop();
+      gone = true; clearInterval(timer); obs.disconnect(); document.removeEventListener('visibilitychange', sync); if (calmed === sync) calmed = null; if (io) io.disconnect(); if (video) video.stop();
       if (!$('#view .pg-artist')) ambient(false);
     };
     const obs = new MutationObserver(leave); obs.observe($('#view'), { childList: true, subtree: true });
@@ -256,10 +259,10 @@
       const hero = $('#pgHero', pg);
       if (v.hls && hero && MH.videoLayer && MH.settings.motion !== false && !MH.lite()) {
         const host = document.createElement('div'); host.className = 'pg-hvid'; hero.insertBefore(host, $('.pg-hero-in', hero));
-        video = MH.videoLayer(host, false); video.start(v.hls, !document.hidden);
+        video = MH.videoLayer(host, false); video.start(v.hls, !document.hidden && !MH.calm);
         timer = setInterval(() => { const el = $('video', host); if (el && el.readyState >= 2 && !el.paused) ambientFrom(el); }, 2500);   // the light follows the video
-        document.addEventListener('visibilitychange', sync);
-        new IntersectionObserver(([e]) => { if (!gone) { seen = e.isIntersecting; sync(); } }).observe(hero);
+        document.addEventListener('visibilitychange', sync); calmed = sync;
+        io = new IntersectionObserver(([e]) => { if (!gone) { seen = e.isIntersecting; sync(); } }); io.observe(hero);
       }
     }).catch(() => {});
   }

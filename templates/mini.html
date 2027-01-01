@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/css/miniwin.css">
 <script defer src="/static/js/lg_live.js"></script>
 <script defer src="/static/js/miniwin_see.js"></script>
+<script defer src="/static/js/minilook.js"></script>
 <script defer src="/static/js/miniwin_view.js"></script>
 </head>
 <body>
@@ -23,6 +24,8 @@
 <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
 <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
 <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h3v4H7zM13.5 10.5H18M13.5 13.5H16"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 4 6m0-6-4 6"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
 </svg>
@@ -42,7 +45,9 @@
       <button class="ib" id="next" data-cmd="next" aria-label="Next" title="Next"><svg class="ic f"><use href="#i-next"/></svg></button>
       <button class="ib" id="repeat" data-cmd="repeat" aria-label="Repeat" title="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
     </div>
+    <div class="vol"><button class="ib" id="mute" data-cmd="mute" aria-label="Mute" title="Mute"><svg class="ic"><use href="#i-vol"/></svg></button><input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Volume"></div>
   </div>
+  <div class="sub" id="sub" aria-hidden="true"></div>
   <div class="lv" id="lv" inert><div id="lines" aria-live="off"></div>
     <div class="lc"><button class="ib" id="toCard" aria-label="Show player" title="Show player"><svg class="ic"><use href="#i-card"/></svg></button>
       <button class="ib" data-cmd="prev" aria-label="Previous" title="Previous"><svg class="ic f"><use href="#i-prev"/></svg></button>

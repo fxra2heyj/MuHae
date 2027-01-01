@@ -76,9 +76,9 @@
   const on = (kind) => S.motion !== false && !MH.lite() && (kind === 'fs' || S.motionMini === true);
 
   function reconcile() {
-    const hit = now && now.hit;
+    const hit = now && now.hit, run = P.playing && !document.hidden && !MH.calm;      // power saver: the frame on screen stays
     [[fsL, 'fs', !fs.hidden, hit && hit.hls], [miniL, 'mini', document.body.classList.contains('has-track'), hit && hit.hls && hit.hls + '&q=low']].forEach(([L, kind, visible, url]) => {
-      if (url && visible && on(kind)) { if (L.src !== url) L.start(url, P.playing && !document.hidden); else L.play(P.playing && !document.hidden); }
+      if (url && visible && on(kind)) { if (L.src !== url) L.start(url, run); else L.play(run); }
       else if (L.src) L.stop();
     });
   }
@@ -99,7 +99,7 @@
     if (on('fs') && now && !now.hit && P.cur) { now = null; onTrack(); } else reconcile();
   }
 
-  MH.on('track', onTrack); MH.on('state', reconcile); MH.on('settings', onSettings);
+  MH.on('track', onTrack); MH.on('state', reconcile); MH.on('settings', onSettings); MH.on('calm', reconcile);
   document.addEventListener('visibilitychange', reconcile);
   new MutationObserver(reconcile).observe(fs, { attributes: true, attributeFilter: ['hidden'] });
   onTrack();

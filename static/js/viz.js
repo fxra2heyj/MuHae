@@ -396,7 +396,7 @@
     if (Math.abs(o - lastBg) > 0.004) { lastBg = o; vbg.style.opacity = o.toFixed(3); }
   }
   function frame(now, dt) {
-    const playing = P.playing && !document.hidden;
+    const playing = P.playing && !document.hidden && !MH.calm;      // power saver: settles like a paused song
     feed(now, dt, playing && an ? 1 : 0);
     const pk = fsV.step(dt, playing, F.hit); fsV.draw(); react(playing);
     if (!playing && pk < 0.012) { stop(); settled = true; react(false); }
@@ -414,7 +414,7 @@
     if (!visible()) { stop(); cv.classList.remove('on'); react(false); return; }
     readCfgIfStale(); fsV.layout();
     cv.classList.add('on');
-    if (P.playing) start();
+    if (P.playing && !MH.calm) start();
     else if (!loop.on) { if (!settled) start(); else if (!rested) { rested = true; fsV.rest(); } }
   }
   let cfgKey = '';
@@ -424,7 +424,7 @@
     if (loop.on) stop(); sync(); if (!loop.on && fsV.css && visible()) fsV.rest();
     prevRestart();
   };
-  MH.on('state', sync); MH.on('track', sync); MH.on('palette', () => { fsV.invalidate(); if (!loop.on && fsV.css && visible()) fsV.rest(); });
+  MH.on('state', sync); MH.on('track', sync); MH.on('calm', sync); MH.on('palette', () => { fsV.invalidate(); if (!loop.on && fsV.css && visible()) fsV.rest(); });
   MH.on('settings', resync); if (MH.perf && MH.perf.on) MH.perf.on('change', resync); MH.on('perf', resync);
   document.addEventListener('visibilitychange', sync);
   new MutationObserver(sync).observe(fs, { attributes: true, attributeFilter: ['hidden', 'data-side'] });

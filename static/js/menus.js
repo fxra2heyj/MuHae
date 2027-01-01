@@ -135,6 +135,7 @@
       { label: 'Go to artist', icon: 'mic', fn: () => { MH.closeFS && MH.closeFS(); const a = (track.artists || [])[0]; location.hash = '#/artist/' + encodeURIComponent(a ? a.id || a.name : (track.artist || '').split(',')[0].trim()); } },
       { label: 'Go to album', icon: 'disc', fn: async () => { const m = track.albumId ? null : await MH.trackMeta(track.id); const id = track.albumId || (m && m.album && m.album.id); MH.closeFS && MH.closeFS(); location.hash = id ? '#/album/' + encodeURIComponent(id) : '#/search?q=' + encodeURIComponent(((track.album || track.title) + ' ' + (track.artist || '')).trim()); } },
     ];
+    items.push('sep', MH.hidden.songItem(track));
     if (ctx.move) {
       items.push('sep');
       if (ctx.i > 0) items.push({ label: 'Move up', icon: 'down', fn: () => ctx.move(-1) });
@@ -170,7 +171,12 @@
     const snap = ((await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(plId))).tracks || []), ids = new Set(tracks.map((t) => t.id));
     const j = await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap.filter((t) => !ids.has(t.id)) });
     if (j.success === false) { rows.forEach((r) => r.getAnimations().forEach((a) => a.cancel())); return MH.toast(j.error || 'Could not remove', 'err'); }
-    MH.toastUndo('Removed ' + what, async () => { await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap }); MH.emit('route-refresh'); });
+    MH.toastUndo('Removed ' + what, async () => {            // put back into the saved list: songs may have come, gone or moved since
+      const c = await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(plId));
+      const r = c.success === false ? c : await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: MH.putBack(c.tracks || [], snap, snap.filter((t) => ids.has(t.id)), 0, (t) => t.id) });
+      if (r.success === false) return MH.toast(r.error || 'Could not undo', 'err');
+      MH.emit('route-refresh');
+    });
     await out; MH.emit('route-refresh');
   };
 })();

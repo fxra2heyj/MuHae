@@ -59,7 +59,7 @@
       if (A.indexOf('reset_appearance') >= 0) {
         var s = parse(ls.getItem('muhae.settings') || '{}');
         if (s && typeof s === 'object') {
-          ['fx', 'eco', 'theme', 'glassOn', 'glassEngine', 'glass', 'motion', 'motionMini', 'perfMode', 'fps', 'viz', 'vizStyle', 'vizSens', 'vizBars', 'vizSpin', 'vizReduce', 'coloredBg'].forEach(function (k) { delete s[k]; });
+          ['fx', 'eco', 'saver', 'theme', 'glassOn', 'glassEngine', 'glass', 'motion', 'motionMini', 'perfMode', 'fps', 'viz', 'vizStyle', 'vizSens', 'vizBars', 'vizSpin', 'vizReduce', 'coloredBg'].forEach(function (k) { delete s[k]; });
           Object.keys(s).forEach(function (k) { if (k.indexOf('viz') === 0) delete s[k]; });
           ls.setItem('muhae.settings', JSON.stringify(s));
         }

@@ -79,7 +79,12 @@ muhae/                 backend package
   routes.py            search, stream, lyrics, playlists, RPC
   library.py           Recently Played, Artists, Albums, New
   ai_filter.py         hides and skips songs made with AI
+  hidden.py            songs and artists marked "Not interested"
   yt_playlists.py      edits playlists in the YouTube Music account
+  spotify.py           Spotify import: matches songs, writes local playlists
+  spotify_window.py    reads playlists in Spotify's web player
+  listenbrainz.py      scrobbling with an offline queue
+  connect.py           encrypted secrets and same-origin check for both
   motion.py            animated covers and artist visuals (Apple Music)
   karaoke.py           karaoke mode: downloads the AI model and separates vocals
   recovery.py          crash-loop detection, safe mode, self-repair

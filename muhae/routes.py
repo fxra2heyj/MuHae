@@ -183,18 +183,11 @@ def register(app) -> None:
         feed = muhae_engine.get_home_feed()
         return jsonify(feed)
 
-    @app.route("/api/muhae/algorithm/next", methods=["POST"])
-    def api_muhae_algorithm_next():
-        data = request.get_json(silent=True) or {}
-        current_track = data.get("current_track") or {}
-        excluded = data.get("excluded_ids") or []
-        next_track = muhae_engine.get_smart_autoplay_next(current_track, excluded)
-        return jsonify({"success": True, "track": next_track})
-
     @app.route("/api/muhae/algorithm/radio/<video_id>", methods=["GET"])
     def api_muhae_algorithm_radio(video_id: str):
-        limit = min(request.args.get("limit", default=15, type=int), 30)
-        tracks = muhae_engine.get_radio_recommendations(video_id, limit=limit)
+        limit = min(request.args.get("limit", default=15, type=int), 150)
+        also = [x for x in request.args.get("also", "").split(",") if x]
+        tracks = muhae_engine.get_radio_recommendations(video_id, limit=limit, also=also, artist=request.args.get("artist", ""))
         return jsonify({"success": True, "tracks": tracks})
 
     @app.route("/api/muhae/taste/record", methods=["POST"])

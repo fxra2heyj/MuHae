@@ -3,6 +3,7 @@ import os
 import re
 import time
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import json
 import shutil
 import logging
@@ -835,9 +836,10 @@ def get_home_feed(force: bool = False) -> Dict[str, Any]:
         })
 
     # 2. Personalized: Sering Kamu Putar (User's top artists)
-    if top_artists:
-        sorted_artists = sorted(top_artists.items(), key=lambda x: x[1], reverse=True)
-        top_name = sorted_artists[0][0]
+    from muhae import hidden
+    hidden.active()
+    top_name = max(top_artists, key=lambda a: hidden.weight(a, top_artists[a]), default="")
+    if top_name and hidden.weight(top_name, top_artists[top_name]) > 0:
         fav_items = [
             {
                 "id": h["id"],
@@ -984,81 +986,48 @@ def toggle_liked_track(track: Dict[str, Any]) -> Dict[str, Any]:
     return {"success": True, "liked": is_liked}
 
 
-def get_radio_recommendations(video_id: str, limit: int = 15) -> List[Dict[str, Any]]:
-    if not video_id:
+def _mix(ytm: Any, video_id: str, limit: int) -> List[Dict[str, Any]]:
+    """YouTube Music's own mix for a song, in its order, without the song itself."""
+    return [{
+        "id": t["videoId"],
+        "title": t.get("title") or "Track",
+        "artist": ", ".join(a.get("name") or "" for a in t.get("artists") or [] if isinstance(a, dict)) or "Artist",
+        "artists": _credits(t),
+        "duration_str": t.get("length") or "--:--",
+        "thumbnail": _extract_thumbnail(t, t["videoId"]),
+        "type": "track",
+    } for t in ytm.get_watch_playlist(videoId=video_id, limit=limit).get("tracks", []) if t.get("videoId") not in (None, video_id)]
+
+
+def get_radio_recommendations(video_id: str, limit: int = 15, also: List[str] = (), artist: str = "") -> List[Dict[str, Any]]:
+    """What to play after a song. With `also` (songs heard before it) their mixes are blended: a song that is in several of them comes first."""
+    ytm = get_ytmusic_client()
+    if not video_id or not ytm:
         return []
 
-    ytm = get_ytmusic_client()
-    tracks = []
-
-    if ytm:
+    def mix(vid):
         try:
-            watch = ytm.get_watch_playlist(videoId=video_id, limit=limit)
-            for t in watch.get("tracks", []):
-                t_id = t.get("videoId")
-                if not t_id or t_id == video_id:
-                    continue
-                artists = [a.get("name") for a in t.get("artists", []) if isinstance(a, dict)]
-                thumb = _extract_thumbnail(t, t_id)
-
-                tracks.append({
-                    "id": t_id,
-                    "title": t.get("title") or "Track",
-                    "artist": ", ".join(artists) if artists else "Artist",
-                    "artists": _credits(t),
-                    "duration_str": t.get("length") or "--:--",
-                    "thumbnail": thumb,
-                    "type": "track"
-                })
-                if len(tracks) >= limit:
-                    break
+            return _mix(ytm, vid, limit)
         except Exception as e:
-            logger.warning(f"Error fetching watch playlist radio for {video_id}: {e}")
-
-    # Fallback to search if radio returned nothing
-    if not tracks:
-        tracks = search_youtube_music("pop radio hits", limit=limit)
-
-    return tracks
-
-
-def get_smart_autoplay_next(current_track: Dict[str, Any], excluded_ids: List[str] = None) -> Optional[Dict[str, Any]]:
-    excluded = set(excluded_ids or [])
-    if current_track and current_track.get("id"):
-        excluded.add(current_track["id"])
-
-    # 1. Fetch algorithm radio candidates from YouTube Music
-    candidates = []
-    if current_track and current_track.get("id"):
-        from muhae import ai_filter
-        candidates = [c for c in get_radio_recommendations(current_track["id"], limit=12) if not ai_filter.blocked(c)]
-
-    # Filter out already played
-    fresh = [c for c in candidates if c.get("id") not in excluded]
-
-    # 2. Score candidates by user's top artists if available
-    data = _load_user_taste()
-    top_artists = data.get("top_artists", {})
-
-    if fresh:
-        def score(item):
-            art = item.get("artist", "")
-            return top_artists.get(art, 0)
-
-        # Sort highest taste weight first
-        fresh.sort(key=score, reverse=True)
-        return fresh[0]
-
-    # 3. Fallback: pick from top artists or curated
-    if candidates:
-        return candidates[0]
-
-    curated = get_curated_playlist()
-    for c in curated:
-        if c.get("id") not in excluded:
-            return c
-
-    return curated[0] if curated else None
+            logger.warning(f"Error fetching watch playlist radio for {vid}: {e}")
+            return []
+    from muhae import taste
+    plays = taste.account_plays(ytm)
+    seeds = [video_id, *also][:3]
+    if len(seeds) == 1:
+        tracks = mix(video_id)
+    else:
+        score: Dict[str, float] = {}
+        rows: Dict[str, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(len(seeds)) as pool:
+            for k, got in enumerate(pool.map(mix, seeds)):
+                for rank, t in enumerate(got):
+                    rows.setdefault(t["id"], t)
+                    score[t["id"]] = score.get(t["id"], 0) + (1 if k == 0 else 0.7) / (rank + 10)      # the latest song counts most
+        tracks = sorted((t for i, t in rows.items() if i not in seeds), key=lambda t: -score[t["id"]])
+    if not tracks and artist:      # no mix for this upload: songs by the same artist, never unrelated hits
+        return [t for t in search_youtube_music(artist, limit=20) if t.get("id") != video_id]
+    return taste.rank(tracks[:limit], taste.favorites(_load_user_taste().get("top_artists", {}), plays))
 
 
 def _load_local_playlists() -> List[Dict[str, Any]]:

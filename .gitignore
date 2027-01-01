@@ -8,8 +8,12 @@ webview_app_error.log
 # data pribadi
 muhae_google_auth.json
 muhae_user_taste.json
+muhae_hidden.json
 muhae_local_playlists.json
 muhae_services.json
+listenbrainz.json
+listenbrainz_queue.json
+spotify.json
 
 # build
 dist/

@@ -24,6 +24,8 @@ DEFAULT_TARGET_USER = os.getenv("MUHAE_DISCORD_RPC_USER", "fxra_heyj").lower()
 import re
 import urllib.parse
 
+from muhae import spotify_link
+
 APP_NAME = "MuHae"
 APP_ICON_URL = "https://i.imgur.com/YIYlHqN.png"
 _RAW = "https://raw.githubusercontent.com/fxra2heyj/MuHae/main/static/icons/"
@@ -34,6 +36,8 @@ LYRIC_MIN_INTERVAL = 15.0   # Discord throttles presence updates to about one pe
 TEXT_LIMIT = 128
 PLACEHOLDERS = ("title", "artist", "album", "duration", "position", "app")
 
+GET_MUHAE = {"label": "Get MuHae Free", "url": "https://fxra2heyj.github.io/MuHae/"}
+_OLD_SECOND = ("Open MuHae on GitHub", "https://github.com/fxra2heyj/MuHae")       # the second button before 0.9
 DEFAULT_CFG: Dict[str, Any] = {
     "enabled": True,
     "use_gateway": True,
@@ -54,7 +58,7 @@ DEFAULT_CFG: Dict[str, Any] = {
     "show_in_tray": True,
     "buttons": [
         {"enabled": True, "label": "Listen on YouTube Music", "url": "{music_url}"},
-        {"enabled": False, "label": "Open MuHae on GitHub", "url": "https://github.com/fxra2heyj/MuHae"},
+        {"enabled": True, **GET_MUHAE},
     ],
 }
 PRESETS: Dict[str, Dict[str, Any]] = {
@@ -62,7 +66,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "minimal": {"name_mode": "app", "details": "{title}", "state": "{artist}", "large_text": "", "small_image": "none", "small_text": "",
                 "timestamps": "elapsed", "buttons": [{"enabled": False}, {"enabled": False}]},
     "lyrics": {"details": "{title} - {artist}", "state": "{title}", "lyrics_state": True, "small_image": "state", "small_text": "{app}",
-               "buttons": [{"enabled": True}, {"enabled": False}]},
+               "buttons": [{"enabled": True}, {"enabled": True}]},
     "compact": {"name_mode": "title", "details": "{artist}", "state": "{album}", "large_text": "{title}", "small_image": "none",
                 "timestamps": "bar", "buttons": [{"enabled": False}, {"enabled": False}]},
 }
@@ -70,7 +74,7 @@ _CHOICES = {
     "activity_type": tuple(ACTIVITY_TYPES), "name_mode": ("app", "title", "artist", "custom"), "large_image": ("cover", "app", "custom"),
     "small_image": ("none", "app", "state", "custom"), "timestamps": ("bar", "elapsed", "none"),
 }
-_URL_PLACEHOLDERS = ("video_url", "music_url", "search_url")
+_URL_PLACEHOLDERS = ("video_url", "music_url", "search_url", "spotify_url")
 _CTRL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 
 
@@ -134,6 +138,10 @@ def sanitize_cfg(raw: Any, base: Optional[Dict[str, Any]] = None) -> Dict[str, A
     return cfg
 
 
+def _wants_spotify(cfg: Dict[str, Any]) -> bool:
+    return any(b.get("enabled") and "{spotify_url}" in (b.get("url") or "") for b in cfg["buttons"])
+
+
 def build_activity(cfg: Dict[str, Any], track: Dict[str, Any], is_playing: bool, position: float = 0, duration: float = 0,
                    album: str = "", lyric: str = "", now: Optional[float] = None, local_icons: bool = False) -> Optional[Dict[str, Any]]:
     """Render the Discord activity dict from settings; None when nothing should be shown."""
@@ -184,9 +192,15 @@ def build_activity(cfg: Dict[str, Any], track: Dict[str, Any], is_playing: bool,
     if not urls["video_url"]:
         urls["video_url"], urls["music_url"] = urls["search_url"], urls["search_url"]
     btns = []
+    spotify = spotify_link.cached(track) or ""
+    urls["spotify_url"] = spotify
     for b in cfg["buttons"][:2]:
         label = clean_text(b.get("label"), 32)
         url = re.sub(r"\{(\w+)\}", lambda m: urls.get(m.group(1), m.group(0)), b.get("url") or "")
+        if not spotify and "{spotify_url}" in (b.get("url") or ""):      # not on Spotify (or not found yet): YouTube Music, and the button says so
+            label, url = "Listen on YouTube Music", urls["music_url"]
+            if any(o.get("enabled") and "{music_url}" in (o.get("url") or "") for o in cfg["buttons"]):
+                continue
         if b.get("enabled") and len(label) >= 1 and _url_ok(url):
             btns.append({"label": label, "url": url})
     if btns:
@@ -221,6 +235,8 @@ class DiscordIPCClient:
         self._last_sync_time: float = 0
         self._last_track_data: Optional[Dict[str, Any]] = None
         self._last_position: float = 0
+        self._last_state_at: float = 0
+        self._spotify_busy: Optional[str] = None
         self._last_duration: float = 0
         self._album_cache: Dict[str, str] = {}
 
@@ -232,7 +248,11 @@ class DiscordIPCClient:
     def _load_cfg(self) -> Dict[str, Any]:
         try:
             with open(self._cfg_path(), "r", encoding="utf-8") as f:
-                return sanitize_cfg(json.load(f))
+                cfg = sanitize_cfg(json.load(f))
+            first, second = cfg["buttons"]
+            if not second["enabled"] and (second["label"], second["url"]) == _OLD_SECOND:      # never touched: the new default, unless the look has no buttons
+                second.update(GET_MUHAE, enabled=first["enabled"])
+            return cfg
         except Exception:
             return sanitize_cfg({})
 
@@ -561,6 +581,8 @@ class DiscordIPCClient:
     def preview(self, settings: Optional[Dict[str, Any]], track: Dict[str, Any], is_playing: bool = True, position: float = 0, duration: float = 0, lyric: str = "") -> Dict[str, Any]:
         """Render what would be sent, without sending (same code path as the real presence)."""
         cfg = sanitize_cfg(settings, self.cfg) if settings else self.cfg
+        if track and _wants_spotify(cfg):
+            spotify_link.find(track)
         return build_activity(cfg, track or {}, bool(is_playing), position, duration, album=(track or {}).get("album") or "", lyric=lyric, local_icons=True) or {}
 
     def _find_and_connect_pipe(self) -> bool:
@@ -714,6 +736,7 @@ class DiscordIPCClient:
             self._last_track_data = track
             self._last_playing_state = is_playing
             self._last_position = position
+            self._last_state_at = time.time()
             self._last_duration = duration
             self._hidden = bool(hidden)
             if not self.enabled:
@@ -748,7 +771,20 @@ class DiscordIPCClient:
                     self._album_cache[tid] = album
             except Exception:
                 pass
+        if _wants_spotify(self.cfg) and spotify_link.cached(track) is None and self._spotify_busy != tid:
+            self._spotify_busy = tid
+            threading.Thread(target=self._find_spotify, args=(track,), daemon=True).start()
         return build_activity(self.cfg, track, is_playing, position, duration, album=album, lyric=self._last_lyric)
+
+    def _find_spotify(self, track: Dict[str, Any]) -> None:
+        url, t = spotify_link.find(track), time.time()
+        with self._lock:
+            last = self._last_track_data
+            if url and last and last.get("id") == track.get("id"):      # still this song: send again with the real link
+                if self._last_playing_state:
+                    self._last_position += max(0.0, t - self._last_state_at)
+                    self._last_state_at = t
+                self._resync_locked()
 
     def _update_presence_locked(self, activity: Dict[str, Any], track: Dict[str, Any], is_playing: bool) -> bool:
         now = time.time()

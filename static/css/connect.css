@@ -1,0 +1,22 @@
+/* Settings > Spotify import and Scrobbling (connect.js) */
+#lbCard > .srow + .srow { box-shadow: inset 0 1px 0 var(--line); }
+#lbCard > .cn-sub { padding-left: 58px; }
+#spCard .int-h .btn[data-sp="more"] { width: 36px; padding: 0; justify-content: center; }
+.cn-p { font-size: 13.5px; line-height: 1.5; margin: 0 0 10px; } .cn-p.mut { color: var(--mu); font-size: 12.5px; } .cn-p a { color: #ff6b81; }
+.cn-err { color: #ff8a9b; font-size: 12.5px; line-height: 1.4; } .cn-err:not(:empty) { margin: 8px 0 0; }
+.cn-modal .modal-card { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.cn-modal :is(.modal-act, .cn-all, .cn-p, .field, h3) { flex: none; }
+.cn-all { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--mu); } .cn-all .btn { height: 30px; padding: 0 8px; font-size: 12.5px; }
+.cn-list { overflow-y: auto; min-height: 0; margin: 0 -10px; scrollbar-width: none; } .cn-list::-webkit-scrollbar { display: none; }
+.cn-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 10px; text-align: left; }
+.cn-row > :is(img, .cn-cv) { width: 40px; height: 40px; border-radius: 7px; flex: none; object-fit: cover; } .cn-cv { display: grid; place-items: center; background: rgba(255, 255, 255, .1); } .cn-cv .ic { width: 18px; height: 18px; }
+.cn-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .cn-t > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cn-t > b { font-size: 13.5px; font-weight: 600; } .cn-t > span { font-size: 12.5px; color: var(--mu); }
+.cn-ck { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .28); transition: background var(--d2) var(--e-std), box-shadow var(--d2) var(--e-std); }
+.cn-ck .ic { width: 13px; height: 13px; color: #000; stroke-width: 3; opacity: 0; transform: scale(.6); transition: opacity var(--d2) var(--e-std), transform var(--d2) var(--e-std); }
+.cn-row[aria-checked="true"] .cn-ck { background: #fff; box-shadow: none; } .cn-row[aria-checked="true"] .cn-ck .ic { opacity: 1; transform: none; }
+.cn-res { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .cn-res .btn { color: var(--tx); text-decoration: none; height: 30px; padding: 0 13px; font-size: 12.5px; flex: none; }
+.cn-miss summary { display: flex; align-items: center; gap: 4px; width: fit-content; cursor: pointer; list-style: none; font-size: 12.5px; color: var(--tx2); } .cn-miss summary::-webkit-details-marker { display: none; }
+.cn-miss summary .chev { width: 13px; height: 13px; transition: transform var(--d2) var(--e-std); } .cn-miss[open] summary .chev { transform: rotate(90deg); }
+.cn-miss ul { list-style: none; margin: 6px 0 4px; padding: 0; max-height: 220px; overflow-y: auto; font-size: 12.5px; line-height: 1.7; } .cn-miss li span { color: var(--mu); }
+@media (max-width: 700px) { #lbCard > .cn-sub { padding-left: 16px; } }
+@media (prefers-reduced-motion: reduce) { .cn-ck, .cn-ck .ic, .cn-miss summary .chev { transition: none; } }

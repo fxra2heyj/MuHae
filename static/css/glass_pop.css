@@ -23,4 +23,4 @@ html.lg-on :is(.modal.out .modal-card, .cmdk.out .cmdk-card) { opacity: 0; }
 .lg.cmdk-card .cmdk-it.act { background: var(--film); box-shadow: var(--film-rim); }
 .lg.modal-card .nt { background: rgba(255, 255, 255, .08); box-shadow: var(--film-rim); }
 /* the red accent is too dark to read on glass */
-.lg.selbar .btn.danger, .lg .toast-btn, .lg.cmdk-card mark { color: #ffabb6; }
+.lg.selbar .btn.danger, .lg.cmdk-card mark { color: #ffabb6; }

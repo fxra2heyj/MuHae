@@ -1,12 +1,44 @@
 """One set of kept-alive HTTP connections. A bare requests.get() loads every root certificate again: about 0.12 s of CPU per call."""
+import ssl
+import threading
 from functools import partial
 from http.cookiejar import DefaultCookiePolicy
 
 import requests
+from urllib3.util.ssl_ import create_urllib3_context
+
+_tls, _tls_lock = None, threading.Lock()
+
+
+def _context() -> ssl.SSLContext:
+    global _tls
+    with _tls_lock:
+        if _tls is None:
+            c = create_urllib3_context()
+            c.load_verify_locations(requests.certs.where())
+            _tls = c
+        return _tls
+
+
+class _Adapter(requests.adapters.HTTPAdapter):
+    """Certificates are checked as always, but the list is read once: requests reads it again for every new connection (0.18 s of CPU each)."""
+    def build_connection_pool_key_attributes(self, request, verify, cert=None):
+        host, pool = super().build_connection_pool_key_attributes(request, verify, cert)
+        if verify is True and host["scheme"] == "https":
+            pool.pop("ca_certs", None)
+            pool["ssl_context"] = _context()
+        return host, pool
+
+    def cert_verify(self, conn, url, verify, cert):
+        super().cert_verify(conn, url, verify, cert)
+        if verify is True and "ssl_context" in conn.conn_kw:
+            conn.ca_certs = None
+
 
 _s = requests.Session()
 _s.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))      # no cookies, as with requests.get()
-_s.mount("https://", requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=16))
+adapter = _Adapter(pool_connections=32, pool_maxsize=16)
+_s.mount("https://", adapter)
 
 
 def session(timeout: float) -> requests.Session:

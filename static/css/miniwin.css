@@ -2,11 +2,12 @@
 html, body { background: transparent !important; user-select: none; }
 body { overflow: hidden; }
 /* The window is larger than the card and cut to it by Windows (MiniApi.shape); the card moves and grows inside. */
-.box { position: absolute; left: 414px; top: 157px; width: 372px; height: 126px; --r: 22px; --t: .46s cubic-bezier(.3, 1.22, .5, 1); transition: left var(--t), top var(--t), width var(--t), height var(--t); }
+@property --z { syntax: "<number>"; inherits: true; initial-value: 1; }
+.box { position: absolute; left: 414px; top: 157px; width: 372px; height: 126px; --r: 22px; --t: .46s cubic-bezier(.3, 1.22, .5, 1); transition: left var(--t), top var(--t), width var(--t), height var(--t), --z var(--t); }
 :root { --solid: 44, 44, 48; --fg: 255, 255, 255; }
-.mw { position: relative; height: 100%; border-radius: var(--r); overflow: hidden; isolation: isolate; background: rgb(var(--solid)); transition: background-color .5s;
+.mw { position: relative; height: 100%; zoom: var(--z); border-radius: var(--r); overflow: hidden; isolation: isolate; background: rgb(var(--solid)); transition: background-color .5s;
   opacity: 0; transform: translateY(8px) scale(.96); will-change: transform, opacity; }
-.box::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); box-shadow: 0 4px 14px rgba(0, 0, 0, .34); opacity: 0; transition: opacity .13s; }
+.box::before { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r) * var(--z)); box-shadow: 0 4px 14px rgba(0, 0, 0, .34); opacity: 0; transition: opacity .13s; }
 .box:has(.mw.open)::before { opacity: 1; transition: opacity .3s .08s; }
 .mw { transition: opacity .12s ease-in, transform .12s ease-in, background-color .5s, border-radius .4s; }
 .mw.open { opacity: 1; transform: none; transition: opacity .16s ease-out, transform var(--d3) var(--e-spring), background-color .5s, border-radius .4s; }
@@ -18,7 +19,7 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lite .bg img { display: none; }
 @keyframes fade { from { opacity: 0; } }
 
-.art { position: absolute; left: 12px; top: 12px; width: 102px; height: 102px; border-radius: 13px; transition: left var(--t), top var(--t), width var(--t), height var(--t), border-radius .4s; overflow: hidden; background: rgba(255, 255, 255, .08) url("/static/icons/icon-192.png") center / 46% no-repeat; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
+.art { position: absolute; left: 12px; top: 12px; width: 102px; height: 102px; border-radius: max(4px, var(--r) - 9px); transition: left var(--t), top var(--t), width var(--t), height var(--t), border-radius .4s; overflow: hidden; background: rgba(255, 255, 255, .08) url("/static/icons/icon-192.png") center / 46% no-repeat; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
 .art.has { background-image: none; }
 .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fade .4s; }
 .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); opacity: 0; transition: opacity var(--d1); }
@@ -71,21 +72,21 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lg-on .time .scrub::before { background: linear-gradient(160deg, #fff 30%, #dcdce2); box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .14), 0 1px 5px rgba(0, 0, 0, .4); }
 
 /* lyrics: a capsule as big as the line being sung */
-.lyr .art { left: 10px; top: calc(var(--lh, 54px) / 2 - 17px); width: 34px; height: 34px; border-radius: 10px; }
+.lyr .art { left: 10px; top: calc(var(--lh, 54px) / 2 - 17px); width: 34px; height: 34px; border-radius: min(10px, var(--r) * .4); }
 .lyr .art .ic { width: 16px; height: 16px; }
 .lyr .col { opacity: 0; transition-delay: 0s; transition-duration: .1s; }
 .lv { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; }
 .lyr .lv { opacity: 1; transition: opacity .22s .08s; }
-.ll { position: absolute; left: 58px; top: calc(var(--lh, 54px) / 2); width: max-content; max-width: 440px; translate: 0 -50%; text-wrap: balance; animation: lin .34s var(--e-emph) backwards; }
+.ll { position: absolute; left: 58px; top: calc(var(--lh, 54px) / 2); width: max-content; max-width: calc(440px * var(--fs, 1)); translate: 0 -50%; text-wrap: balance; animation: lin .34s var(--e-emph) backwards; }
 .ll.out { animation: lout .2s ease-in forwards; }
 @keyframes lin { from { opacity: 0; transform: translateY(12px); } }
 @keyframes lout { to { opacity: 0; transform: translateY(-12px); } }
-.lt { font-size: 17px; line-height: 23px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 6px rgba(0, 0, 0, .28); }
+.lt { font-size: calc(17px * var(--fs, 1)); line-height: calc(23px * var(--fs, 1)); font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 6px rgba(0, 0, 0, .28); }
 .lt > span { white-space: pre-wrap; color: rgba(var(--fg), .5); }
 .lt > .d { color: rgb(var(--fg)); }
 .lt > .n { color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, rgb(var(--fg)) calc(var(--p) * 115% - 15%), rgba(var(--fg), .5) calc(var(--p) * 115%)); }
-.lt.gap { font-size: 26px; letter-spacing: 3px; }
-.ls { font-size: 12.5px; line-height: 17px; color: rgba(var(--fg), .74); }
+.lt.gap { font-size: calc(26px * var(--fs, 1)); letter-spacing: 3px; }
+.ls { font-size: calc(12.5px * var(--fs, 1)); line-height: calc(17px * var(--fs, 1)); color: rgba(var(--fg), .74); }
 .ls.bv { color: rgba(var(--fg), .6); }
 .lc { position: absolute; left: 8px; width: var(--cw, 220px); bottom: 6px; height: 34px; display: flex; justify-content: space-between; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .12s, transform .2s; }
 .over .lc { opacity: 1; transform: none; pointer-events: auto; transition: opacity .2s .1s, transform var(--d3) var(--e-spring) .06s; }
@@ -103,7 +104,7 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .lg-on .mw.lyr::after { box-shadow: inset 1px 1.5px 1px -.4px rgba(255, 255, 255, .8), inset -1px -1.5px 1px -.4px rgba(255, 255, 255, .5), inset 0 0 12px rgba(255, 255, 255, .16), inset 0 -8px 14px -8px rgba(255, 255, 255, .22); }
 
 /* see-through (miniwin_see.js): the canvas draws the bent screen, so the cover picture goes away */
-#see { position: absolute; left: 0; top: 0; width: 560px; height: 260px; z-index: -2; visibility: hidden; }
+#see { position: absolute; left: 0; top: 0; width: 560px; height: 260px; zoom: calc(1 / var(--z)); z-index: -2; visibility: hidden; }
 .mw.see { background: transparent; }
 .mw.see > #see { visibility: visible; }
 .mw.see > :is(.bg, .glass) { display: none; }
@@ -116,3 +117,52 @@ html[data-theme="black"] .bg::after { background: rgba(0, 0, 0, .52); }
 .light .ib.play, .light .ib.play:hover { background: rgb(18, 18, 22); color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
 .mw { color: rgb(var(--fg)); }
 .mw.light::after { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1), inset 1px 1.5px 1px -.2px #fff, inset -1px -1.5px 1px -.2px rgba(255, 255, 255, .8); }
+
+/* ---- choices from Settings (minilook.js). Without them everything above is the whole look. ---- */
+.still, .still *, .still::before { transition: none !important; }
+.mw[data-hide~="sh"] #shuffle, .mw[data-hide~="rp"] #repeat, .mw[data-hide~="lk"] #like, .mw[data-hide~="ly"] #toLy, .mw[data-hide~="bar"] .time, .mw[data-hide~="vol"] .vol, .mw[data-hide~="pn"] :is([data-cmd="prev"], [data-cmd="next"]) { display: none; }
+.mw[data-hide~="sh"][data-hide~="rp"]:not([data-lay="row"]) .ctl, .mw[data-hide~="pn"]:not([data-lay="row"]) .ctl { justify-content: center; gap: 22px; }
+/* background */
+.mw:is([data-bg="album"], [data-bg="dark"]) { background: rgba(var(--solid), var(--bo, 1)); }
+.mw[data-bg="dark"] { --solid: 20, 20, 23; }
+.mw:is([data-bg="album"], [data-bg="dark"]) .bg { display: none; }
+.mw.thin[data-bg="auto"] { background: transparent; }
+.mw.thin[data-bg="auto"] .bg { opacity: var(--bo); background: rgb(var(--solid)); }
+.mw.thin:not(.see) :is(.txt, .time, .ic) { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); }
+/* volume */
+.vol { display: flex; align-items: center; gap: 6px; height: 20px; } .vol .ib { flex: none; width: 24px; height: 24px; } .vol .ib .ic { width: 16px; height: 16px; }
+.vol input { flex: 1; min-width: 0; margin-right: 6px; background: linear-gradient(rgb(var(--fg)), rgb(var(--fg))) 0 / var(--v, 0%) 100% no-repeat, rgba(var(--fg), .2); }
+.mw:not([data-hide~="vol"])[data-lay="card"] .col { height: 126px; }
+/* one lyrics line under the player */
+.sub { position: absolute; left: 14px; right: 14px; bottom: 7px; height: calc(var(--sub, 0px) - 8px); overflow: hidden; opacity: 0; transition: opacity .15s; }
+.ln:not(.lyr) .sub { opacity: 1; transition: opacity .25s .12s; }
+.sub .ll { left: 0; top: 50%; max-width: none; white-space: nowrap; } .sub .ls { display: none; }
+.sub .lt { font-size: calc(14.5px * var(--fs, 1) * var(--k, 1)); line-height: calc(20px * var(--fs, 1)); font-weight: 650; }
+/* Compact: one row */
+.mw[data-lay="row"]:not(.lyr) .art { left: 8px; top: 8px; width: 38px; height: 38px; border-radius: min(10px, var(--r) * .5); }
+.mw[data-lay="row"] .art .ic { width: 17px; height: 17px; }
+.mw[data-lay="row"] .col { left: 56px; right: 10px; top: 0; width: auto; height: 54px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; }
+.mw[data-lay="row"] .top { display: contents; }
+.mw[data-lay="row"] .txt { padding-right: 8px; }
+.mw[data-lay="row"] .ctl { order: 1; gap: 0; margin-right: 4px; } .mw[data-lay="row"] .ctl .ib { width: 30px; height: 30px; } .mw[data-lay="row"] .ctl .play { width: 32px; height: 32px; margin: 0 2px; } .mw[data-lay="row"] .play .ic { width: 18px; height: 18px; } .mw[data-lay="row"] :is(#prev, #next) .ic { width: 18px; height: 18px; }
+.mw[data-lay="row"] .vol { order: 2; width: 104px; margin-right: 4px; } .mw[data-lay="row"] :is(#toLy, #like) { order: 3; margin: 0; } .mw[data-lay="row"] #close { order: 4; margin: 0; }
+.mw[data-lay="row"] .time { position: absolute; left: 0; right: 8px; bottom: 3px; } .mw[data-lay="row"] .time > span { display: none; } .mw[data-lay="row"] .time .scrub { height: 3px; }
+.mw[data-lay="row"]:not([data-hide~="bar"]) .txt { margin-bottom: 4px; }
+/* Big cover: the picture is the player */
+.mw[data-lay="cover"]:not(.lyr) .art { left: 0; top: 0; width: 260px; height: calc(260px + var(--sub, 0px)); border-radius: 0; box-shadow: none; }
+.mw[data-lay="cover"]:not(.lyr) .art::after { opacity: 1; background: linear-gradient(transparent 30%, rgba(0, 0, 0, .5) 66%, rgba(0, 0, 0, .78)); box-shadow: none; }
+.mw[data-lay="cover"]:not(.lyr) .art .ic { display: none; }
+.mw[data-lay="cover"] .col { left: 14px; top: 144px; width: 232px; height: 104px; --fg: 255, 255, 255; }
+.mw[data-lay="cover"]:not([data-hide~="vol"]) .col { top: 120px; height: 128px; }
+.mw[data-lay="cover"]:not(.lyr) .ib.play { background: #fff; color: #111; } .mw[data-lay="cover"]:not(.lyr) .scrub { background: rgba(255, 255, 255, .28); }
+/* controls only on hover */
+.hov :is(.ctl, .vol, .top .ib) { transition: opacity .22s ease-out; } .hov :is(.top, .time) { transition: translate var(--d3) var(--e-emph); }
+.hov:not(.lyr, :hover, :has(:focus-visible)) :is(.ctl, .vol, .top .ib) { opacity: 0; pointer-events: none; }
+.hov[data-lay="card"]:not(:hover, :has(:focus-visible)) :is(.top, .time) { translate: 0 20px; } .hov[data-lay="card"]:not([data-hide~="vol"], :hover, :has(:focus-visible)) :is(.top, .time) { translate: 0 32px; }
+.hov[data-lay="cover"]:not(:hover, :has(:focus-visible)) :is(.top, .time) { translate: 0 42px; } .hov[data-lay="cover"]:not([data-hide~="vol"], :hover, :has(:focus-visible)) :is(.top, .time) { translate: 0 66px; }
+/* preview in Settings: a page of its own has no screen behind it, so the picture stands in for it */
+.pv-pic { position: fixed; inset: 0; background: radial-gradient(circle at 15% 20%, #5b6472, transparent 52%), radial-gradient(circle at 85% 85%, #6a5560, transparent 55%), #33363d; }
+.pv-pic img { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); object-fit: cover; filter: blur(1.5px) brightness(.8); animation: fade .4s; }
+.pv .mw { will-change: auto; }
+.pv .mw.see > #see { display: none; }
+.pv .mw.see > .bg { display: block; opacity: 1; background: rgba(13, 13, 18, .42); filter: none; backdrop-filter: var(--lg-f); } .pv .mw.see > .bg > * { display: none; } .pv .mw.see > .bg::after { display: none; }

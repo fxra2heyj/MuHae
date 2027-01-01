@@ -158,7 +158,7 @@
   let ring = null, loop = null, quiet = 0, frames = 0;
   const visible = () => S.nation && !fs.hidden && !document.hidden && MH.isFS() && wrap.offsetWidth > 0 && !document.body.classList.contains('fs-morph');
   function draw(now, dt) {
-    const playing = P.playing && !document.hidden, p = ring.frame(now, dt, playing ? 1 : 0); if (!p) return;
+    const playing = P.playing && !document.hidden && !MH.calm, p = ring.frame(now, dt, playing ? 1 : 0); if (!p) return;
     place(wrap, p); frames++;
     quiet = playing ? 0 : quiet + dt;
     if (still() || quiet > 0.5) stop();
@@ -176,12 +176,12 @@
     if (!visible()) { stop(); was = ''; return; }
     if (!ring) ring = Ring(wrap);
     // body classes change often; redraw only when something that matters did (a resting ring stays on screen)
-    const key = [P.playing, wrap.offsetWidth, tier(), still()].join();
+    const key = [P.playing && !MH.calm, wrap.offsetWidth, tier(), still()].join();
     if (key !== was) { was = key; start(); }
   }
   const resync = () => { was = ''; stop(); sync(); preview(); };
   MH.on('palette', () => { if (still()) resync(); });   // a running ring picks new colors up on its next frame
-  MH.on('state', sync); MH.on('track', sync); MH.on('settings', resync); MH.on('perf', resync);
+  MH.on('state', sync); MH.on('track', sync); MH.on('calm', sync); MH.on('settings', resync); MH.on('perf', resync);
   document.addEventListener('visibilitychange', sync);
   new MutationObserver(sync).observe(fs, { attributes: true, attributeFilter: ['hidden', 'data-side'] });
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });

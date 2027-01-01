@@ -12,7 +12,7 @@ from typing import Any, Dict, Iterable, Set
 
 from flask import has_request_context, jsonify, request
 
-from muhae import engine, meta, net, paths
+from muhae import engine, hidden, meta, net, paths
 
 logger = logging.getLogger("MuHae.ai")
 
@@ -104,11 +104,12 @@ def blocked(item: Dict[str, Any], m: str = "") -> bool:
     return _listed(_credits(item) + [vid], m) or any(_name(n) in _sets.get("names", ()) for n in names if n) or _labels.get(vid) == 1
 
 
-def prune(obj: Any, m: str) -> Any:
+def prune(obj: Any, m: str, hide: bool = False) -> Any:
+    """Drops AI songs (m: the mode, "" = off) and what the user marked "Not interested" (hide)."""
     if isinstance(obj, dict):
-        return {k: prune(v, m) for k, v in obj.items()}
+        return {k: prune(v, m, hide) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [prune(x, m) for x in obj if not (isinstance(x, dict) and blocked(x, m))]
+        return [prune(x, m, hide) for x in obj if not (isinstance(x, dict) and ((m and blocked(x, m)) or (hide and hidden.hides(x))))]
     return obj
 
 
@@ -135,11 +136,18 @@ def _song_artists(vid: str) -> list:
 
 def register(app) -> None:
     @app.after_request
-    def _hide_ai(resp):
-        m = mode()
-        if m and resp.status_code == 200 and resp.is_json and request.path.startswith(DISCOVER):
-            load()
-            resp.set_data(app.json.dumps(prune(resp.get_json(), m)))
+    def _clean(resp):
+        m = mode() if request.path.startswith(DISCOVER) else ""
+        hide = hidden.applies(request) and hidden.active()
+        if (m or hide) and resp.status_code == 200 and resp.is_json:
+            if m:
+                load()
+            j = resp.get_json()
+            if request.path.startswith(hidden.ARTIST_PAGE):      # a page you opened yourself: only its suggestions are cleaned
+                j["related"] = prune(j.get("related"), m, hide)
+            else:
+                j = prune(j, m, hide)
+            resp.set_data(app.json.dumps(j))
         return resp
 
     @app.route("/api/muhae/ai/check", methods=["POST"])

@@ -16,7 +16,7 @@
     Object.defineProperty(a, k, { configurable: true, get() { return d.get.call(A); }, set: d.set && function (v) { d.set.call(A, v); } });
   }
   MH.decks = [a, b];
-  let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, autoBusy = false, fadeK = 1;
+  let played = new Set(), history = [], loadToken = 0, retries = 0, fails = 0, fadeK = 1;
   const failed = new Map(), recent = [], radioCache = new Map(), warmInfo = new Set();   // failed: id -> time (skipped for 60 s); recent: ids played lately (autoplay never repeats them)
   let fillP = null, stem = null, sw = null;   // stem: {orig, t} while the active deck plays a karaoke stem file (t = last position); sw: a deck swap in progress
   P.speed = 1;
@@ -35,14 +35,28 @@
     MH.emit('mode');
   };
 
-  // Radio: the song followed by YouTube Music's own mix for it (same artists, genre, listening habits), shuffled so each start differs.
+  // YouTube Music's own mix for a song, in its order. seed: the song, or "latest,earlier,earlier" for a blend.
+  async function getMix(seed, limit, artist) {
+    const c = radioCache.get(seed); if (c && c.limit >= limit) return c.tracks;
+    const [id, ...also] = seed.split(',');
+    const j = await MH.api(`/api/muhae/algorithm/radio/${id}?limit=${limit}&also=${also.join()}&artist=${encodeURIComponent(artist || '')}`).catch(() => null), tracks = (j && j.tracks) || [];
+    if (tracks.length) { radioCache.delete(seed); radioCache.set(seed, { tracks, limit }); if (radioCache.size > 20) radioCache.delete(radioCache.keys().next().value); }
+    return tracks;
+  }
+  const fromMix = (t, seed, how) => Object.assign(MH.norm({ ...t, duration: t.duration || t.duration_str }), { [how]: true, seed });   // auto / mix: not picked by hand, so "Not interested" may drop it
+  // The same song in another upload (music video, live, remaster) counts as heard.
+  const songKey = (t) => (t.title.replace(/[([].*?[)\]]/g, '').trim() || t.title).toLowerCase() + '|' + t.artist.split(',')[0].trim().toLowerCase();
+  P.unheard = (tracks) => {
+    const ids = new Set(P.queue.map((t) => t.id).concat(recent)), keys = new Set(P.queue.map(songKey));
+    return tracks.filter((t) => { const k = t.id && songKey(t); if (!k || ids.has(t.id) || keys.has(k)) return false; keys.add(k); return true; });
+  };
+
+  // Radio: the song followed by its mix.
   P.radio = async (track) => {
     const t = MH.norm(track); MH.toast('Starting a radio\u2026');
-    const j = await MH.api(`/api/muhae/algorithm/radio/${t.id}?limit=40`).catch(() => null);
-    const mix = ((j && j.tracks) || []).filter((x) => x.id && x.id !== t.id).map((x) => MH.norm({ ...x, duration: x.duration || x.duration_str }));
+    const mix = (await getMix(t.id, 50, t.artist)).filter((x) => x.id !== t.id).map((x) => fromMix(x, t.id, 'mix'));
     if (!mix.length) return MH.toast('Could not start a radio for this song', 'err');
-    for (let i = mix.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [mix[i], mix[k]] = [mix[k], mix[i]]; }
-    if (P.cur && P.cur.id === t.id) { P.queue = P.queue.slice(0, P.index + 1).concat(mix); MH.emit('queue'); } else P.playList([t, ...mix]);
+    if (P.cur && P.cur.id === t.id) { P.queue = P.queue.slice(0, P.index + 1).concat(mix); MH.emit('queue'); } else { P.playList([t, ...mix]); P.queue.slice(1).forEach((x) => Object.assign(x, { mix: true, seed: t.id })); }
     MH.toast(`Radio started \u2022 ${mix.length} songs up next`);
   };
 
@@ -61,11 +75,14 @@
     played = new Set(); MH.emit('queue');
     return t;
   };
-  P.insertAt = (i, t) => {
-    i = Math.max(0, Math.min(i, P.queue.length));
-    P.queue.splice(i, 0, t);
-    if (i <= P.index && P.cur) P.index++;
-    played = new Set(); MH.emit('queue');
+  // Undo: puts `items` back where they stood in an earlier P.snap(). What was up next stays up next, songs added or started since stay too. false = this is another queue now.
+  P.snap = () => ({ q: P.queue.slice(), i: P.index });
+  P.putBack = (was, items) => {
+    if (!was.q.some((t) => P.queue.includes(t))) return false;
+    const past = was.q.slice(0, was.i).filter((t) => items.includes(t)), q = MH.putBack(P.queue, was.q, past);
+    P.queue = MH.putBack(q, was.q, items.filter((t) => !past.includes(t)), q.indexOf(P.cur) + 1);
+    P.index = P.queue.indexOf(P.cur); MH.emit('queue');
+    return true;
   };
   P.move = (from, to) => {
     const n = P.queue.length;
@@ -151,7 +168,7 @@
     const fade = play && secs > 0 && f && f.ready() && !A.paused && A.currentTime > 0.5 && !P.needsLoad;
     xfEnd(); swEnd(); nextPick = stem = null;
     P.index = i; P.cur = P.queue[i]; P.needsLoad = false; retries = 0;
-    if (play) { played.add(P.cur.id); history.push(i); recent.push(P.cur.id); if (recent.length > 60) recent.shift(); }
+    if (play) { played.add(P.cur.id); history.push(P.cur); recent.push(P.cur.id); if (recent.length > 60) recent.shift(); }
     MH.emit('track'); MH.emit('queue');
     if (play) autoFill();
     const off = await MH.offline.url(P.cur.id).catch(() => null);
@@ -209,18 +226,21 @@
     return P.repeat === 'all' && !bad(P.index) ? P.index : -1;
   };
 
-  // Autoplay: when the last queued song starts, append similar songs (YouTube Music radio, cached per song) so the queue never runs dry.
+  // Autoplay: when the last queued song starts, the queue goes on with YouTube Music's mix. Songs that came from a mix continue that same mix, as on YouTube;
+  // a new mix for every last song would drift further from what was picked each time.
+  const seedOf = (t) => t.seed || [t.id, ...recent.slice(0, -1).reverse().filter((id, i, a) => id !== t.id && a.indexOf(id) === i && P.queue.some((x) => x.id === id && !x.auto && !x.mix)).slice(0, 2)].join();
   function autoFill() {
     if (!S.autoplay || !P.cur || P.index < P.queue.length - 1 || P.repeat === 'all') return fillP;
     if (fillP) return fillP;
-    const cur = P.cur;
+    const cur = P.cur, seed = seedOf(cur);
     const get = async () => {
-      let tr = radioCache.get(cur.id);
-      if (!tr) { const j = await MH.api(`/api/muhae/algorithm/radio/${cur.id}?limit=20`).catch(() => null); tr = (j && j.tracks) || []; if (tr.length) radioCache.set(cur.id, tr); }
-      const have = new Set(P.queue.map((t) => t.id).concat(recent));
-      const fresh = tr.filter((t) => t.id && !have.has(t.id)).map((t) => Object.assign(MH.norm({ ...t, duration: t.duration || t.duration_str }), { auto: true }));
+      let fresh = [], from = seed;
+      for (const [s, limit] of [[seed, 50], [seed, 150], [cur.id, 50]]) {      // the mix, further down the mix, and when all of it was heard a new one
+        fresh = P.unheard(await getMix(from = s, limit, cur.artist));
+        if (fresh.length > 4) break;
+      }
       if (!fresh.length || P.cur !== cur || P.index < P.queue.length - 1) return;
-      P.queue.push(...fresh.slice(0, 15)); MH.emit('queue');
+      P.queue.push(...fresh.slice(0, 15).map((t) => fromMix(t, from, 'auto'))); MH.emit('queue');
     };
     return (fillP = get().catch(() => {}).finally(() => { fillP = null; }));
   }
@@ -234,20 +254,15 @@
     let i = nextPick != null && nextPick >= 0 && nextPick < P.queue.length && !bad(nextPick) ? nextPick : pickNext(auto);
     if (i < 0 && S.autoplay && P.repeat !== 'all') { await autoFill(); i = pickNext(auto); }
     if (i >= 0) return P.load(i);
-    if (autoBusy) return;
-    if (!S.autoplay) { A.pause(); return MH.toast('Autoplay is off'); }
-    autoBusy = true;                                         // radio gave nothing: single smart pick as a last resort
-    try {
-      const j = await MH.api('/api/muhae/algorithm/next', { current_track: P.cur, excluded_ids: P.queue.slice(-100).map((t) => t.id) });
-      if (j.success && j.track && j.track.id) { P.queue.push(MH.norm(j.track)); await P.load(P.queue.length - 1); }
-      else { A.pause(); MH.toast('No more songs to play'); }
-    } catch (_) { A.pause(); } finally { autoBusy = false; }
+    A.pause(); MH.toast(S.autoplay ? 'No more songs to play' : 'Autoplay is off');
   };
 
   P.prev = () => {
     if (!P.cur) return;
     if (A.currentTime > 3 || history.length < 2) { if (!P.needsLoad) P.seek(0); return; }
-    history.pop(); P.load(history.pop());
+    history.pop();                                       // songs, not positions: the queue may have been reordered since
+    let i = -1; while (i < 0 && history.length) i = P.queue.indexOf(history.pop());
+    if (i >= 0) P.load(i); else { history.push(P.cur); P.seek(0); }
   };
 
   P.setShuffle = (v) => { P.shuffle = v; nextPick = null; played = new Set(P.cur ? [P.cur.id] : []); MH.emit('mode'); };
@@ -275,7 +290,7 @@
   const state = () => { P.playing = !A.paused; MH.emit('state'); };
   // ~20 s before the end: resolve the next song's stream so it starts without a gap.
   function preloadNext() {
-    if (autoBusy || A.paused || P.repeat === 'one' || !isFinite(A.duration) || A.duration - A.currentTime > 20) return;
+    if (A.paused || P.repeat === 'one' || !isFinite(A.duration) || A.duration - A.currentTime > 20) return;
     if (nextPick == null) nextPick = pickNext(true);
     const t = nextPick >= 0 && P.queue[nextPick];
     if (!t || warmInfo.has(t.id)) return;
@@ -285,7 +300,7 @@
   function maybeFade() {
     preloadNext();
     const xs = S.crossfade | 0, f = fx();
-    if (!xs || xf || autoBusy || A.paused || P.repeat === 'one' || !isFinite(A.duration) || !f || !f.ready()) return;
+    if (!xs || xf || A.paused || P.repeat === 'one' || !isFinite(A.duration) || !f || !f.ready()) return;
     const rem = A.duration - A.currentTime;
     if (rem > xs + 25) return;
     if (nextPick == null) nextPick = pickNext(true);
