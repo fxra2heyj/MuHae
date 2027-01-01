@@ -553,6 +553,10 @@ def _extract_thumbnail(item: Any, default_vid: str = "") -> str:
     return raw_url
 
 
+def _credits(item: Dict[str, Any]) -> List[Dict[str, str]]:
+    return [{"id": a.get("id") or "", "name": a["name"]} for a in item.get("artists") or [] if isinstance(a, dict) and a.get("name")]
+
+
 def search_youtube_music(query: str, limit: int = 20) -> List[Dict[str, Any]]:
     """Searches YouTube Music for official audio tracks."""
     query = query.strip()
@@ -582,6 +586,7 @@ def search_youtube_music(query: str, limit: int = 20) -> List[Dict[str, Any]]:
                         "title": title,
                         "raw_title": title,
                         "artist": artist_name,
+                        "artists": _credits(s),
                         "album": album_name,
                         "duration": s.get("duration_seconds") or 0,
                         "duration_str": str(duration_str).strip(),
@@ -870,6 +875,7 @@ def get_home_feed(force: bool = False) -> Dict[str, Any]:
                             "id": v_id or p_id,
                             "type": "track" if v_id else "playlist",
                             "artist": ", ".join(artists) if artists else (c.get("description") or "YouTube Music"),
+                            "artists": _credits(c),
                             "thumbnail": thumb
                         })
                 if items:
@@ -999,6 +1005,7 @@ def get_radio_recommendations(video_id: str, limit: int = 15) -> List[Dict[str, 
                     "id": t_id,
                     "title": t.get("title") or "Track",
                     "artist": ", ".join(artists) if artists else "Artist",
+                    "artists": _credits(t),
                     "duration_str": t.get("length") or "--:--",
                     "thumbnail": thumb,
                     "type": "track"
@@ -1023,7 +1030,8 @@ def get_smart_autoplay_next(current_track: Dict[str, Any], excluded_ids: List[st
     # 1. Fetch algorithm radio candidates from YouTube Music
     candidates = []
     if current_track and current_track.get("id"):
-        candidates = get_radio_recommendations(current_track["id"], limit=12)
+        from muhae import ai_filter
+        candidates = [c for c in get_radio_recommendations(current_track["id"], limit=12) if not ai_filter.blocked(c)]
 
     # Filter out already played
     fresh = [c for c in candidates if c.get("id") not in excluded]
@@ -1129,7 +1137,7 @@ def get_all_playlists() -> Dict[str, Any]:
         ytm = get_ytmusic_client()
         if ytm:
             try:
-                remote_pls = muhae_meta.google_playlists(ytm, ytm.get_library_playlists(limit=25))
+                remote_pls = muhae_meta.google_playlists(ytm, ytm.get_library_playlists(limit=100))
             except Exception as e:
                 logger.warning(f"Error fetching Google library playlists: {e}")
 
@@ -1219,7 +1227,7 @@ def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
     ytm = get_ytmusic_client()
     if ytm:
         try:
-            pl_data = ytm.get_playlist(playlist_id, limit=50)
+            pl_data = ytm.get_playlist(playlist_id, limit=500)
             tracks = []
             for t in pl_data.get("tracks", []):
                 v_id = t.get("videoId")
@@ -1240,6 +1248,7 @@ def get_playlist_tracks(playlist_id: str) -> Dict[str, Any]:
                 "title": pl_data.get("title") or "Playlist",
                 "tracks": tracks,
                 "thumbnail": muhae_meta.best_thumb(pl_data.get("thumbnails"), 544) or (tracks[0]["thumbnail"] if tracks else ""),
+                "owned": bool(pl_data.get("owned")),
                 "source": "youtube"
             }
         except Exception as e:

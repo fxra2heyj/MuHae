@@ -6,7 +6,7 @@
 
 **Your music, your experience.**
 
-YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a look you can make your own.
+A free YouTube Music desktop app for Windows 10 and 11, with synced lyrics, a karaoke mode and a look you can make your own.
 
 [![Release](https://img.shields.io/github/v/release/fxra2heyj/MuHae?include_prereleases&style=flat-square&label=release&color=fa2d48&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/fxra2heyj/MuHae/total?style=flat-square&label=downloads&color=2c2c2e&labelColor=1c1c1e)](https://github.com/fxra2heyj/MuHae/releases/latest)
@@ -26,7 +26,7 @@ YouTube Music on your Windows desktop, with synced lyrics, a karaoke mode and a 
 ## Lyrics on top of everything
 
 <div align="center">
-<img src="docs/screenshots/mini-lyrics.webp" alt="The always-on-top mini player as a glass capsule that changes shape with every lyrics line and bends the page behind it" width="860">
+<img src="docs/screenshots/mini-lyrics.avif" alt="The always-on-top mini player as a glass capsule that changes shape with every lyrics line and bends the page behind it" width="860">
 </div>
 
 <br>
@@ -48,7 +48,7 @@ Windows SmartScreen may warn about the installer because it is not code-signed y
 ## Sing along
 
 <div align="center">
-<img src="docs/screenshots/karaoke.webp" alt="Karaoke mode in the full-screen player, with the vocal volume slider at the bottom left" width="860">
+<img src="docs/screenshots/karaoke.webp" alt="Karaoke mode in the full-screen player, with the microphone and the vocal slider above the lyrics" width="860">
 </div>
 
 <br>
@@ -110,7 +110,7 @@ Press the microphone in the full-screen player and MuHae lowers the lead vocals 
 1. Search for a song, or start from Home.
 2. Click the cover in the bottom bar to open the full-screen player and lyrics.
 3. Sign in with Google under Settings, Account and Integrations to bring your playlists.
-4. Press the microphone at the bottom left of the full-screen player to sing along.
+4. Press the microphone above the lyrics in the full-screen player to sing along.
 5. Pick a lyrics style with the sliders button above the lyrics, and change the rest under Settings, Appearance.
 
 ## FAQ
@@ -243,6 +243,7 @@ tests/                 tests (plain scripts)
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the model, downloaded on first use | MIT |
 | [NumPy](https://github.com/numpy/numpy) | Audio maths for the model, downloaded on first use | BSD-3-Clause |
 | [am-lyrics](https://github.com/uimaxbai/am-lyrics) | Lyrics view | MPL-2.0 |
+| [Ammit](https://github.com/CappyT/ammit) | List of AI artists, downloaded when the AI song filter is on | GPL-3.0 |
 | [hls.js](https://github.com/video-dev/hls.js) | HLS playback | Apache-2.0 |
 | [SF Pro Display](https://developer.apple.com/fonts/) | Interface typeface (used from your system fonts) | Apple Inc. |
 

@@ -81,28 +81,40 @@
     return p;
   };
 
-  MH.createPlaylist = async () => {
-    const name = await MH.prompt('New playlist', 'Playlist name');
+  // Signed in, the user also chooses where it is kept. `tracks` go straight in.
+  MH.createPlaylist = async (tracks = []) => {
+    const p = MH.prompt('New playlist', 'Playlist name'), o = MH._modal; let yt = false;
+    if (MH.pls.status.logged_in) {
+      MH.$('.modal-act', o).insertAdjacentHTML('beforebegin', '<div class="seg pl-where" role="radiogroup" aria-label="Save to"><button type="button" role="radio" aria-checked="true">This PC</button><button type="button" role="radio" aria-checked="false">YouTube Music (private)</button></div>');
+      const bs = MH.$$('.pl-where button', o);
+      bs.forEach((b, i) => b.addEventListener('click', () => { yt = i === 1; bs.forEach((x) => x.setAttribute('aria-checked', x === b)); MH.$('input', o).focus(); }));
+    }
+    const name = await p;
     if (!name) return null;
-    const j = await MH.api('/api/muhae/playlist/create', { title: name, description: '' });
+    const j = await MH.api(yt ? '/api/muhae/yt/playlist/create' : '/api/muhae/playlist/create', { title: name, description: '', tracks }).catch((e) => ({ success: false, error: e.message }));
     if (j.success === false) { MH.toast(j.error || 'Could not create playlist', 'err'); return null; }
-    await MH.loadPlaylists(); MH.toast('Created "' + name + '"');
-    return j.playlist || j;
+    const pl = j.playlist || j;
+    if (yt && j.added < j.total) MH.toast(`Created "${name}", but YouTube took only ${j.added} of ${j.total} songs`, 'err');
+    else MH.toast(tracks.length ? `Created "${name}" with ${tracks.length === 1 ? '1 song' : tracks.length + ' songs'}` : `Created "${name}"`);
+    await MH.loadPlaylists();
+    return pl;
   };
 
   // `track` may be one track or an array (bulk bar).
   MH.addToPlaylist = (track, x, y, anchor) => {
-    const tracks = [].concat(track), add = async (id, title) => {
-      const j = await MH.api('/api/muhae/playlist/add-tracks', { playlist_id: id, tracks });
-      j.success === false ? MH.toast(j.error || 'Could not add', 'err') : MH.toast((tracks.length > 1 ? tracks.length + ' songs' : 'Song') + ' added to ' + title);
+    const tracks = [].concat(track), st = MH.pls.status, add = async (id, title, yt) => {
+      const j = await MH.api(yt ? '/api/muhae/yt/playlist/add' : '/api/muhae/playlist/add-tracks', { playlist_id: id, tracks }).catch((e) => ({ success: false, error: e.message }));
+      if (j.success === false) return MH.toast(j.error || 'Could not add', 'err');
+      const n = yt ? j.added : tracks.length, had = j.skipped || 0;
+      MH.toast(!n ? (had > 1 ? `These songs are already in ${title}` : `Already in ${title}`) : (n > 1 ? n + ' songs' : 'Song') + ' added to ' + title + (had ? `, ${had} already there` : ''));
       MH.emit('playlists-dirty');
     };
+    const yts = st.logged_in ? MH.pls.google.filter((p) => p.owned) : [];
     const opts = MH.pls.local.filter((p) => p.id !== 'fav-01' && p.id !== 'history-01').map((p) => ({ label: p.title, icon: 'playlist', thumb: MH.plThumbUrl ? MH.plThumbUrl(p) : '', fn: () => add(p.id, p.title) }));
     opts.unshift({ head: 'Add to playlist' });
-    opts.push('sep', {
-      label: 'New playlist...', icon: 'plus',
-      fn: async () => { const pl = await MH.createPlaylist(); if (pl && pl.id) add(pl.id, pl.title || 'playlist'); },
-    });
+    if (yts.length) opts.push({ head: 'YouTube Music' }, ...yts.map((p) => ({ label: p.title, icon: 'playlist', thumb: p.thumbnail || '', fn: () => add(p.id, p.title, true) })));
+    opts.push('sep', { label: 'New playlist...', icon: 'plus', fn: () => MH.createPlaylist(tracks) });
+    if (!st.logged_in) opts.push({ label: 'Sign in for YouTube playlists', icon: 'user', fn: () => { MH.closeFS && MH.closeFS(); location.hash = '#/settings/account'; } });
     MH.menu(opts, x, y, anchor);
   };
 
@@ -144,6 +156,16 @@
       for (const t of gone) await MH.toggleLike(t, true);
       MH.toastUndo('Removed ' + what + ' from Liked Music', async () => { for (const t of gone) await MH.toggleLike(t, true); MH.emit('route-refresh'); });
       await out; return MH.emit('route-refresh');
+    }
+    if ((MH.plById(plId) || {}).source === 'google') {       // a playlist of the signed-in account
+      const edit = (k) => MH.api('/api/muhae/yt/playlist/' + k, { playlist_id: plId, tracks }).catch((e) => ({ success: false, error: e.message }));
+      const r = await edit('remove');
+      if (r.success === false) { rows.forEach((x) => x.getAnimations().forEach((a) => a.cancel())); return MH.toast(r.error || 'Could not remove', 'err'); }
+      MH.toastUndo('Removed ' + what + ' from YouTube Music', async () => {
+        const b = await edit('add');
+        MH.toast(b.success === false ? b.error || 'Could not undo' : 'Added back at the end of the playlist', b.success === false ? 'err' : ''); MH.emit('route-refresh');
+      });
+      await out; MH.emit('playlists-dirty'); return;
     }
     const snap = ((await MH.api('/api/muhae/playlist/tracks/' + encodeURIComponent(plId))).tracks || []), ids = new Set(tracks.map((t) => t.id));
     const j = await MH.api('/api/muhae/playlist/set-tracks', { playlist_id: plId, tracks: snap.filter((t) => !ids.has(t.id)) });

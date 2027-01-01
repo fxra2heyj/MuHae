@@ -9,6 +9,7 @@
     { label: '', rows: [
       { id: 'downloads', icon: 'download', title: 'Downloads', sum: 'Offline playback' },
       { id: 'playback', icon: 'play', title: 'Playback', sum: 'Quality, crossfade, equalizer, karaoke, sleep timer' },
+      { id: 'content', icon: 'spark', title: 'Content', sum: 'Songs made with AI' },
       { id: 'appearance', icon: 'sliders', title: 'Appearance', sum: 'Theme, artwork, liquid glass' },
       { id: 'desktop', icon: 'monitor', title: 'Desktop', sum: 'Startup, tray, mini player' },
       { id: 'shortcuts', icon: 'keyboard', title: 'Keyboard shortcuts', sum: 'Playback, navigation. Press ? anywhere' }] },
@@ -41,6 +42,9 @@
       { kind: 'toggle', key: 'autoplay', icon: 'repeat', title: 'Autoplay', sum: 'When the queue ends, keep playing similar songs.' },
       { kind: 'toggle', key: 'resume', icon: 'clock', title: 'Resume where I left off', sum: 'Reopen with your last queue, song and position, paused.' },
       { kind: 'link', to: 'sleep', icon: 'moon', title: 'Sleep timer', get sum() { return MH.fx.sleepSummary(); } }] },
+    content: { title: 'Content', items: [
+      { kind: 'select', key: 'aiSongs', icon: 'spark', title: 'Songs made with AI', sum: 'Hidden from Home, Search, radio and Autoplay, and skipped in the queue. A song you pick yourself still plays, and your playlists stay as they are.', opts: [['standard', 'Hide (default)'], ['strict', 'Hide, strict'], ['off', 'Show']] },
+      { kind: 'info', icon: 'info', title: 'How MuHae can tell', sum: 'It uses YouTube\u2019s own \u201cMade with AI\u201d label and a list of AI artists that people have confirmed. Strict also hides artists who only look like AI from how often they release, so some real artists can disappear. No list is complete.', val: '' }] },
     lyrics: { title: 'Lyrics', raw: true, items: [{ kind: 'lypage' }] },
     eq: { title: 'Equalizer', items: [{ kind: 'fx', page: 'eq' }] },
     sleep: { title: 'Sleep timer', items: [{ kind: 'fx', page: 'sleep' }] },
@@ -126,7 +130,7 @@
   }
 
   const L = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
-  const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['UVR-MDX-NET Karaoke 2', 'MIT', 'https://huggingface.co/AI4future/RVC'], ['ONNX Runtime', 'MIT', 'https://github.com/microsoft/onnxruntime'], ['NumPy', 'BSD-3-Clause', 'https://github.com/numpy/numpy'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
+  const CREDITS = [['SF Pro Display', '© Apple Inc.', 'https://developer.apple.com/fonts/'], ['yt-dlp', 'Unlicense', 'https://github.com/yt-dlp/yt-dlp'], ['ytmusicapi', 'MIT', 'https://github.com/sigma67/ytmusicapi'], ['am-lyrics', 'MIT', 'https://github.com/uimaxbai/apple-music-web-components'], ['Ammit (list of AI artists)', 'GPL-3.0', 'https://github.com/CappyT/ammit'], ['UVR-MDX-NET Karaoke 2', 'MIT', 'https://huggingface.co/AI4future/RVC'], ['ONNX Runtime', 'MIT', 'https://github.com/microsoft/onnxruntime'], ['NumPy', 'BSD-3-Clause', 'https://github.com/numpy/numpy'], ['hls.js', 'Apache-2.0', 'https://github.com/video-dev/hls.js'], ['ybouane/liquidglass', 'MIT', 'https://github.com/ybouane/liquidglass'], ['Inter font', 'SIL OFL 1.1', 'https://rsms.me/inter/']];
   const aboutHtml = () => `<div class="srow about"><img src="${esc(S.appLogo || MH.DEFAULT_ICON)}" alt=""><h2>MuHae</h2><p>Your music, your experience.</p><p>Version v${esc(MH.VERSION)}</p><p>Made by ${L('https://github.com/fxra2heyj', 'JoeeJu (@fxra_heyj)')}</p></div>
     </div><div class="sgroup-l">Updates</div><div class="slist"><div class="srow sblock"><div class="int" id="upCard"></div></div>
     <div class="srow">${tile('refresh')}<div class="srow-t"><b>Check for updates automatically</b><span>Looks for a new version at launch and every 6 hours, and notifies you. MuHae never installs without your OK.</span></div><div class="srow-c">${sw('autoUpdate', S.autoUpdate !== false, 'Check for updates automatically')}</div></div>`;

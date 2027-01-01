@@ -383,6 +383,7 @@
   });
   // Broken cover images fall back to the placeholder tint.
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.remove('broken'); }, true);   // the player's cover is one <img> reused for every song
 
   // ---------- sidebar behaviour ----------
   const closeSidebar = () => document.body.classList.remove('sb-open');

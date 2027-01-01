@@ -72,3 +72,5 @@ body:not(.has-track):not(.mini-idle) .selbar { bottom: 28px; }
 .toast.act { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
 .toast-btn { color: var(--ac); font-weight: 600; font-size: 13px; }
 .toast-btn:hover { text-decoration: underline; }
+.pl-where { display: flex; margin-top: 12px; }
+.pl-where button { flex: 1; white-space: nowrap; }

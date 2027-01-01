@@ -134,7 +134,7 @@
     const menu = own ? `<button class="ib" data-act="plmenu" data-pid="${esc(id)}" aria-label="Playlist options" aria-haspopup="menu">${ic('more')}</button>` : '';
     const body = tracks.length ? libPage({
       key: 'pl-' + id, items: tracks, sorts: TRACK_SORTS('Playlist order'), tracks: true, bar: 'auto', pl: own ? id : null, drag: local, text: (t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase(),
-      render: (a) => U.trackList(a, { pl: own ? id : '', max: 100 }), count: summary,
+      render: (a) => U.trackList(a, { pl: own || j.owned ? id : '', max: 100 }), count: summary,
     }) : { html: fav ? U.empty('star', 'No liked songs yet', 'Tap the star on any song to save it here.') : U.empty('playlist', 'This playlist is empty', 'Add songs from any song menu.') };
     return {
       html: `<div class="pg pg-pl"><div class="pg-body">${MH.plHeader({ id, name, cover: fav ? '' : j.thumbnail || (cover && !/unsplash/.test(cover) ? cover : ''), tracks, fav, sub: summary(tracks), acts: tracks.length ? acts(menu).replace('class="hero-act"', 'class="al-act"') : menu ? `<span class="al-act">${menu}</span>` : '' })}${body.html}</div></div>`,
@@ -163,6 +163,14 @@
     if (j.success === false) return MH.toast(j.error || 'Could not duplicate', 'err');
     await MH.loadPlaylists(); MH.toast('Created "' + j.playlist.title + '"'); location.hash = '#/pl/' + encodeURIComponent(j.playlist.id);
   }
+  async function plCopy(id) {
+    const title = id === 'fav-01' ? 'Liked in MuHae' : (MH.plById(id) || {}).title || 'Playlist';
+    MH.toast(`Copying "${title}" to YouTube Music\u2026`);
+    const j = await MH.api('/api/muhae/yt/playlist/create', { title, from: id }, { timeout: 120000 }).catch((e) => ({ success: false, error: e.message }));
+    if (j.success === false) return MH.toast(j.error || 'Could not copy', 'err');
+    await MH.loadPlaylists(); MH.emit('route-refresh');
+    j.added < j.total ? MH.toast(`YouTube took ${j.added} of ${j.total} songs`, 'err') : MH.toast(`Copied ${j.added} song${j.added === 1 ? '' : 's'} to a private playlist`);
+  }
   async function plDelete(id) {
     const meta = MH.plById(id) || {}, snap = (await api('tracks/' + encodeURIComponent(id)).catch(() => ({}))).tracks || [];
     const j = await MH.api('/api/muhae/playlist/delete', { playlist_id: id });
@@ -176,6 +184,7 @@
   }
   const plMenu = (id, x, y, anchor) => {
     const items = [{ label: 'Duplicate', icon: 'layers', fn: () => plDup(id) }];
+    if (MH.pls.status.logged_in) items.push({ label: 'Copy to YouTube Music', icon: 'playlist', fn: () => plCopy(id) });
     if (id !== 'fav-01') items.unshift({ label: 'Rename', icon: 'type', fn: () => plRename(id) }), items.push('sep', { label: 'Delete playlist', icon: 'trash', danger: true, fn: () => plDelete(id) });
     MH.menu(items, x, y, anchor);
   };

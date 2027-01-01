@@ -30,7 +30,7 @@ def _ytm_tracks(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         artists = ", ".join(a.get("name", "") for a in (it.get("artists") or []) if a.get("name"))
         alb = it.get("album") or {}
         thumbs = it.get("thumbnails") or []
-        out.append({"id": vid, "title": it.get("title", ""), "artist": artists, "album": alb.get("name", "") if isinstance(alb, dict) else "",
+        out.append({"id": vid, "title": it.get("title", ""), "artist": artists, "artists": _artists(it.get("artists")), "album": alb.get("name", "") if isinstance(alb, dict) else "",
                     "thumbnail": thumbs[-1]["url"] if thumbs else "", "duration": it.get("duration", "")})
     return out
 
@@ -344,13 +344,13 @@ def register(app) -> None:
             cover = th[-1]["url"] if th else ""
             who = ", ".join(a.get("name", "") for a in (it.get("artists") or []) if isinstance(a, dict) and a.get("name"))
             if kind == "video" and it.get("videoId"):
-                out["videos"].append({"id": it["videoId"], "title": it.get("title", ""), "artist": who, "album": "", "thumbnail": cover, "duration": it.get("duration", "")})
+                out["videos"].append({"id": it["videoId"], "title": it.get("title", ""), "artist": who, "artists": _artists(it.get("artists")), "album": "", "thumbnail": cover, "duration": it.get("duration", "")})
             elif kind == "album" and it.get("browseId"):
-                out["albums"].append({"id": it["browseId"], "title": it.get("title", ""), "artist": who, "thumbnail": cover, "year": it.get("year", ""), "type": it.get("type", "Album")})
+                out["albums"].append({"id": it["browseId"], "title": it.get("title", ""), "artist": who, "artists": _artists(it.get("artists")), "thumbnail": cover, "year": it.get("year", ""), "type": it.get("type", "Album")})
             elif kind == "artist":
                 name = it.get("artist") or it.get("title") or who
                 if name:
-                    out["artists"].append({"name": name, "thumbnail": cover})
+                    out["artists"].append({"id": it.get("browseId") or next((a["id"] for a in _artists(it.get("artists"))), ""), "name": name, "thumbnail": cover})
             elif kind == "playlist" and it.get("browseId"):
                 out["playlists"].append({"id": str(it["browseId"]).removeprefix("VL"), "title": it.get("title", ""), "author": it.get("author", ""), "thumbnail": cover})
         return jsonify({"success": True, **out})
@@ -366,7 +366,7 @@ def register(app) -> None:
         for a in ex.get("new_releases") or []:
             th = a.get("thumbnails") or []
             albums.append({"id": a.get("browseId"), "title": a.get("title", ""), "artist": ", ".join(x.get("name", "") for x in a.get("artists") or []),
-                           "thumbnail": th[-1]["url"] if th else "", "type": a.get("type", "")})
+                           "artists": _artists(a.get("artists")), "thumbnail": th[-1]["url"] if th else "", "type": a.get("type", "")})
         top = _ytm_tracks((ex.get("top_songs") or {}).get("items") if isinstance(ex.get("top_songs"), dict) else ex.get("top_songs"))
         trending = _ytm_tracks((ex.get("trending") or {}).get("items") if isinstance(ex.get("trending"), dict) else ex.get("trending"))
         return jsonify({"success": True, "albums": albums, "top_songs": top, "trending": trending})

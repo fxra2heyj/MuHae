@@ -135,7 +135,7 @@ def google_playlists(ytm: Any, items: List[Dict[str, Any]]) -> List[Dict[str, An
     for p in items or []:
         pid = p.get("playlistId") or p.get("browseId")
         if pid:
-            rows.append({"id": pid, "title": p.get("title") or "Playlist", "count": p.get("count") or "Playlist", "source": "google",
+            rows.append({"id": pid, "title": p.get("title") or "Playlist", "count": p.get("count") or "Playlist", "source": "google", "owned": bool(p.get("owned")),
                          "thumbnail": best_thumb(p.get("thumbnails"), 544), "_raw": p})
     missing = [r for r in rows if not r["thumbnail"]][:12]
     if missing and ytm is not None:

@@ -193,7 +193,7 @@
     A.currentTime = t;
   };
 
-  const bad = (i) => { const id = P.queue[i].id, t = failed.get(id); return (!!t && Date.now() - t < 60000) || (window.MHRecovery && MHRecovery.bad.includes(id)); };   // a track that just failed is never picked again
+  const bad = (i) => { const id = P.queue[i].id, t = failed.get(id); return (!!t && Date.now() - t < 60000) || (window.MHRecovery && MHRecovery.bad.includes(id)) || (!!MH.ai && MH.ai.skip(id)); };   // a track that just failed is never picked again
   const pickNext = (auto) => {
     const n = P.queue.length, all = P.queue.map((_, i) => i);
     if (P.shuffle) {
@@ -226,6 +226,7 @@
   }
   MH.on('settings', () => { if (S.autoplay && P.playing) autoFill(); });
 
+  P.repick = (all) => { nextPick = null; if (all) radioCache.clear(); };   // the next song is chosen again; all: a content setting changed, so fetched radios are stale
   P.peek = () => { if (nextPick == null) nextPick = pickNext(true); return P.queue[nextPick]; };
 
   P.next = async (auto) => {
