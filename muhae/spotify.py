@@ -31,10 +31,17 @@ _job: Dict[str, Any] = {"state": "idle", "lists": []}
 # ---- matching ----
 _EXTRA = {"japanese", "english", "korean", "chinese", "mandarin", "spanish", "inst", "speed", "piano", "8d", "orchestra", "tribute", "rehearsal", "part", "pt"}
 _SAME = re.compile(r"\b(single|album|original|remaster(?:ed)?)\s+(?:version|ver\b\.?)", re.I)
+_CJK = "\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af"
+_SCRIPTS = re.compile(rf"[{_CJK}][{_CJK}\W\d_]*|[^{_CJK}]+")
 _FAKE = {"karaoke", "tribute", "cover", "covers", "nightcore"}
 
 
+_TWICE = re.compile(r"^(.+?)((?:\s*\([^()]*\))?)\s*\(\1(?!\w).*\)$|^(.+?)(\s*\([^()]*\))\s*\3(?!\w).*$", re.I)      # "Song (feat. X) (Song (feat. X))"
+_RATED = re.compile(r"\s*(?:-\s*|\(\s*)?\b(?:explicit|clean)\s+(?:version|ver\b\.?)\)?", re.I)
+
+
 def _plain(title: str) -> str:
+    title = _RATED.sub("", _TWICE.sub(lambda m: (m[1] or m[3]) + (m[2] or m[4] or ""), title))
     return re.sub(r"\bver\b\.?", "version", _SAME.sub(r"\1", title), flags=re.I)
 
 
@@ -49,14 +56,29 @@ def _tags(title: str) -> frozenset:
 
 
 def _names(title: str) -> List[str]:
-    """The title, plus the translation some services add in brackets."""
+    """The title, plus the translation some services add in brackets or right after it ("너를 위해 For You")."""
     from muhae.lyrics_hub import T
     title = T.clean_title(title)
-    return [title] + [b[1:-1] for b in T._BRACKETS.findall(title) if not _tags(title) and len(b) > 3]
+    if _tags(title):
+        return [title]
+    sides = [x.strip() for x in _SCRIPTS.findall(T._BRACKETS.sub(" ", title)) if len(T._norm(x)) > 1]
+    sides += [re.sub(r"[()\[\]]", " ", title)] if len(sides) == 1 and "(" in title else []
+    return [title] + [b[1:-1] for b in T._BRACKETS.findall(title) if len(b) > 3] + (list(dict.fromkeys((sides[0], sides[-1]))) if len(sides) > 1 else [])
 
 
-def pick(song: Dict[str, Any], hits: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The hit that is the same recording, or None. Order of `hits` (YouTube Music's own ranking) decides between equals."""
+def _translated(song: Dict[str, Any], hits: List[Dict[str, Any]], ids: frozenset) -> Optional[Dict[str, Any]]:
+    """"Future" is "미래" there. Only the artist's best-ranked song counts, in the other script and with the same length."""
+    cjk, latin = (re.compile(x) for x in (f"[{_CJK}]", "[A-Za-z]"))
+    script = lambda t: (bool(cjk.search(t)), bool(latin.search(t)))
+    top = next((h for h in hits if ids & {a.get("id") for a in h.get("artists") or []}), None)
+    a, b = _plain(song["title"]), _plain((top or {}).get("title") or "")
+    ok = top and song.get("duration") and abs(top["duration"] - song["duration"]) <= 1 and not (_tags(a) or _tags(b))
+    return top if ok and {script(a), script(b)} == {(True, False), (False, True)} else None
+
+
+def pick(song: Dict[str, Any], hits: List[Dict[str, Any]], ids: frozenset = frozenset()) -> Optional[Dict[str, Any]]:
+    """The hit that is the same recording, or None. Order of `hits` (YouTube Music's own ranking) decides between equals.
+    `ids`: the artist's YouTube Music pages, for names written another way (SHINHWA, 신화). With them, an OST under "Various Artists" counts too if its length fits."""
     from muhae import lyrics_hub as hub
     title, artist = _plain(song["title"]), ", ".join(song["artists"])
     q = {"artist": artist, "duration_s": song.get("duration") or 0}
@@ -65,8 +87,10 @@ def pick(song: Dict[str, Any], hits: List[Dict[str, Any]]) -> Optional[Dict[str,
         name, by = _plain(h.get("title") or ""), h.get("artist") or ""
         if _tags(name) != _tags(title) or (_FAKE & set(hub.T._norm(by).split())) - words:
             continue
+        gap = abs((h.get("duration") or 0) - q["duration_s"]) if q["duration_s"] else 0
+        if ids & {a.get("id") for a in h.get("artists") or []} or (ids and q["duration_s"] and gap <= 2 and by in ("", "Various Artists")):
+            by = artist
         if any(hub.same_song(a, by, h.get("duration") or None, q | {"title": b}) for i, a in enumerate(_names(name)) for j, b in enumerate(_names(title)) if not (i and j)):
-            gap = abs((h.get("duration") or 0) - q["duration_s"]) if q["duration_s"] else 0
             other = bool(song.get("album")) and hub.T._core(h.get("album") or "") != hub.T._core(song["album"])
             good.append(((gap // 2, other), h))
     return min(good, key=lambda g: g[0])[1] if good else None
@@ -84,22 +108,37 @@ def _search(ytm: Any, query: str) -> List[Dict[str, Any]]:
     return out
 
 
+def _retry(fn: Any, *a: Any) -> Any:
+    for n in range(3):
+        try:
+            return fn(*a)
+        except Exception as e:
+            logger.info("search failed: %s", type(e).__name__)
+            if n == 2:
+                raise
+            time.sleep(BACKOFF * 3 ** n)
+
+
+_pages: Dict[str, str] = {}         # artist name -> id of their YouTube Music page
+
+
+def _page(ytm: Any, name: str) -> str:
+    if name not in _pages:
+        top = (_retry(lambda: ytm.search(name, filter="artists", limit=1)) or [{}])[0]
+        _pages[name] = top.get("browseId") or ""
+    return _pages[name]
+
+
 def find(ytm: Any, song: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     from muhae.lyrics_hub import T
-    first = f"{T.clean_title(song['title'])} {song['artists'][0]}"
+    first, seen = f"{T.clean_title(song['title'])} {song['artists'][0]}", []
     for query in dict.fromkeys((first, f"{song['title']} {' '.join(song['artists'][:3])}")):
-        for n in range(3):
-            try:
-                hits = _search(ytm, query)
-                break
-            except Exception as e:
-                logger.info("search failed: %s", type(e).__name__)
-                if n == 2:
-                    raise
-                time.sleep(BACKOFF * 3 ** n)
+        hits = _retry(_search, ytm, query)
         if hit := pick(song, hits):
             return hit
-    return None
+        seen.append(hits)
+    ids = frozenset(filter(None, (_page(ytm, a) for a in song["artists"][:2])))
+    return (pick(song, sum(seen, []), ids) or _translated(song, seen[0], ids)) if ids else None
 
 
 # ---- playlists on this PC ----

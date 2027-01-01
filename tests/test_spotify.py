@@ -54,14 +54,36 @@ assert got(song("Seven (feat. Latto)", "Jung Kook", "Latto"), hit("Seven (feat. 
 assert got(song("Ditto", "NewJeans", album="OMG"), hit("Ditto", "NewJeans", 200, "Hits", "a"), hit("Ditto", "NewJeans", 200, "OMG", "b")) == "b"
 
 
+# the same song under another spelling: found through the artist's page, never by title alone
+def by(title, name, page, duration, vid="v"):
+    return {"id": vid, "title": title, "artist": name, "artists": [{"name": name, "id": page}], "album": "", "duration": duration}
+
+
+P = frozenset({"UC1"})
+assert got(song("For You", "CHEN", duration=196), hit("너를 위해 For You", "첸 CHEN", 197, vid="v")) == "v"
+assert got(song("INVITATION (Feat. Gaeko)", "JUNNY", duration=191), hit("INVITATION (Feat. Gaeko) (INVITATION (feat. Gaeko))", "JUNNY", 192, vid="v")) == "v"
+assert got(song("Na Na Na", "A", duration=191), hit("Na", "A", 191, vid="v")) is None
+venus = by("Venus", "신화", "UC1", 218)
+assert spotify.pick(song("Venus", "SHINHWA", duration=217), [venus]) is None
+assert spotify.pick(song("Venus", "SHINHWA", duration=217), [venus], P)["id"] == "v"
+assert spotify.pick(song("Venus", "SHINHWA", duration=217), [by("Venus", "Bananarama", "UC2", 218)], P) is None
+ost = by("Stand By Me", "Various Artists", "", 248)
+assert spotify.pick(song("Stand By Me", "SHINee", duration=247), [ost], P) and not spotify.pick(song("Stand By Me", "SHINee", duration=240), [ost], P)
+tr = lambda *h: spotify._translated(song("Future", "Red Velvet", duration=215), list(h), P)
+assert tr(by("미래", "Red Velvet", "UC1", 216)) and not tr(by("미래", "Red Velvet", "UC1", 218)) and not tr(by("Psycho", "Red Velvet", "UC1", 215))
+assert not tr(by("미래", "WOOZI", "UC2", 216)) and not tr(by("빨간 맛", "Red Velvet", "UC1", 192), by("미래", "Red Velvet", "UC1", 216))
+
+
 # ---- the whole job ----
 class Fake:
     calls, down = [], False
 
     def search(self, query, filter, limit):
-        assert filter == "songs"
+        assert filter in ("songs", "artists")
         if self.down:
             raise ConnectionError("x")
+        if filter == "artists":
+            return [{"artist": query, "browseId": "UC" + query}]
         self.calls.append(query)
         name = query.rsplit(" ", 1)[0]
         return [] if "Lost" in query else [{"videoId": "v" + name, "title": name, "artists": [{"name": "aespa"}], "duration_seconds": 200, "duration": "3:20", "album": {"name": "A"}}]
