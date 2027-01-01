@@ -579,6 +579,20 @@ def _wv_visible(win, on: bool) -> None:
         print("webview visibility not applied:", e)
 
 
+def _wv_memory(win, low: bool) -> None:
+    """Ask Chromium to give back caches and decoded pictures (they come back by themselves when needed). Scripts and the music keep running."""
+    try:
+        from System import Action
+        from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as Level
+
+        def apply():
+            win.native.webview.CoreWebView2.MemoryUsageTargetLevel = Level.Low if low else Level.Normal
+        win.native.Invoke(Action(apply))
+    except Exception as e:      # an older WebView2 runtime does not have it
+        print("webview memory target not applied:", e)
+
+LOW_MEM_AFTER = 20      # seconds hidden before the page gives its caches back: a quick minimize / restore must stay instant
+
 def _win_shown(hwnd: int) -> bool:
     u = ctypes.windll.user32
     return bool(hwnd) and bool(u.IsWindowVisible(hwnd)) and not u.IsIconic(hwnd)
@@ -587,7 +601,8 @@ def _win_shown(hwnd: int) -> bool:
 def _watch_restore() -> None:
     """Deteksi keluar dari keadaan minimize (restore dari taskbar/tray) lalu gambar ulang; sinkronkan visibilitas WebView2 semua jendela."""
     user32 = ctypes.windll.user32
-    was_min = False
+    was_min = low = False
+    seen = time.monotonic()
     while True:
         time.sleep(0.25)
         try:
@@ -600,6 +615,11 @@ def _watch_restore() -> None:
                 time.sleep(0.12)
                 _repaint()
             was_min = now_min
+            if _win_shown(hwnd):
+                seen = time.monotonic()
+            if low != (time.monotonic() - seen > LOW_MEM_AFTER):
+                low = not low
+                _wv_memory(_window, low)
             for w, h in ((_window, hwnd), (_popup, _popup_hwnd()), (_mini, _mini_hwnd())):
                 if w is not None and h:
                     _wv_visible(w, _win_shown(h))

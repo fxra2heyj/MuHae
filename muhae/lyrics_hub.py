@@ -397,8 +397,8 @@ def p_ytmusic(q: dict) -> Optional[dict]:
     vid = q.get("video_id") or ""
     if not re.fullmatch(r"[\w-]{11}", vid):
         return None
-    from ytmusicapi import YTMusic
-    ytm = YTMusic()
+    from muhae import engine
+    ytm = engine.Client()
     bid = (ytm.get_watch_playlist(videoId=vid, limit=1) or {}).get("lyrics")
     data = ytm.get_lyrics(bid, timestamps=True) if bid else None
     raw = (data or {}).get("lyrics")

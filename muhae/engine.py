@@ -6,7 +6,7 @@ import threading
 import json
 import shutil
 import logging
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from typing import Dict, Any, List, Optional, Tuple
 from muhae import net
 
@@ -16,12 +16,6 @@ try:
 except Exception:
     YTMusic = None
     setup_browser = None
-
-try:
-    import pykakasi
-    _kakasi = pykakasi.kakasi()
-except Exception:
-    _kakasi = None
 
 try:
     import kroman
@@ -37,6 +31,16 @@ def _ydl(opts: dict):
     from muhae import ytdlp_compat  # noqa: F401  (matikan runtime JS otomatis yt-dlp)
     import yt_dlp
     return yt_dlp.YoutubeDL(opts)
+
+
+@lru_cache(maxsize=1)
+def _kakasi():
+    """The Japanese dictionary takes about 90 MB, so it loads (0.3 s) with the first Japanese text and not at launch. None if it is missing."""
+    try:
+        import pykakasi
+        return pykakasi.kakasi()
+    except Exception:
+        return None
 
 
 def warm_up() -> None:
@@ -61,12 +65,41 @@ HEADERS = {
 }
 
 
+_visitor: Dict[str, Any] = {"id": "", "at": 0.0}
+_visitor_lock = threading.Lock()
+
+if YTMusic:
+    from ytmusicapi.auth.types import AuthType
+    from ytmusicapi.helpers import get_visitor_id, initialize_headers
+
+    class Client(YTMusic):
+        """YTMusic on the shared connections. A plain one loads the root certificates and YouTube Music's whole start page (for a visitor id) again every time it is made."""
+
+        def __init__(self, *a, **kw):
+            kw.setdefault("requests_session", net.session(30))
+            super().__init__(*a, **kw)
+
+        @cached_property
+        def base_headers(self):
+            own = self.auth_type in (AuthType.BROWSER, AuthType.OAUTH_CUSTOM_FULL)
+            headers = self._auth_headers if own else initialize_headers()
+            if "X-Goog-Visitor-Id" not in headers:
+                with _visitor_lock:
+                    if not _visitor["id"] or time.time() - _visitor["at"] > 3600:
+                        got = get_visitor_id(lambda url: self._send_get_request(url, use_base_headers=True))
+                        _visitor.update(id=got["X-Goog-Visitor-Id"] or "", at=time.time())
+                    headers["X-Goog-Visitor-Id"] = _visitor["id"]
+            return headers
+else:
+    Client = None
+
+
 def _open_authed(path: str) -> Any:
     """YTMusic dari file auth: format OAuth (authorize Google) atau header browser (cookie)."""
     from muhae import google_oauth as muhae_google_oauth
     if muhae_google_oauth.is_oauth_file(path):
-        return YTMusic(path, oauth_credentials=muhae_google_oauth.saved_credentials())
-    return YTMusic(path)
+        return Client(path, oauth_credentials=muhae_google_oauth.saved_credentials())
+    return Client(path)
 def get_ytmusic_client() -> Optional[Any]:
     """Returns an authenticated or guest YTMusic instance."""
     if not YTMusic:
@@ -74,11 +107,11 @@ def get_ytmusic_client() -> Optional[Any]:
     try:
         if os.path.isfile(GOOGLE_AUTH_FILE):
             return _open_authed(GOOGLE_AUTH_FILE)
-        return YTMusic()
+        return Client()
     except Exception as e:
         logger.warning(f"Error creating YTMusic client: {e}")
         try:
-            return YTMusic()
+            return Client()
         except Exception:
             return None
 
@@ -324,7 +357,7 @@ _MORA = re.compile(r"([\u3063\u30c3]+)|(\u30fc+)|([\u3041-\u3096\u30a1-\u30fa][\
 
 @lru_cache(maxsize=4096)
 def _ja_sound(kana: str) -> str:
-    return "".join(i.get("hepburn", "") for i in _kakasi.convert(kana))
+    return "".join(i.get("hepburn", "") for i in _kakasi().convert(kana))
 
 
 def _ja_spell(kana: list) -> list:
@@ -356,7 +389,7 @@ def _ja_spell(kana: list) -> list:
 def _ja_segments(text: str) -> list:
     """[(start, end, reading in kana)] in order; characters the dictionary skips are simply not covered."""
     out, at = [], 0
-    for i in _kakasi.convert(text):
+    for i in _kakasi().convert(text):
         o = i["orig"]
         k = text.find(o, at) if o else -1
         if k < 0:
@@ -375,7 +408,7 @@ def _ja_segments(text: str) -> list:
 
 def romanize_japanese(text: str) -> str:
     """Romanizes Japanese text (Kanji + Kana) into Hepburn Romaji using pykakasi."""
-    if not _kakasi:
+    if not _kakasi():
         return text
     try:
         segs = _ja_segments(text)
@@ -409,7 +442,7 @@ def _ja_split(pieces: list, kana: str) -> list:
 def ruby_words(units: list, ja: bool = False) -> list:
     """ruby_parts for every timed unit of a line; Japanese is read as a whole line, so each unit gets the reading it has in that sentence."""
     text = "".join(units)
-    if is_korean(text) or not (ja or is_japanese(text)) or not _kakasi:
+    if is_korean(text) or not (ja or is_japanese(text)) or not _kakasi():
         return [ruby_parts(u) for u in units]
     parts, edges, at = [[] for _ in units], [], 0
     for u in units:
@@ -437,7 +470,7 @@ def ruby_parts(text: str) -> list:
     """[[original, roman], ...] so each syllable's reading can sit under its own characters; roman is "" where none is needed."""
     if is_korean(text):
         return [[c, romanize_korean(c) if "\uAC00" <= c <= "\uD7A3" else ""] for c in text]
-    if is_japanese(text) and _kakasi:
+    if is_japanese(text) and _kakasi():
         return ruby_words([text])[0]
     return []
 
@@ -1282,8 +1315,7 @@ def _get_lyrics_from_ytmusic(video_id: str) -> Optional[Dict[str, Any]]:
     if not video_id:
         return None
     try:
-        from ytmusicapi import YTMusic
-        ytm = YTMusic()
+        ytm = Client()
         watch_playlist = ytm.get_watch_playlist(videoId=video_id)
         lyrics_browse_id = watch_playlist.get("lyrics")
         if not lyrics_browse_id:

@@ -740,8 +740,8 @@ class DiscordIPCClient:
             album = self._album_cache[tid]
         elif not album and artist and title and "{album}" in (self.cfg["large_text"] + self.cfg["details"] + self.cfg["state"]):
             try:
-                from ytmusicapi import YTMusic
-                res = YTMusic().search(f"{artist} {title}", filter="songs", limit=1)
+                from muhae import engine
+                res = engine.Client().search(f"{artist} {title}", filter="songs", limit=1)
                 alb = res[0].get("album") if res else None
                 album = str((alb.get("name") if isinstance(alb, dict) else alb) or "").strip()
                 if album:

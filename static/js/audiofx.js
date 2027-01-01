@@ -40,12 +40,12 @@
       mk.gain.value = 1.2; comp.connect(mk);
       const g = new Map(), stems = new Map();
       MH.decks.forEach((el) => { const src = ctx.createMediaElementSource(el), n = ctx.createGain(); src.connect(n); n.connect(pre); g.set(el, n); stems.set(el, { src, n, on: false }); });
-      G = { ctx, pre, f, g, stems, comp, mk, room: spatial(ctx), loud: null, spatial: null };
+      G = { ctx, pre, f, g, stems, comp, mk, room: null, loud: null, spatial: null };
       applyEq(true); wireOut();
     } catch (err) { console.warn('[MuHae] Web Audio unavailable', err); G = false; }
     return G;
   }
-  // Spatial Audio: left and right become two HRTF virtual speakers in front of the listener (headphones).
+  // Spatial Audio: left and right become two HRTF virtual speakers in front of the listener (headphones). Made only while the setting is on: the browser's HRTF data takes about 46 MB.
   function spatial(ctx) {
     const input = Object.assign(ctx.createGain(), { channelCount: 2, channelCountMode: 'explicit' }), split = ctx.createChannelSplitter(2);
     input.gain.value = 0.75;   // HRTF adds about 2 dB when both channels carry the same sound; keep loud songs from clipping
@@ -75,10 +75,15 @@
   fx.vocal = (v) => { vocal = Math.min(1, Math.max(0, +v || 0)); if (G) G.stems.forEach((d) => { if (d.v) d.v.gain.setTargetAtTime(vocal, G.ctx.currentTime, 0.03); }); };
   function wireOut() {
     if (!G) return;
+    if (S.spatialAudio && !G.room) {
+      G.room = spatial(G.ctx);
+      if (G.spatial !== null) return void setTimeout(wireOut, 400);   // switched on during a song: the speakers are silent until their data is loaded, so change over after that
+    }
     const a = Math.min(90, Math.max(15, +S.spatialWidth || 45)) * Math.PI / 180;   // angle of each virtual speaker
-    G.room.speakers.forEach((p, i) => { p.positionX.value = (i ? 1 : -1) * Math.sin(a); p.positionZ.value = -Math.cos(a); });
+    if (G.room) G.room.speakers.forEach((p, i) => { p.positionX.value = (i ? 1 : -1) * Math.sin(a); p.positionZ.value = -Math.cos(a); });
     const on = !!S.loudNorm, sp = !!S.spatialAudio; if (G.loud === on && G.spatial === sp) return; G.loud = on; G.spatial = sp;
     const last = G.f[9], out = sp ? G.room : G.ctx.destination; last.disconnect(); G.mk.disconnect(); G.mk.connect(out); last.connect(on ? G.comp : out);
+    if (!sp) G.room = null;
     if (AN && G.tap) { last.connect(AN); last.connect(LP); }   // disconnect() above dropped the visualizer tap
   }
   // Visualizer tap: an analyser hanging off the master (post-EQ, both crossfade decks). Connected only while the visualizer runs.
